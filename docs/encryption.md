@@ -23,9 +23,8 @@ notes themselves aren't lost, but a new device can't join.
 
 ## Add a device
 
-Pair it as usual ([Add a device](sync-server.md#set-it-up) for the Kurumi
-server, or enter the same storage details), then enter the passphrase
-when Kurumi asks. A mistyped passphrase is simply rejected; it can't
+Pair it as usual ([Add a device](sync.md#add-your-phone-or-another-computer):
+the new device scans a code), then enter the passphrase when Kurumi asks. A mistyped passphrase is simply rejected; it can't
 lock the device out.
 
 ## Change the passphrase

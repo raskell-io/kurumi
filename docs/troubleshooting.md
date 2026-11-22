@@ -19,6 +19,8 @@
 | "The synced copy is encrypted. Enter its passphrase" | Settings → Sync → End-to-end encryption → enter the passphrase |
 | "The passphrase doesn't open the synced copy" | Check for typos; the passphrase may have been changed on another device |
 | "Forbidden" (Kurumi server) | This device's token isn't valid on the server. Re-pair it with *Add a device* |
+| A note from the phone takes a while to show on the laptop | It's sent when you put the phone app away, and the open laptop looks every 20 seconds. If the phone suspended the app first, it's sent the next time you open Kurumi there. See [When sync runs](sync.md#when-sync-runs) |
+| The camera doesn't start under *Connect to another device* | Allow the camera for Kurumi in the browser's site settings, or paste the link from *Add a device* instead |
 | Git: authentication failed | The token expired or lacks write access to the repo |
 | Git: a conflict dialog | The same note changed on both sides; pick a side or combine them |
 | Local folder: permission prompt every time | Browsers ask again after a restart; click *Allow*. Installed apps keep the permission longer |

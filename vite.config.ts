@@ -174,7 +174,10 @@ export default defineConfig({
 		})
 	],
 	optimizeDeps: {
-		exclude: ['@automerge/automerge', '@huggingface/transformers']
+		exclude: ['@automerge/automerge', '@huggingface/transformers'],
+		// Loaded on first use (pairing dialog). Found only then, the dev
+		// server would re-bundle and reload the page under an open dialog.
+		include: ['qrcode-generator', 'jsqr']
 	},
 	// ES module workers: the embedding worker (src/lib/inference/
 	// embed.worker.ts) loads transformers.js, which uses dynamic imports.

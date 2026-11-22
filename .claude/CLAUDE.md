@@ -380,8 +380,17 @@ OpenAI to MMS when the API key is missing.
   /claim` works once (token stored as a SHA-256 hash under
   `kurumi-config/`, out of reach of `?key=`); `SYNC_TOKEN` secret still
   accepted. Deploy button: `deploy.workers.cloudflare.com/?url=…/tree/main/worker`.
-  Pairing links (`src/lib/sync/pairing.ts`): `/#/settings/sync?pair=<base64url {url, token}>`,
-  applied then removed from the address bar; "Add a device" makes one.
+  Pairing (`sync/pairing.ts` is the format, `sync/devices.ts` uses it,
+  `DeviceDialog.svelte` is both ends): `/#/settings/sync?pair=<base64url>`,
+  `{url, token}` for the Kurumi server or `{m, c}` for git/S3/WebDAV/Azure
+  (never the local folder, never the passphrase). *Add a device* shows it
+  as a QR code (`$lib/qr.ts`) and a link; *Connect to another device*
+  (welcome screen, Settings → Sync, ⌘K) scans or takes a pasted link. It
+  has to work from inside the app: an iOS Home Screen app doesn't share
+  storage with Safari, so a link opened there pairs the wrong place. A
+  device with notes or a sync of its own asks before using a pairing
+  (`pairingNeedsConfirmation`): a link must not be able to send someone's
+  notes elsewhere just by being opened.
   Worker tests: `worker/src/index.test.ts` (run by `npm test`); the e2e
   scenario runs the real worker in Node behind an in-memory bucket
 - End-to-end encryption (`src/lib/sync/crypto.ts`), optional: R2/S3/
@@ -407,6 +416,17 @@ OpenAI to MMS when the API key is missing.
 - Microphone → transcribe → ask → TTS playback
 - Voice toggle on home page for hands-free mode
 - Inline speak button on every answer
+
+### First-time guidance
+- `$lib/guide.ts` (plain data, unit tested): the six **First steps** and
+  the how-tos on `/help` ("Guide": sidebar footer, ⌘K *Help*, welcome
+  screen). Steps tick off from the vault (`completedSteps`; the example
+  vault doesn't count); the ones that leave no trace are remembered per
+  device (`markStep`). Buttons run through `guide-actions.ts`
+- `FirstSteps.svelte`: on the home page for newcomers only (under 25
+  notes, not in the example vault, dismissible), always on `/help`
+- A new feature a newcomer should meet gets a how-to there, linking to
+  its page in docs/ (a unit test checks the file exists)
 
 ### Templates
 - Parameterized markdown templates with `{title}`, `{date}`,
@@ -571,6 +591,17 @@ OpenAI to MMS when the API key is missing.
   (`showNotice`), e.g. an attachment not synced to this device yet
 - Settings → Offline & storage says what this browser can't do as an
   installed app (iOS: no share target, file handling or background checks)
+- When sync runs (`setupVisibilitySync` / `setupAutoSync` in
+  `sync/service.ts`): at start, 2 s after an edit, when the app is hidden
+  or closed with unsynced changes (`flushSync`; phones put the app away
+  without `pagehide`, so editors save on `visibilitychange` too), and when
+  another device synced. That last one is the head marker: after a sync,
+  `publishHead` writes the document heads to `kurumi-sync/head` through
+  the object API (sealed when encryption is on); `watchRemote` reads it
+  every 20 s while visible and runs a full sync only if it moved. A sync
+  that only took changes in doesn't trigger another (`hasUnsyncedChanges`
+  compares heads with what the last sync pushed: push through
+  `binaryToPush()`)
 - Sync skips network methods while offline and runs on `online`;
   SyncFab shows "Offline". Settings → Offline & storage shows status,
   space used, version (`__KURUMI_VERSION__`), and resets the offline copy

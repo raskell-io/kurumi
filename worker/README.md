@@ -17,12 +17,13 @@ personal use.
    `https://kurumi-sync.<you>.workers.dev`) and click **Connect Kurumi**.
    Kurumi opens and starts syncing on that device.
 3. On every other device: in Kurumi on a device that already syncs, go
-   to Settings → Sync → **Add a device**, and open that link on the new
-   device.
+   to Settings → Sync → **Add a device**, and scan its code from Kurumi
+   on the new device (*Connect to another device*), or open its link
+   there.
 
 Connecting works once: whoever connects first owns the server, so do
-step 2 right after deploying. The link from *Add a device* works like a
-key; send it only to yourself.
+step 2 right after deploying. The code and link from *Add a device* work
+like a key; keep them to yourself.
 
 **Encryption:** turn on *End-to-end encryption* in Kurumi's Sync
 settings and the server only ever stores ciphertext. Each device asks

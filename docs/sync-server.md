@@ -29,13 +29,14 @@ Tablet ┘                       GET/PUT /sync              kurumi-doc.automerge
    server, and the button disappears after that.
 
 3. **Add your other devices.** On a device that already syncs: Settings →
-   Sync → **Add a device** → *Show link*. Open that link on the new
-   device (send it to yourself, scan it, AirDrop it). The new device sets
-   itself up and syncs.
+   Sync → **Add a device**. On the new device, open Kurumi, choose
+   **Connect to another device** and scan the code. The new device sets
+   itself up and syncs. Details, and what to do without a camera:
+   [Add your phone or another computer](sync.md#add-your-phone-or-another-computer).
 
-The *Add a device* link works like a key to the server. Send it only to
-yourself. If you've turned on [encryption](encryption.md), the new device
-also needs the passphrase, which is never part of the link.
+The *Add a device* code and link work like a key to the server. Keep them
+to yourself. If you've turned on [encryption](encryption.md), the new
+device also needs the passphrase, which is never part of them.
 
 ## Already set up the old way?
 
@@ -64,7 +65,8 @@ reach.
 | Problem | What to do |
 |---------|------------|
 | *Connect Kurumi* says the server is already connected | Someone (probably you) connected already. Use *Add a device* on a device that syncs. If none does, redeploy a new server |
-| "Forbidden" / "Unauthorized" | The token on this device doesn't match. Re-add the device with a fresh link |
+| "Forbidden" / "Unauthorized" | The token on this device doesn't match. Re-add the device with a fresh code |
+| Paired on an iPhone, but the Home Screen app is empty | The Home Screen app keeps its own data. Open it and use *Connect to another device* there |
 | Sync errors right after deploy | Wait a minute for the Worker and bucket to be ready, then press sync |
 | Changes don't show on the other device | Check that both say *Synced*; sync runs when the app is open, see [When sync runs](sync.md#when-sync-runs) |
 | "The synced copy is encrypted" | Enter the passphrase in Settings → Sync, see [Encryption](encryption.md) |

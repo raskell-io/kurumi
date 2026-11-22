@@ -109,7 +109,8 @@
 		type ModelStatus
 	} from '$lib/inference';
 	import { TTS_MODEL } from '$lib/inference/providers/tts-local';
-	import { decodePairing, applyPairing, pairingLinkForThisDevice } from '$lib/sync/pairing';
+	import { decodePairing } from '$lib/sync/pairing';
+	import { deviceDialog, pendingPairing, pairingApplied, pairingForThisDevice } from '$lib/sync/devices';
 	import { enableEncryption, disableEncryption, unlockSync, isLockMessage } from '$lib/sync/crypto';
 	import { goto } from '$app/navigation';
 	import {
@@ -121,7 +122,7 @@
 		type OfflineInfo,
 		type StorageInfo
 	} from '$lib/pwa';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { vimEnabled, setVimEnabled } from '$lib/editor/vim';
 	import { PALETTES, PALETTE_KEY, CUSTOM_CSS_KEY, applyPalette, applyCustomCss } from '$lib/themes';
 	import { isTauri } from '$lib/desktop';
@@ -134,7 +135,7 @@
 		LATEST_RELEASE_URL,
 		type DesktopRelease
 	} from '$lib/desktop/release';
-	import { Monitor, Sun, Moon, Upload, Download, AlertTriangle, Check, X, Trash2, RefreshCw, Wifi, Sparkles, ChevronDown, ChevronLeft, ChevronRight, Cloud, Shield, BookOpen, HardDrive, ExternalLink } from 'lucide-svelte';
+	import { Monitor, Sun, Moon, Upload, Download, AlertTriangle, Check, X, Trash2, RefreshCw, Wifi, Sparkles, ChevronDown, ChevronLeft, ChevronRight, Cloud, Shield, BookOpen, HardDrive, ExternalLink, Smartphone } from 'lucide-svelte';
 	import { page } from '$app/stores';
 	import GitConflictModal from '$lib/components/GitConflictModal.svelte';
 	import {
@@ -736,16 +737,7 @@
 		// Load sync method
 		syncMethod = getSyncMethod();
 
-		// Load git sync settings
-		const gitConfig = getGitSyncConfig();
-		if (gitConfig) {
-			gitProvider = gitConfig.provider;
-			gitRepoUrl = gitConfig.repoUrl;
-			gitBranch = gitConfig.branch;
-			gitToken = gitConfig.token;
-			gitAuthorName = gitConfig.authorName;
-			gitAuthorEmail = gitConfig.authorEmail;
-		}
+		loadGitConfig();
 
 		// Load AI settings
 		aiProvider = getStoredProvider();
@@ -811,21 +803,16 @@
 	}
 
 	// Pairing link opened (?pair=…, from the sync server's setup page or
-	// another device): use that server and sync right away.
-	let pairedWith = $state<string | null>(null);
+	// another device): the connect dialog takes it from here (and asks
+	// first if this device has notes or a sync of its own).
 	let pairError = $state<string | null>(null);
 	onMount(() => {
 		const code = $page.url.searchParams.get('pair');
 		if (code === null) return;
 		const pairing = decodePairing(code);
 		if (pairing) {
-			applyPairing(pairing);
-			syncUrl = pairing.url;
-			syncToken = pairing.token;
-			syncMethod = 'r2';
-			r2Configured = true;
-			pairedWith = new URL(pairing.url).host;
-			void sync();
+			pendingPairing.set(pairing);
+			deviceDialog.set('connect');
 		} else {
 			pairError = "That pairing link isn't valid. Copy it again from the device that already syncs.";
 		}
@@ -833,9 +820,23 @@
 		goto('/settings/sync', { replaceState: true });
 	});
 
-	// Another device: this device's server and token as a link.
-	let deviceLink = $state<string | null>(null);
-	let deviceLinkCopied = $state(false);
+	// A device paired (the dialog above, or Connect to another device):
+	// show what it's set up with now.
+	let canAddDevice = $state(pairingForThisDevice() !== null);
+	$effect(() => {
+		if ($pairingApplied === 0) return;
+		untrack(() => {
+			syncMethod = getSyncMethod();
+			syncUrl = localStorage.getItem('kurumi-sync-url') || '';
+			syncToken = localStorage.getItem('kurumi-sync-token') || '';
+			r2Configured = isR2SyncConfigured();
+			loadWebDAVConfig();
+			loadAzureBlobConfig();
+			loadS3Config();
+			loadGitConfig();
+			canAddDevice = pairingForThisDevice() !== null;
+		});
+	});
 
 	// End-to-end encryption of the synced copy (object-storage methods)
 	const SEALABLE: SyncMethod[] = ['r2', 's3', 'webdav', 'azure-blob'];
@@ -864,6 +865,18 @@
 	}
 
 	// Git sync handlers
+	function loadGitConfig() {
+		const gitConfig = getGitSyncConfig();
+		if (gitConfig) {
+			gitProvider = gitConfig.provider;
+			gitRepoUrl = gitConfig.repoUrl;
+			gitBranch = gitConfig.branch;
+			gitToken = gitConfig.token;
+			gitAuthorName = gitConfig.authorName;
+			gitAuthorEmail = gitConfig.authorEmail;
+		}
+	}
+
 	function saveGitSettings() {
 		const config: GitSyncConfig = {
 			provider: gitProvider,
@@ -1474,6 +1487,35 @@
 						</p>
 					{/if}
 					<div class="set-rows">
+						<div class="set-row">
+							<div class="set-row-text">
+								<div class="set-row-label">Devices</div>
+								<p class="set-row-help">
+									{#if canAddDevice}
+										Use Kurumi on your phone or another computer: it scans a code from this device and
+										is set up in one step.
+									{:else}
+										Already use Kurumi somewhere else? Scan the code that device shows under
+										<em>Add a device</em>, and this one is set up in one step.
+									{/if}
+								</p>
+								{#if pairError}
+									<p class="mt-2 text-xs text-[var(--color-danger)]" role="alert">{pairError}</p>
+								{/if}
+							</div>
+							<div class="set-actions">
+								{#if canAddDevice}
+									<button class="k-btn k-btn-primary" onclick={() => deviceDialog.set('add')}>
+										<Smartphone class="h-4 w-4" />
+										Add a device
+									</button>
+								{/if}
+								<button class="k-btn {canAddDevice ? '' : 'k-btn-primary'}" onclick={() => deviceDialog.set('connect')}>
+									Connect to another device
+								</button>
+							</div>
+						</div>
+
 						{#if syncMethod === null || syncMethod === 'r2'}
 								<div class="set-block">
 									<div>
@@ -1486,16 +1528,8 @@
 											<ol class="sync-steps">
 												<li>Set up the server with the button below. Sign in to Cloudflare, or make a free account, and keep the names it suggests.</li>
 												<li>At the end, open the server's address and click <em>Connect Kurumi</em>. This device is then connected.</li>
-												<li>On your other devices, open the link from <em>Add a device</em>, which appears here once this device is connected.</li>
+												<li>On your other devices, open Kurumi, choose <em>Connect to another device</em> and scan the code this device shows under <em>Add a device</em>.</li>
 											</ol>
-										{/if}
-										{#if pairedWith}
-											<p class="mt-2 flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]" role="status">
-												<span class="k-badge k-badge-success"><Check class="h-3 w-3" />Paired</span>
-												Syncing with {pairedWith}
-											</p>
-										{:else if pairError}
-											<p class="mt-2 text-xs text-[var(--color-danger)]" role="alert">{pairError}</p>
 										{/if}
 									</div>
 									{#if !r2Configured}
@@ -1538,36 +1572,6 @@
 										</div>
 									</details>
 								</div>
-
-								{#if r2Configured}
-									<div class="set-row">
-										<div class="set-row-text">
-											<div class="set-row-label">Add a device</div>
-											<p class="set-row-help">
-												A link that sets up sync on another device in one step. It works like a key:
-												send it only to yourself. Your encryption passphrase isn't in it.
-											</p>
-											{#if deviceLink}
-												<div class="mt-2 flex gap-1.5">
-													<input class="k-input !h-8 font-mono !text-xs" readonly value={deviceLink} aria-label="Pairing link" onfocus={(e) => e.currentTarget.select()} />
-													<button
-														class="k-btn k-btn-sm"
-														onclick={async () => {
-															await navigator.clipboard.writeText(deviceLink!);
-															deviceLinkCopied = true;
-															setTimeout(() => (deviceLinkCopied = false), 1500);
-														}}
-													>
-														{#if deviceLinkCopied}<Check class="h-3.5 w-3.5" />Copied{:else}Copy{/if}
-													</button>
-												</div>
-											{/if}
-										</div>
-										{#if !deviceLink}
-											<button class="k-btn" onclick={() => (deviceLink = pairingLinkForThisDevice())}>Show link</button>
-										{/if}
-									</div>
-								{/if}
 
 								{#if r2Configured}
 									<div class="set-row">

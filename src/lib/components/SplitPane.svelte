@@ -101,8 +101,14 @@
 			if (pending) stashEdit(pending.id, pending.title, pending.content);
 			flush();
 		};
+		// Phones put the app away without a pagehide; see the note page.
+		const hidden = () => document.visibilityState === 'hidden' && save();
 		window.addEventListener('pagehide', save);
-		return () => window.removeEventListener('pagehide', save);
+		document.addEventListener('visibilitychange', hidden);
+		return () => {
+			window.removeEventListener('pagehide', save);
+			document.removeEventListener('visibilitychange', hidden);
+		};
 	});
 </script>
 

@@ -12,7 +12,7 @@ import {
 	docActionItems as actionItems
 } from '$lib/db';
 import { setSyncing, setSyncSuccess, setSyncError, syncState } from './status';
-import { openFromSync, sealForSync, encryptingTransport, SyncLockedError, WrongPassphraseError } from './crypto';
+import { openFromSync, sealForSync, encryptingTransport, SyncLockedError, WrongPassphraseError, isLockMessage } from './crypto';
 
 /** Encryption and version problems read as themselves, not as a failed transfer. */
 function lockMessage(err: unknown): string | null {
@@ -70,6 +70,7 @@ import {
 	deleteRecords,
 	setMemoryIcon,
 	subscribeDocChanges,
+	getDocHeads,
 	applyGitImport,
 	applyWorkImport,
 	getVaultContents,
@@ -379,7 +380,7 @@ async function syncR2(): Promise<{ success: boolean; error?: string }> {
 
 		// Step 3: Get merged local state and push
 		try {
-			const localBinary = getDocBinary();
+			const localBinary = binaryToPush();
 			await pushToRemote(config, await sealForSync(localBinary));
 		} catch (pushErr) {
 			const message = pushErr instanceof Error ? pushErr.message : 'Failed to push';
@@ -441,7 +442,7 @@ async function syncS3(): Promise<{ success: boolean; error?: string }> {
 
 		// Push
 		try {
-			const localBinary = getDocBinary();
+			const localBinary = binaryToPush();
 			await s3Push(config, vaultId, await sealForSync(localBinary));
 		} catch (pushErr) {
 			const message = pushErr instanceof Error ? pushErr.message : 'Failed to push';
@@ -474,7 +475,7 @@ async function syncWebDAV(): Promise<{ success: boolean; error?: string }> {
 	try {
 		const remoteBinary = await webdavPull(config, vaultId);
 		if (remoteBinary) await mergeDoc(await openFromSync(remoteBinary));
-		const localBinary = getDocBinary();
+		const localBinary = binaryToPush();
 		await webdavPush(config, vaultId, await sealForSync(localBinary));
 		await syncBlobsBestEffort({
 			get: (key) => webdavGetObject(config, key),
@@ -957,7 +958,7 @@ async function runLocalFSSync(): Promise<{ success: boolean; error?: string }> {
 		// agent merging a pull): merge that in rather than overwrite it.
 		const latestBinary = await localFSPull();
 		if (latestBinary && remoteBinary && !sameBytes(latestBinary, remoteBinary)) await mergeDoc(latestBinary);
-		const localBinary = getDocBinary();
+		const localBinary = binaryToPush();
 		// A locked database file mustn't keep the notes and metadata from being written.
 		try {
 			await localFSPush(localBinary);
@@ -1040,7 +1041,7 @@ async function syncAzureBlob(): Promise<{ success: boolean; error?: string }> {
 	try {
 		const remoteBinary = await azureBlobPull(config, vaultId);
 		if (remoteBinary) await mergeDoc(await openFromSync(remoteBinary));
-		const localBinary = getDocBinary();
+		const localBinary = binaryToPush();
 		await azureBlobPush(config, vaultId, await sealForSync(localBinary));
 		await syncBlobsBestEffort({
 			get: (key) => azureGetObject(config, key),
@@ -1188,11 +1189,128 @@ async function syncGitMethod(): Promise<{ success: boolean; error?: string }> {
 	}
 }
 
+// ---------------------------------------------------------------------------
+// What has been synced, and a cheap way to see that another device synced
+// ---------------------------------------------------------------------------
+
+/** Heads of the document as last pushed by a successful sync; null before the first one. */
+let syncedHeads: string | null = null;
+/** Heads of the document handed to the running sync's push. */
+let pushedHeads: string | null = null;
+let runningSync: Promise<unknown> | null = null;
+
+/** The document to push; remembers what it contains (edits made after it aren't synced yet). */
+function binaryToPush(): Uint8Array {
+	pushedHeads = getDocHeads();
+	return getDocBinary();
+}
+
+/** Are there changes on this device that no successful sync has sent yet? */
+export function hasUnsyncedChanges(): boolean {
+	return syncedHeads === null || getDocHeads() !== syncedHeads;
+}
+
+/**
+ * The head marker: a few bytes beside the synced copy saying which changes
+ * it holds. Devices read it every few seconds while open (`watchRemote`),
+ * and only run a full sync (which downloads the whole copy) when it moved.
+ * It goes through the same object API as files, so servers deployed before
+ * it existed carry it too, and it's sealed like them when encryption is on.
+ * A device on an older Kurumi doesn't write it; its changes arrive with the
+ * next regular sync instead.
+ */
+const REMOTE_HEAD_KEY = 'kurumi-sync-remote-head';
+/** The marker as last read, until a sync has taken that state in. */
+let seenRemoteHead: string | null = null;
+/** A marker whose sync can't succeed without the person (locked, newer version): don't retry it every few seconds. */
+let failedRemoteHead: string | null = null;
+
+function headMarker(): { transport: ObjectTransport; key: string } | null {
+	const vaultId = get(currentVaultId);
+	switch (getSyncMethod()) {
+		case 'r2': {
+			const config = getSyncConfig();
+			return config && {
+				key: 'kurumi-sync/head',
+				transport: { get: (key) => r2GetObject(config, key), put: (key, data, ct) => r2PutObject(config, key, data, ct) }
+			};
+		}
+		case 's3': {
+			const config = getS3Config();
+			return config && {
+				key: `kurumi-sync/${vaultId}.head`,
+				transport: { get: (key) => s3GetObject(config, key), put: (key, data, ct) => s3PutObject(config, key, data, ct) }
+			};
+		}
+		case 'webdav': {
+			const config = getWebDAVConfig();
+			return config && {
+				key: `kurumi-sync/${vaultId}.head`,
+				transport: { get: (key) => webdavGetObject(config, key), put: (key, data, ct) => webdavPutObject(config, key, data, ct) }
+			};
+		}
+		case 'azure-blob': {
+			const config = getAzureBlobConfig();
+			return config && {
+				key: `kurumi-sync/${vaultId}.head`,
+				transport: { get: (key) => azureGetObject(config, key), put: (key, data, ct) => azurePutObject(config, key, data, ct) }
+			};
+		}
+		default:
+			return null; // git and the local folder have no object store
+	}
+}
+
+/** Tell other devices what the synced copy now holds (after a successful sync). */
+async function publishHead(): Promise<void> {
+	const marker = headMarker();
+	if (!marker || syncedHeads === null) return;
+	// It says so already: we wrote it, or the sync brought us to exactly what we read.
+	const says = seenRemoteHead ?? localStorage.getItem(REMOTE_HEAD_KEY);
+	seenRemoteHead = null;
+	if (says !== syncedHeads) {
+		await encryptingTransport(marker.transport).put(marker.key, new TextEncoder().encode(syncedHeads), 'text/plain');
+	}
+	localStorage.setItem(REMOTE_HEAD_KEY, syncedHeads);
+}
+
+/**
+ * Has another device synced since this one last looked? Costs one small
+ * request. False when unknown (no marker yet, offline, an error).
+ */
+export async function remoteChanged(): Promise<boolean> {
+	const marker = headMarker();
+	if (!marker) return false;
+	try {
+		// Throws while this device can't open the synced copy: unknown, so false.
+		const bytes = await encryptingTransport(marker.transport).get(marker.key);
+		if (!bytes) return false;
+		const head = new TextDecoder().decode(bytes);
+		if (head === localStorage.getItem(REMOTE_HEAD_KEY) || head === failedRemoteHead) return false;
+		seenRemoteHead = head;
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 /**
  * Main sync function - delegates to R2 or Git based on config
  */
-export async function sync(): Promise<{ success: boolean; error?: string }> {
+export function sync(): Promise<{ success: boolean; error?: string }> {
+	const run = runSync();
+	runningSync = run;
+	const done = () => {
+		if (runningSync === run) runningSync = null;
+	};
+	run.then(done, done);
+	return run;
+}
+
+async function runSync(): Promise<{ success: boolean; error?: string }> {
 	const method = getSyncMethod();
+	// Methods that don't push the database (git) have sent what was there at the start.
+	pushedHeads = getDocHeads();
 
 	let result: { success: boolean; error?: string };
 
@@ -1221,7 +1339,20 @@ export async function sync(): Promise<{ success: boolean; error?: string }> {
 	// After a successful primary sync, push the merged state to all
 	// configured mirror methods. This is best-effort — mirror failures
 	// don't affect the primary result.
+	if (!result.success) {
+		// Anything else (a network or server hiccup) is tried again at the next look.
+		const needsPerson = isLockMessage(result.error) || result.error === new NewerVaultError().message;
+		failedRemoteHead = needsPerson ? seenRemoteHead : null;
+		seenRemoteHead = null;
+	}
 	if (result.success) {
+		failedRemoteHead = null;
+		syncedHeads = pushedHeads;
+		try {
+			await publishHead();
+		} catch (err) {
+			console.warn('Could not write the sync head marker:', err);
+		}
 		try {
 			await pushToMirrors();
 		} catch (err) {
@@ -1287,7 +1418,7 @@ export const syncIndicator: Readable<SyncIndicator> = derived(
 // Debounced auto-sync after edits
 // ---------------------------------------------------------------------------
 
-const AUTO_SYNC_DEBOUNCE_MS = 4000;
+const AUTO_SYNC_DEBOUNCE_MS = 2000;
 let autoSyncTimer: ReturnType<typeof setTimeout> | null = null;
 let autoSyncStarted = false;
 let autoSyncUnsub: (() => void) | null = null;
@@ -1306,6 +1437,8 @@ export function setupAutoSync(): void {
 		if (autoSyncTimer) clearTimeout(autoSyncTimer);
 		autoSyncTimer = setTimeout(() => {
 			autoSyncTimer = null;
+			// The change came in with a sync (another device's edit): nothing to send.
+			if (!hasUnsyncedChanges()) return;
 			if (shouldSync()) sync().catch(console.error);
 			// Too soon after the last sync: try again, or this edit would wait
 			// for the next one to go out.
@@ -1407,9 +1540,55 @@ function shouldSync(): boolean {
 }
 
 function handleVisibilityChange(): void {
-	if (document.visibilityState === 'visible' && shouldSync()) {
-		sync().catch(console.error);
+	if (document.visibilityState === 'visible') {
+		if (shouldSync()) sync().catch(console.error);
+		watchRemote();
+	} else {
+		stopWatchingRemote();
+		flushSync();
 	}
+}
+
+/**
+ * Leaving the app (a phone going back to its home screen, a tab closing):
+ * send what isn't synced yet now, not after the usual pause. A thought
+ * typed and put away would otherwise stay on this device until next time.
+ * The system may still cut it short; the sync at the next start covers that.
+ */
+function flushSync(): void {
+	if (!isSyncConfigured() || getSyncMethod() === 'local-fs') return;
+	if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+	// After the editors' own save-on-hide, which listens later than we do.
+	setTimeout(async () => {
+		if (!hasUnsyncedChanges()) return;
+		if (autoSyncTimer) {
+			clearTimeout(autoSyncTimer);
+			autoSyncTimer = null;
+		}
+		// A sync already under way may have read the document before the last edit.
+		await runningSync?.catch(() => {});
+		if (hasUnsyncedChanges()) sync().catch(console.error);
+	}, 0);
+}
+
+// While the app is open and visible: look for other devices' changes.
+const REMOTE_WATCH_MS = 20000;
+let remoteWatchTimer: ReturnType<typeof setInterval> | null = null;
+
+function watchRemote(): void {
+	if (remoteWatchTimer || typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+	remoteWatchTimer = setInterval(async () => {
+		if (!isSyncConfigured() || !navigator.onLine || runningSync) return;
+		// Waiting for the passphrase: reading the marker would use up the one being typed.
+		const state = get(syncState);
+		if (state.status === 'error' && isLockMessage(state.error)) return;
+		if ((await remoteChanged()) && !runningSync) sync().catch(console.error);
+	}, REMOTE_WATCH_MS);
+}
+
+function stopWatchingRemote(): void {
+	if (remoteWatchTimer) clearInterval(remoteWatchTimer);
+	remoteWatchTimer = null;
 }
 
 // Back online: push what was edited offline.
@@ -1424,8 +1603,15 @@ export function setupVisibilitySync(): void {
 	if (visibilityListenerAdded) return;
 
 	document.addEventListener('visibilitychange', handleVisibilityChange);
+	window.addEventListener('pagehide', flushSync);
 	window.addEventListener('online', handleOnline);
 	visibilityListenerAdded = true;
+	// Opening the app: fetch what other devices wrote. (The local folder has
+	// its own watch, and may need a click before it can be read.)
+	if (document.visibilityState === 'visible') {
+		if (getSyncMethod() !== 'local-fs' && shouldSync()) sync().catch(console.error);
+		watchRemote();
+	}
 }
 
 export function teardownVisibilitySync(): void {
@@ -1433,6 +1619,8 @@ export function teardownVisibilitySync(): void {
 	if (!visibilityListenerAdded) return;
 
 	document.removeEventListener('visibilitychange', handleVisibilityChange);
+	window.removeEventListener('pagehide', flushSync);
 	window.removeEventListener('online', handleOnline);
+	stopWatchingRemote();
 	visibilityListenerAdded = false;
 }

@@ -645,6 +645,25 @@ async function startSyncServer(port, appUrl) {
 	return { bucket, close: () => new Promise((r) => server.close(r)) };
 }
 
+/** The pairing dialog (DeviceDialog.svelte), once it shows `text`. */
+async function waitDeviceDialog(page, text, timeout = 20_000) {
+	await page.waitForFunction((text) => document.querySelector('.device-dialog')?.innerText.includes(text), { timeout }, text);
+}
+
+async function closeDeviceDialog(page) {
+	await page.click('.device-dialog button[aria-label="Close"]');
+	await page.waitForFunction(() => !document.querySelector('.device-dialog'));
+}
+
+/** Settings → Sync → Add a device on a device that syncs: its pairing link. */
+async function pairingLinkOf(page) {
+	await clickText(page, 'main button', 'Add a device');
+	await page.waitForSelector('.device-dialog [data-testid="pairing-qr"]');
+	const link = await page.$eval('.device-dialog input[aria-label="Pairing link"]', (i) => i.value);
+	await closeDeviceDialog(page);
+	return link;
+}
+
 // ------------------------------------------------------------ scenarios
 
 const scenarios = {
@@ -1853,7 +1872,9 @@ const scenarios = {
 			await a.page.goto(`${SERVER}/`, { waitUntil: 'load' });
 			await a.page.click('#connect');
 			await a.page.waitForFunction(() => location.hash.startsWith('#/settings/sync') && !location.hash.includes('pair='), { timeout: 15_000 });
-			await a.page.waitForFunction(() => document.querySelector('main').innerText.includes('Syncing with localhost'), { timeout: 15_000 });
+			// Nothing on this device yet, so it connects without asking
+			await waitDeviceDialog(a.page, 'This device now syncs with localhost');
+			await closeDeviceDialog(a.page);
 			assert.ok(server.bucket.objects.has('kurumi-config/tokens.json'));
 
 			// A note and an attachment, then encryption on
@@ -1872,21 +1893,41 @@ const scenarios = {
 			assert.ok(blobObjects.length >= 2, 'manifest and file uploaded');
 			for (const [key, o] of blobObjects) assert.equal(new TextDecoder().decode(o.body.slice(0, 8)), 'KRMENC01', `${key} not sealed`);
 
-			// Add a device: A's link
-			await clickText(a.page, 'main button', 'Show link');
-			const link = await a.page.$eval('input[aria-label="Pairing link"]', (i) => i.value);
+			// Add a device: A's code and link
+			await clickText(a.page, 'main button', 'Add a device');
+			await a.page.waitForSelector('.device-dialog [data-testid="pairing-qr"]');
+			const link = await a.page.$eval('.device-dialog input[aria-label="Pairing link"]', (i) => i.value);
 			assert.match(link, /#\/settings\/sync\?pair=/);
+			assert.match(await a.page.$eval('.device-dialog', (e) => e.innerText), /also ask for your sync passphrase/);
+			// The code on screen really is that link: photograph it and read it back
+			const scanned = await a.page.evaluate(async () => {
+				const svg = document.querySelector('.device-dialog [data-testid="pairing-qr"]');
+				const image = new Image();
+				image.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+				await image.decode();
+				const canvas = document.createElement('canvas');
+				canvas.width = canvas.height = 600;
+				const ctx = canvas.getContext('2d');
+				ctx.drawImage(image, 0, 0, 600, 600);
+				const { readQrPixels } = await import('/src/lib/qr.ts');
+				return readQrPixels(ctx.getImageData(0, 0, 600, 600));
+			});
+			assert.equal(scanned, link);
+			await closeDeviceDialog(a.page);
 
 			// Device B: opens the link, is asked for the passphrase
 			b = await freshPage(browser);
 			await b.page.goto(link, { waitUntil: 'load' });
-			await b.page.waitForFunction(() => document.querySelector('main').innerText.includes('The synced copy is encrypted'), { timeout: 20_000 });
-			await b.page.type('input[aria-label="Sync passphrase"]', 'wrong-passphrase');
-			await clickText(b.page, 'main button', 'Unlock');
-			await b.page.waitForFunction(() => document.querySelector('main').innerText.includes("doesn't open the synced copy"), { timeout: 20_000 });
-			await b.page.type('input[aria-label="Sync passphrase"]', 'walnut-tree-42');
-			await clickText(b.page, 'main button', 'Unlock');
-			await b.page.waitForFunction(() => document.querySelector('main').innerText.includes('Unlocked'), { timeout: 20_000 });
+			await waitDeviceDialog(b.page, 'Your notes are encrypted');
+			await b.page.waitForFunction(() => !location.hash.includes('pair='));
+			await b.page.type('.device-dialog input[aria-label="Sync passphrase"]', 'wrong-passphrase');
+			await clickText(b.page, '.device-dialog button', 'Unlock');
+			await waitDeviceDialog(b.page, "doesn't open the synced copy");
+			await b.page.type('.device-dialog input[aria-label="Sync passphrase"]', 'walnut-tree-42');
+			await clickText(b.page, '.device-dialog button', 'Unlock');
+			await waitDeviceDialog(b.page, 'This device now syncs with localhost');
+			assert.match(await b.page.$eval('.device-dialog', (e) => e.innerText), /1 note is here/);
+			await closeDeviceDialog(b.page);
 			const synced = await db(b.page, `let ms; db.memoryObjects.subscribe((v) => (ms = v))(); return ms.find((m) => m.title === 'Secret plan')?.bodyMarkdown ?? null;`);
 			assert.match(synced, /Falcon budget is 120k/);
 			// The attachment came along and opens on B
@@ -2014,6 +2055,117 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'first steps tick themselves off; the guide explains and acts'(browser) {
+		const { page, errors } = await freshPage(browser);
+		const steps = () =>
+			page.$$eval('[data-testid="first-steps"] li', (items) => Object.fromEntries(items.map((li) => [li.dataset.step, li.dataset.done === 'true'])));
+		// The welcome screen points at the guide
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		await clickText(page, 'main a', 'two-minute guide');
+		await page.waitForSelector('[data-testid="help-page"]');
+		assert.deepEqual(await steps(), { note: false, link: false, tag: false, voice: false, search: false, devices: false });
+		// A how-to opens, and its button does the thing
+		await page.click('[data-guide="devices"] summary');
+		assert.match(await page.$eval('[data-guide="devices"]', (e) => e.innerText), /scan the code/);
+		await clickText(page, '[data-guide="devices"] button', 'Connect this device');
+		await waitDeviceDialog(page, 'Or paste the link');
+		await closeDeviceDialog(page);
+		// A step's button starts it; doing things ticks them off
+		await clickText(page, '[data-testid="first-steps"] button', 'New note');
+		await page.waitForSelector('input[aria-label="Note title"]');
+		await db(page, `
+			db.addMemoryObject('Plan', 'See [[Roadmap]] with @Sam #idea');
+			db.addMemoryObject('Roadmap', 'q3');
+		`);
+		await press(page, MOD, 'k');
+		await sleep(400);
+		await page.keyboard.press('Escape');
+		// Home shows the same list to a newcomer, and it can be put away
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="first-steps"]');
+		assert.deepEqual(await steps(), { note: true, link: true, tag: true, voice: false, search: true, devices: false });
+		assert.match(await page.$eval('[data-testid="first-steps"]', (e) => e.innerText), /4 of 6 done/);
+		await page.click('[data-testid="first-steps"] button[aria-label="Hide first steps"]');
+		await page.waitForFunction(() => !document.querySelector('[data-testid="first-steps"]'));
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		await sleep(500);
+		assert.equal(await page.$('[data-testid="first-steps"]'), null, 'came back after being hidden');
+		// …and stays available under Guide in the sidebar
+		await page.click('aside a[aria-label="Guide"]');
+		await page.waitForSelector('[data-testid="help-page"] [data-testid="first-steps"]');
+		assert.deepEqual(errors, []);
+	},
+
+	async 'phone and laptop: connect from inside the app, sync without a click'(browser) {
+		const SERVER = `http://localhost:${PORT + 9}`;
+		const server = await startSyncServer(PORT + 9, BASE);
+		const titles = (page) => db(page, `let ms; db.memoryObjects.subscribe((v) => (ms = v))(); return ms.map((m) => m.title).sort();`);
+		const hasNote = (page, title, timeout) =>
+			page.waitForFunction((title) => document.querySelector('aside')?.innerText.includes(title), { timeout }, title);
+		try {
+			// The laptop: has notes already, then gets a server. A device with notes is asked first
+			const laptop = await freshPage(browser);
+			await newNote(laptop.page, 'Laptop note');
+			await laptop.page.goto(`${SERVER}/`, { waitUntil: 'load' });
+			await laptop.page.click('#connect');
+			await waitDeviceDialog(laptop.page, 'Sync this device with localhost');
+			assert.ok(!server.bucket.objects.has('kurumi-doc.automerge'), 'synced before being confirmed');
+			await clickText(laptop.page, '.device-dialog button', 'Sync with it');
+			await waitDeviceDialog(laptop.page, 'This device now syncs with localhost');
+			await closeDeviceDialog(laptop.page);
+			const link = await pairingLinkOf(laptop.page);
+
+			// The phone: a fresh install, connected from its welcome screen by pasting the link
+			const phone = await freshPage(browser);
+			await phone.page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true });
+			await phone.page.goto(`${BASE}/`, { waitUntil: 'load' });
+			await phone.page.waitForSelector('[data-testid="home-page"]');
+			await clickText(phone.page, 'main button', 'Connect this device');
+			await waitDeviceDialog(phone.page, 'Or paste the link');
+			await phone.page.type('#pairing-paste', 'https://example.org/not-a-pairing');
+			await clickText(phone.page, '.device-dialog button', 'Connect');
+			await waitDeviceDialog(phone.page, "isn't a pairing link");
+			await phone.page.$eval('#pairing-paste', (i) => (i.value = ''));
+			await phone.page.type('#pairing-paste', link);
+			await clickText(phone.page, '.device-dialog button', 'Connect');
+			await waitDeviceDialog(phone.page, 'This device now syncs with localhost');
+			await clickText(phone.page, '.device-dialog button', 'Open my notes');
+			assert.deepEqual(await titles(phone.page), ['Laptop note']);
+
+			// A thought on the phone, put away at once: sent as the app is hidden,
+			// and the open laptop picks it up by itself
+			await db(phone.page, `db.addMemoryObject('Thought on the go', 'from the phone');`);
+			await phone.page.evaluate(() => {
+				Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+				document.dispatchEvent(new Event('visibilitychange'));
+			});
+			await hasNote(laptop.page, 'Thought on the go', 45_000);
+
+			// The laptop answers; the phone gets it when it's opened again
+			await db(laptop.page, `db.addMemoryObject('Reply from the desk', 'from the laptop');`);
+			await laptop.page.waitForFunction(async () => !(await import('/src/lib/sync/index.ts')).hasUnsyncedChanges(), { timeout: 30_000 });
+			await phone.page.reload({ waitUntil: 'load' });
+			await phone.page.waitForSelector('aside', { timeout: 15_000 });
+			await phone.page.waitForFunction(
+				async () => {
+					const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/src/lib/db/store.ts'));
+					if (!url) return false;
+					const db = await import(url);
+					let ms = [];
+					db.memoryObjects.subscribe((v) => (ms = v))();
+					return ms.some((m) => m.title === 'Reply from the desk');
+				},
+				{ timeout: 30_000 }
+			);
+			assert.deepEqual(await titles(phone.page), ['Laptop note', 'Reply from the desk', 'Thought on the go']);
+			assert.deepEqual([...laptop.errors, ...phone.errors], []);
+		} finally {
+			await server.close();
+		}
+	},
+
 	async 'sync across an optimize: other devices adopt the new format'(browser) {
 		const SERVER = `http://localhost:${PORT + 8}`;
 		const server = await startSyncServer(PORT + 8, BASE);
@@ -2026,15 +2178,16 @@ const scenarios = {
 			const a = await pair();
 			await a.page.goto(`${SERVER}/`, { waitUntil: 'load' });
 			await a.page.click('#connect');
-			await a.page.waitForFunction(() => document.querySelector('main')?.innerText.includes('Syncing with localhost'), { timeout: 15_000 });
+			await waitDeviceDialog(a.page, 'This device now syncs with localhost');
+			await closeDeviceDialog(a.page);
 			await db(a.page, `db.addMemoryObject('Shared', 'from A'); db.addMemoryObject('Edited later', 'v1');`);
 			const syncOn = (p) => p.evaluate(async () => (await import('/src/lib/sync/index.ts')).sync());
 			assert.deepEqual(await syncOn(a.page), { success: true });
-			await clickText(a.page, 'main button', 'Show link');
-			const link = await a.page.$eval('input[aria-label="Pairing link"]', (i) => i.value);
+			const link = await pairingLinkOf(a.page);
 			const b = await pair();
 			await b.page.goto(link, { waitUntil: 'load' });
-			await b.page.waitForFunction(() => document.querySelector('main')?.innerText.includes('Syncing with localhost'), { timeout: 15_000 });
+			await waitDeviceDialog(b.page, 'This device now syncs with localhost');
+			await closeDeviceDialog(b.page);
 			// Deliberate: B's own sync on joining runs before this one starts.
 			await sleep(1500);
 			assert.deepEqual(await syncOn(b.page), { success: true });

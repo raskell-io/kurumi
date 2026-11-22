@@ -840,10 +840,15 @@
 		const typed = (e: Event) => {
 			if ((e.target as HTMLElement | null)?.closest?.('main .ProseMirror')) hasLocalEdits = true;
 		};
+		// A phone puts the app in the background (and may end it there)
+		// without a pagehide: save then too, so sync can send it right away.
+		const hidden = () => document.visibilityState === 'hidden' && save();
 		window.addEventListener('pagehide', save);
+		document.addEventListener('visibilitychange', hidden);
 		window.addEventListener('input', typed, true);
 		return () => {
 			window.removeEventListener('pagehide', save);
+			document.removeEventListener('visibilitychange', hidden);
 			window.removeEventListener('input', typed, true);
 		};
 	});

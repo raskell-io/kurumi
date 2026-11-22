@@ -63,8 +63,13 @@
 		CalendarClock,
 		Compass,
 		Cpu,
-		KeyRound
+		KeyRound,
+		Smartphone,
+		LifeBuoy
 	} from 'lucide-svelte';
+	import FirstSteps from '$lib/components/FirstSteps.svelte';
+	import { isSyncConfigured } from '$lib/sync';
+	import { deviceDialog } from '$lib/sync/devices';
 	import {
 		showNewNoteSnackbar,
 		triggerVoiceAssistant,
@@ -516,6 +521,17 @@
 				<Compass class="h-4 w-4" />
 				Or explore an example first
 			</button>
+			{#if !isSyncConfigured()}
+				<button type="button" onclick={() => deviceDialog.set('connect')} class="k-btn k-btn-ghost mt-1">
+					<Smartphone class="h-4 w-4" />
+					Already use Kurumi? Connect this device
+				</button>
+			{/if}
+
+			<a href="/help" class="k-btn k-btn-ghost mt-1 no-underline">
+				<LifeBuoy class="h-4 w-4" />
+				New here? The two-minute guide
+			</a>
 
 			<ul class="mx-auto mt-12 w-full max-w-sm divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] text-left">
 				{#each tips as tip}
@@ -576,6 +592,9 @@
 				</a>
 			</div>
 		</section>
+
+		<!-- Newcomers: what to try, until it's done or put away -->
+		<div class="mb-6"><FirstSteps dismissible /></div>
 
 		<!-- To do: open action items and unchecked tasks in notes -->
 		{#if openItems.length > 0 || noteTasks.length > 0}

@@ -29,17 +29,60 @@ and **Also copy to** (optional) sends a copy after every successful sync,
 one way, e.g. a nightly backup to S3 while the Kurumi server is the one
 you sync with. Git can't be a copy target.
 
+You set a method up on one device; the others
+[scan a code](#add-your-phone-or-another-computer).
+
+## Add your phone or another computer
+
+Sync is set up once. Every further device takes the setup from one that
+already syncs:
+
+1. On the device that syncs: Settings → Sync → **Add a device** (or ⌘K →
+   *Add a device*). It shows a code.
+2. On the new device, open Kurumi. On a phone, add it to the Home Screen
+   first ([Install it](getting-started.md)) and open it from there.
+3. Choose **Connect to another device**, on the welcome screen or in
+   Settings → Sync, and scan the code. Your notes arrive, and the device
+   syncs by itself from then on.
+
+No camera? *Add a device* also shows a link: send it to yourself and open
+it on the new device, or paste it under *Connect to another device*.
+
+- This works for the Kurumi server, Git, S3, WebDAV and Azure. The local
+  folder exists on one computer only, so a phone can't join it: use one of
+  the others under *Sync with* (the folder can stay on under *Also copy to*).
+- The code and the link carry the access details of your storage. Treat
+  them like a password. Your [encryption](encryption.md) passphrase is
+  never in them; the new device asks for it.
+- A device that already has notes, or already syncs somewhere, asks before
+  it uses a code or link. Its notes are merged with the synced ones.
+- **iPhone and iPad:** Kurumi on the Home Screen keeps its data apart from
+  Safari. A link opened in Safari sets up Safari only, so connect from
+  inside the Home Screen app, with the camera or by pasting the link.
+
 ## When sync runs
 
 Once a method is set up, Kurumi syncs:
 
-- a few seconds after you stop typing;
-- when you come back to the app (tab or window shown again);
+- when you open it;
+- a couple of seconds after you stop typing;
+- when you put it away (switch apps on a phone, close or hide the tab), so
+  a thought typed on the go is sent at once. A phone may cut this short
+  when it suspends the app; the note is then sent the next time you open
+  Kurumi, and is never lost;
+- when another device has synced: while Kurumi is open it looks every 20
+  seconds (one small request), so a note from your phone appears on the
+  open laptop without a click. Git and the local folder don't have this
+  check: Git picks changes up at the next sync, the folder is watched
+  separately;
 - when the device comes back online (sync waits while offline; the sync
   button says *Offline*);
 - when you press the sync button.
 
-Two syncs are at least 10 seconds apart.
+Automatic syncs after typing are at least 10 seconds apart. Kurumi has to
+be open to sync: browsers don't let a web app sync in the background.
+A device still on an older Kurumi doesn't announce its syncs: its changes
+arrive at the next regular sync instead, so update all your devices.
 
 ## What's synced
 

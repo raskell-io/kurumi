@@ -59,11 +59,24 @@ Settings → **Data** imports Notion, Obsidian, Roam Research and Evernote
 exports, or a JSON backup from another Kurumi. See
 [Import & export](import-export.md).
 
+## Finding your way
+
+- The home screen shows **First steps** while you're new: six things worth
+  doing once, each with a button that starts it. They tick themselves off;
+  the ✕ hides the list.
+- **Guide** (the lifebuoy at the bottom of the sidebar, or ⌘K → *Help*)
+  has the first steps and short how-tos: writing, capturing fast, phone
+  and laptop together, finding things, meetings and to-dos, where your
+  notes live, AI. Each ends in a button that does the thing and a link to
+  the full guide here.
+
 ## Use it on more than one device
 
 Data stays on each device until you set up [sync](sync.md). The easiest
 option is [your own Kurumi sync server](sync-server.md): one click on a
-free Cloudflare account, then a link for each further device.
+free Cloudflare account. Every further device, your phone for instance,
+then [scans a code](sync.md#add-your-phone-or-another-computer) from one
+that already syncs.
 
 ## Next
 

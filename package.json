@@ -53,6 +53,7 @@
 		"hast-util-to-mdast": "^10.1.2",
 		"idb-keyval": "^6.2.2",
 		"isomorphic-git": "^1.36.1",
+		"jsqr": "^1.4.0",
 		"jszip": "^3.10.1",
 		"katex": "^0.16.45",
 		"lowlight": "^3.3.0",
@@ -70,6 +71,7 @@
 		"prosemirror-model": "^1.25.4",
 		"prosemirror-state": "^1.4.4",
 		"prosemirror-view": "^1.41.4",
+		"qrcode-generator": "^2.0.4",
 		"uuid": "^13.0.0",
 		"vite-plugin-top-level-await": "^1.6.0",
 		"vite-plugin-wasm": "^3.5.0"

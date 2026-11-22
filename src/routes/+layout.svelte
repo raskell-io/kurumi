@@ -44,6 +44,7 @@
 	import { initSearch, syncIndex } from '$lib/search';
 	import { setupVisibilitySync, teardownVisibilitySync, setupAutoSync, teardownAutoSync, isSyncConfigured } from '$lib/sync';
 	import SyncFab from '$lib/components/SyncFab.svelte';
+	import { deviceDialog, pairingApplied } from '$lib/sync/devices';
 	import { gitSyncState } from '$lib/git/status';
 	import GitConflictModal from '$lib/components/GitConflictModal.svelte';
 	import UndoToast from '$lib/components/UndoToast.svelte';
@@ -107,6 +108,7 @@
 		Pencil,
 		Tag,
 		Trash2,
+		LifeBuoy,
 		CalendarDays,
 		CheckSquare,
 		Bell,
@@ -461,6 +463,7 @@
 			: { href: '/read', label: `Read mode (${modKey}⇧R)`, icon: BookOpen },
 		{ href: '/references', label: `References (${modKey}R)`, icon: Tag },
 		{ href: '/trash', label: 'Trash', icon: Trash2 },
+		{ href: '/help', label: 'Guide', icon: LifeBuoy },
 		{ href: '/settings', label: `Settings (${modKey},)`, icon: Settings }
 	]);
 
@@ -554,7 +557,10 @@
 	});
 
 	// Sync status
-	let showSyncStatus = $derived(initialized && isSyncConfigured());
+	let showSyncStatus = $derived.by(() => {
+		void $pairingApplied; // a device paired just now syncs from here on
+		return initialized && isSyncConfigured();
+	});
 
 	// Derived: all tags
 	let allTags = $derived(initialized ? getAllTags() : []);
@@ -1695,6 +1701,15 @@
 	{#if showSearch}
 		{#await loadCommandPalette() then { default: CommandPalette }}
 			<CommandPalette onClose={closeSearch} onShowTemplatePicker={() => (showTemplatePicker = true)} />
+		{/await}
+	{/if}
+
+	<!-- Pairing devices: show this one's code, or scan another's -->
+	{#if $deviceDialog}
+		{#await import('$lib/components/DeviceDialog.svelte') then { default: DeviceDialog }}
+			{#key $deviceDialog}
+				<DeviceDialog mode={$deviceDialog} onClose={() => deviceDialog.set(null)} />
+			{/key}
 		{/await}
 	{/if}
 

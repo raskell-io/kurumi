@@ -4787,6 +4787,11 @@ export function getDocBinary(): Uint8Array {
 	return Automerge.save(doc);
 }
 
+/** The document's current heads as one string: equal on two devices exactly when they hold the same changes. */
+export function getDocHeads(): string {
+	return doc ? [...Automerge.getHeads(doc)].sort().join(',') : '';
+}
+
 // Check if local document is essentially empty (no user content)
 function isDocEmpty(d: Automerge.Doc<KurumiDocument>): boolean {
 	const memoryCount = Object.keys(d.memoryObjects || {}).length;

@@ -17,7 +17,7 @@ unless you set up sync or AI providers yourself.
 
 - All sync traffic uses HTTPS.
 - The Kurumi server authenticates with a random token and stores only its
-  hash. The *Add a device* link contains the token: treat it like a
+  hash. The *Add a device* code and link contain the token: treat them like a
   password.
 - With [end-to-end encryption](encryption.md) (Kurumi server, S3, WebDAV,
   Azure), the storage provider only sees ciphertext and file sizes.

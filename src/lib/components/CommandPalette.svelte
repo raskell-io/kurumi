@@ -37,6 +37,11 @@
 		triggerUploadRecording
 	} from '$lib/stores/snackbar';
 	import { Search, Cloud, CloudOff, Download } from 'lucide-svelte';
+	import { deviceDialog } from '$lib/sync/devices';
+	import { markStep } from '$lib/guide';
+
+	// First steps: "find something again" is done by having been here.
+	markStep('search');
 	import { recentNoteIds, pinnedTabIds, togglePinTab } from '$lib/stores/workspace';
 	import NoteIcon from './NoteIcon.svelte';
 	import { labsEnabled, LAB_PAGES } from '$lib/stores/labs';
@@ -186,6 +191,39 @@
 				onClose();
 				const id = await generateWeeklyReview();
 				if (id) goto(`/memory/${id}`);
+			}
+		},
+		{
+			id: 'help',
+			type: 'action',
+			title: 'Help: guide and first steps',
+			description: 'Short how-tos for writing, capturing, phone and laptop, finding things',
+			icon: 'read',
+			action: () => {
+				onClose();
+				goto('/help');
+			}
+		},
+		{
+			id: 'add-device',
+			type: 'action',
+			title: 'Add a device',
+			description: 'Show the code your phone or another computer scans to sync with this one',
+			icon: 'settings',
+			action: () => {
+				onClose();
+				deviceDialog.set('add');
+			}
+		},
+		{
+			id: 'connect-device',
+			type: 'action',
+			title: 'Connect to another device',
+			description: 'Scan the code from a device that already syncs',
+			icon: 'settings',
+			action: () => {
+				onClose();
+				deviceDialog.set('connect');
 			}
 		},
 		{
