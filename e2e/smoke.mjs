@@ -2073,7 +2073,7 @@ const scenarios = {
 		await closeDeviceDialog(page);
 		// A step's button starts it; doing things ticks them off
 		await clickText(page, '[data-testid="first-steps"] button', 'New note');
-		await page.waitForSelector('input[aria-label="Note title"]');
+		await page.waitForSelector('[aria-label="Note title"]');
 		await db(page, `
 			db.addMemoryObject('Plan', 'See [[Roadmap]] with @Sam #idea');
 			db.addMemoryObject('Roadmap', 'q3');

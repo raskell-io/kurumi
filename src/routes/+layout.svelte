@@ -463,7 +463,6 @@
 			: { href: '/read', label: `Read mode (${modKey}⇧R)`, icon: BookOpen },
 		{ href: '/references', label: `References (${modKey}R)`, icon: Tag },
 		{ href: '/trash', label: 'Trash', icon: Trash2 },
-		{ href: '/help', label: 'Guide', icon: LifeBuoy },
 		{ href: '/settings', label: `Settings (${modKey},)`, icon: Settings }
 	]);
 
@@ -1359,6 +1358,17 @@
 				>
 					<Settings class="nav-icon" />
 					<span class="truncate">Settings</span>
+				</a>
+				<!-- Help stays one click away: a newcomer won't look for it in a menu. -->
+				<a
+					href="/help"
+					onclick={handleNoteClick}
+					class="k-icon-btn"
+					class:footer-active={isActive('/help')}
+					title="Guide: first steps and how-tos"
+					aria-label="Guide"
+				>
+					<LifeBuoy class="h-4 w-4" />
 				</a>
 				<button
 					onclick={() => (showAgentPane = !showAgentPane)}
