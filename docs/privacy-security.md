@@ -54,10 +54,13 @@ the browser.
 
 1. Keep a second copy: [sync](sync.md) to another device, or export a
    JSON backup now and then.
-2. Use a private repo for git sync, and a token limited to that repo.
-3. Turn on encryption if you sync to storage you don't fully control,
+2. On a phone, add Kurumi to the Home Screen, and don't keep your only
+   copy in a browser that erases site data (DuckDuckGo's fire button,
+   private windows, clear-on-exit).
+3. Use a private repo for git sync, and a token limited to that repo.
+4. Turn on encryption if you sync to storage you don't fully control,
    and keep the passphrase somewhere safe.
-4. Protect your Cloudflare account (or other storage) with two-factor
+5. Protect your Cloudflare account (or other storage) with two-factor
    sign-in.
 
 ## Reporting a security problem

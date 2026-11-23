@@ -22,6 +22,7 @@
 		favoriteMemoryObjects,
 		questions,
 		vaultNeedsNewerApp,
+		recoveredRecords,
 		todayIso,
 		currentVaultCaps,
 		canCreateNotes
@@ -1749,7 +1750,18 @@
 	<UndoToast />
 	<UpdateToast />
 	<NoticeToast />
-	{#if $vaultNeedsNewerApp}
+	{#if $recoveredRecords}
+		<!-- Stays until read: it answers "where did my notes go?" -->
+		<div class="newer-vault" role="status" data-testid="recovered-records">
+			{#if $recoveredRecords.notes > 0}
+				Kurumi brought back {$recoveredRecords.notes === 1 ? '1 note' : `${$recoveredRecords.notes} notes`} that an earlier sync
+				had hidden{$recoveredRecords.other > 0 ? ', and other records with them' : ''}. Nothing else changed.
+			{:else}
+				Kurumi brought back records that an earlier sync had hidden. Nothing else changed.
+			{/if}
+			<button class="k-btn k-btn-sm k-btn-primary" onclick={() => recoveredRecords.set(null)}>OK</button>
+		</div>
+	{:else if $vaultNeedsNewerApp}
 		<div class="newer-vault" role="alert">
 			This vault was saved by a newer version of Kurumi.
 			<button class="k-btn k-btn-sm k-btn-primary" onclick={() => location.reload()}>Reload to update</button>

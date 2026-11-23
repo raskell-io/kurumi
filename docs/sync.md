@@ -105,7 +105,14 @@ wins, the same one on every device.
 
 Two copies that never synced before (Kurumi used on two devices before
 setting up sync) are combined record by record, keeping the newer
-version of each. Kurumi also does this when one device has
+version of each: both devices end up with everything from both.
+Versions up to 0.9.0 could hide one device's notes in that case, as if
+they were gone. They were still in the document; from 0.9.1 on Kurumi
+brings them back when it starts, and says how many.
+
+Each device stays in the vault it is showing. If another device has a
+vault this one didn't (the example vault, say), it arrives as one more
+vault in the vault menu. Kurumi also does this when one device has
 [optimized](offline.md#optimize-a-big-vault) the vault and another hasn't
 synced since.
 

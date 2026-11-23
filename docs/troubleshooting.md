@@ -8,6 +8,9 @@
 | "This vault was saved by a newer Kurumi" | Another device synced with a newer version. Reload to update this one |
 | Slow start with many notes | Settings → Offline & storage → *Startup* shows the load time. [Optimize the vault](offline.md#optimize-a-big-vault) |
 | Notes gone after clearing site data | Browser storage was wiped. Restore from sync (set it up again and sync) or from a JSON backup. Ask the browser to *Keep data* in Settings → Offline & storage |
+| Notes gone on a phone, in a privacy browser | Some browsers erase every site's data on purpose: DuckDuckGo's fire button, private or incognito windows when closed, "clear on exit" settings. Safari may also remove the data of a site you haven't opened for a week unless Kurumi is on the Home Screen. Install Kurumi (Add to Home Screen) and set up [sync](sync.md), so a copy exists elsewhere |
+| After the first sync between two devices, one device's notes were gone and only the other's (or the example notes) showed | A fault in versions up to 0.9.0 when two devices that were each used on their own synced for the first time. The notes are still in the document. Update Kurumi (the *Reload* prompt; the version is under Settings → About) and open it: it brings them back and says how many. Don't reset or clear anything first |
+| After a sync Kurumi showed a different vault | Up to 0.9.0 a device followed whichever vault another device had open. Your notes are in their own vault: pick it in the vault menu at the top of the sidebar. From 0.9.1 each device stays where it is |
 | A file says it hasn't synced to this device yet | Sync the device that added it, then this one |
 | Sharing into Kurumi / opening `.md` files does nothing | Only in the installed app on Chrome/Edge (sharing: Android). See [what each platform supports](offline.md#what-each-platform-supports) |
 

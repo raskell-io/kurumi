@@ -131,8 +131,21 @@ edits made since). Rules for code in `store.ts`:
 Sync across histories (`mergeDoc`): same epoch → CRDT merge; different →
 the newer epoch wins and the other side's records are merged in by
 `mergeRecords` (every collection, union by id, newest timestamp wins).
-`mergeRecords` is also the fallback when a CRDT merge of unrelated copies
-loses records (it replaced `manualMerge`, which missed 8 collections). A
+Same epoch but the copies never synced with each other (or two devices
+each added a new collection in a migration): every top-level collection
+is a map each device made for itself, so the CRDT merge keeps both maps
+and shows one, and the other side's records are in the document unseen.
+`recoverHiddenRecords` (after every merge, and once at load for documents
+damaged before 0.9.1) merges every hidden map's records into the visible
+one, found through `Automerge.getConflicts` on the root and noted in
+`doc.recoveredCollections` so a record deleted for good doesn't return.
+**Never decide by counting records which side a merge kept:** up to 0.9.0
+a check compared note counts and silently lost the smaller side whenever
+the larger one won (about half of such merges). `isDocEmpty` (a document
+sync may replace wholesale) means nothing but the default vault and
+templates. Which vault a device shows is per device (`showVaultOf`,
+localStorage `kurumi-current-vault`), not the synced `doc.currentVaultId`:
+following that made a device jump into the vault another one had open. A
 document with `minAppVersion` newer than this app is refused
 (`NewerVaultError`; on load the layout asks to reload). The local agent
 needs no change: its merge driver already refuses unrelated histories and

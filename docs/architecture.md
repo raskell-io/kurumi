@@ -88,10 +88,20 @@ document records the oldest app version that can read it
 
 - **Same history:** an Automerge merge. Concurrent edits interleave;
   conflicting single values resolve the same way on every device.
-- **Different histories** (two devices used before sync existed, or one
-  side optimized): the newer epoch wins, and every record from the other
-  side is merged in by `mergeRecords`: union by id, newer timestamp wins,
-  across every collection.
+- **Different histories** (one side optimized): the newer epoch wins,
+  and every record from the other side is merged in by `mergeRecords`:
+  union by id, newer timestamp wins, across every collection.
+- **Copies that never synced with each other:** each device made its own
+  top-level collections, so an Automerge merge keeps both sets and shows
+  one; the other device's records are in the document, unseen.
+  `recoverHiddenRecords` runs after every merge and merges the records of
+  every hidden collection into the visible one. It finds them in the
+  document (`Automerge.getConflicts`), not by comparing counts, and notes
+  which it has taken in. It also runs when a stored document loads, which
+  repairs documents merged by versions before 0.9.1.
+
+Which vault a device shows is that device's choice (localStorage), not
+part of what's merged.
 
 Git sync adds a layer on top: notes round-trip through Markdown, and a
 note changed on both sides since the last sync opens a side-by-side

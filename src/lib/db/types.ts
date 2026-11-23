@@ -609,6 +609,9 @@ export interface KurumiDocument {
 	/** Sync end-to-end encryption is on (src/lib/sync/crypto.ts). In the
 	 * document so every device follows the choice; keys stay per device. */
 	syncEncrypted?: boolean;
+	/** Collections a merge had hidden whose records have been merged back in,
+	 * by the id of the operation that made each (store.ts, recoverHiddenRecords). */
+	recoveredCollections?: Record<string, boolean>;
 	/** Which history this document is. "Optimize vault" starts a fresh one;
 	 * sync then adopts the newer history instead of merging the two
 	 * (src/lib/db/store.ts, mergeDoc). Absent: the original history. */

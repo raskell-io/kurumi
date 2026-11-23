@@ -2198,6 +2198,154 @@ const scenarios = {
 		}
 	},
 
+	async 'two devices that each have notes: neither loses any, and each stays in its own vault'(browser) {
+		const SERVER = `http://localhost:${PORT + 11}`;
+		const server = await startSyncServer(PORT + 11, BASE);
+		const all = (page) =>
+			db(page, `
+				let ms, as, vs, cur;
+				db.allMemoryObjects.subscribe((v) => (ms = v))();
+				db.actionItems.subscribe((v) => (as = v))();
+				db.vaults.subscribe((v) => (vs = v))();
+				db.currentVaultId.subscribe((v) => (cur = v))();
+				const doc = JSON.parse(db.exportFullJSON());
+				return {
+					notes: ms.filter((m) => !m.deletedAt).map((m) => m.title).sort(),
+					todos: Object.values(doc.actionItems ?? {}).map((a) => a.text).sort(),
+					vaults: vs.map((v) => v.name).sort(),
+					showing: vs.find((v) => v.id === cur)?.name
+				};
+			`);
+		const syncOn = (page) => page.evaluate(async () => (await import('/src/lib/sync/index.ts')).sync());
+		const seed = (page, who) =>
+			db(page, `
+				for (const n of [1, 2, 3]) db.addMemoryObject(arg + ' note ' + n, 'written on ' + arg);
+				db.addActionItem({ text: arg + ' to-do' });
+			`, who);
+		try {
+			// A: three notes and a to-do, then a server
+			const a = await freshPage(browser);
+			await a.page.goto(`${BASE}/`, { waitUntil: 'load' });
+			await a.page.waitForSelector('[data-testid="home-page"]');
+			await seed(a.page, 'A');
+			await a.page.goto(`${SERVER}/`, { waitUntil: 'load' });
+			await a.page.click('#connect');
+			await waitDeviceDialog(a.page, 'Sync this device with localhost');
+			await clickText(a.page, '.device-dialog button', 'Sync with it');
+			await waitDeviceDialog(a.page, 'This device now syncs with localhost');
+			await closeDeviceDialog(a.page);
+			const link = await pairingLinkOf(a.page);
+
+			// B: used on its own too, with as many notes. Counting can't tell
+			// which side a merge hid, and an earlier version lost one of them.
+			const b = await freshPage(browser);
+			await b.page.goto(`${BASE}/`, { waitUntil: 'load' });
+			await b.page.waitForSelector('[data-testid="home-page"]');
+			await seed(b.page, 'B');
+			await b.page.goto(link, { waitUntil: 'load' });
+			await waitDeviceDialog(b.page, 'Sync this device with localhost');
+			await clickText(b.page, '.device-dialog button', 'Sync with it');
+			await waitDeviceDialog(b.page, 'This device now syncs with localhost');
+			await closeDeviceDialog(b.page);
+			const both = ['A note 1', 'A note 2', 'A note 3', 'B note 1', 'B note 2', 'B note 3'];
+			assert.deepEqual((await all(b.page)).notes, both);
+			assert.deepEqual((await all(b.page)).todos, ['A to-do', 'B to-do']);
+			assert.deepEqual(await syncOn(a.page), { success: true });
+			assert.deepEqual((await all(a.page)).notes, both);
+			assert.deepEqual((await all(a.page)).todos, ['A to-do', 'B to-do']);
+			// What arrived by merging was never missing: nothing to announce
+			assert.equal(await a.page.$('[data-testid="recovered-records"]'), null);
+			assert.equal(await b.page.$('[data-testid="recovered-records"]'), null);
+
+			// C: looked at the example vault first, wrote one note there, then joins
+			const c = await freshPage(browser);
+			await c.page.goto(`${BASE}/`, { waitUntil: 'load' });
+			await c.page.waitForSelector('[data-testid="home-page"]');
+			await clickText(c.page, 'main button', 'explore an example');
+			await c.page.waitForSelector('[aria-label="Note title"]');
+			const example = (await all(c.page)).notes;
+			assert.ok(example.length > 3, 'the example vault has notes');
+			await c.page.goto(link, { waitUntil: 'load' });
+			await waitDeviceDialog(c.page, 'Sync this device with localhost');
+			await clickText(c.page, '.device-dialog button', 'Sync with it');
+			await waitDeviceDialog(c.page, 'This device now syncs with localhost');
+			await closeDeviceDialog(c.page);
+			const everything = [...both, ...example].sort();
+			const onC = await all(c.page);
+			assert.deepEqual(onC.notes, everything);
+			assert.equal(onC.showing, 'Example');
+
+			// A and B get the example vault as one more vault, and stay where they were
+			for (const device of [a, b]) {
+				assert.deepEqual(await syncOn(device.page), { success: true });
+				const state = await all(device.page);
+				assert.deepEqual(state.notes, everything);
+				assert.deepEqual(state.vaults, ['Default', 'Example']);
+				assert.equal(state.showing, 'Default', 'a sync moved this device into another vault');
+			}
+			// Still so after a restart, and after one more round
+			await a.page.reload({ waitUntil: 'load' });
+			await a.page.waitForSelector('aside');
+			assert.deepEqual(await syncOn(c.page), { success: true });
+			assert.deepEqual(await syncOn(a.page), { success: true });
+			const later = await all(a.page);
+			assert.equal(later.showing, 'Default');
+			assert.deepEqual(later.notes, everything);
+			assert.deepEqual((await all(c.page)).notes, everything);
+			assert.deepEqual([...a.errors, ...b.errors, ...c.errors], []);
+		} finally {
+			await server.close();
+		}
+	},
+
+	async 'notes hidden by an earlier merge come back when the app starts'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		await db(page, `for (const n of [1, 2, 3]) db.addMemoryObject('Mine ' + n, 'my own words');`);
+		// The damage as 0.9.0 and earlier left it: this device's copy merged
+		// with a copy that never synced with it (five starter notes), one
+		// side's notes hidden, stored like that.
+		const visibleBefore = await page.evaluate(async () => {
+			const find = (f) => performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes(f));
+			const A = await import(find('@automerge_automerge') ?? find('automerge'));
+			const db = await import(find('/src/lib/db/store.ts'));
+			const kv = await import('/node_modules/idb-keyval/dist/index.js');
+			const mine = A.load(db.getDocBinary());
+			const plain = JSON.parse(JSON.stringify(mine));
+			const template = Object.values(plain.memoryObjects)[0];
+			plain.memoryObjects = Object.fromEntries(
+				[1, 2, 3, 4, 5].map((n) => [`starter-${n}`, { ...template, id: `starter-${n}`, title: `Starter ${n}` }])
+			);
+			const starter = A.from(plain);
+			const damaged = A.merge(A.clone(mine), starter);
+			await kv.set('kurumi-doc', A.save(damaged));
+			await kv.del('kurumi-doc-changes');
+			return Object.values(damaged.memoryObjects).map((m) => String(m.title)).sort();
+		});
+		assert.ok(visibleBefore.length === 3 || visibleBefore.length === 5, `one side should be hidden, saw ${visibleBefore.length}`);
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="recovered-records"]', { timeout: 15_000 });
+		const titles = () => db(page, `let ms; db.allMemoryObjects.subscribe((v) => (ms = v))(); return ms.map((m) => m.title).sort();`);
+		const everything = ['Mine 1', 'Mine 2', 'Mine 3', 'Starter 1', 'Starter 2', 'Starter 3', 'Starter 4', 'Starter 5'];
+		assert.deepEqual(await titles(), everything);
+		const said = await page.$eval('[data-testid="recovered-records"]', (e) => e.innerText);
+		assert.match(said, visibleBefore.length === 3 ? /brought back 5 notes/ : /brought back 3 notes/);
+		await clickText(page, '[data-testid="recovered-records"] button', 'OK');
+		// Once: a note deleted for good afterwards doesn't return at the next start
+		await db(page, `
+			let ms; db.allMemoryObjects.subscribe((v) => (ms = v))();
+			for (const m of ms.filter((m) => m.title === 'Starter 1' || m.title === 'Mine 1')) { db.deleteMemoryObject(m.id); db.permanentlyDeleteMemoryObject(m.id); }
+		`);
+		await sleep(1500);
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('aside');
+		await sleep(800);
+		assert.deepEqual(await titles(), everything.filter((t) => t !== 'Starter 1' && t !== 'Mine 1'));
+		assert.equal(await page.$('[data-testid="recovered-records"]'), null);
+		assert.deepEqual(errors, []);
+	},
+
 	async 'sync across an optimize: other devices adopt the new format'(browser) {
 		const SERVER = `http://localhost:${PORT + 8}`;
 		const server = await startSyncServer(PORT + 8, BASE);

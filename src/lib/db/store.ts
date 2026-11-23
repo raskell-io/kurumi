@@ -96,6 +96,43 @@ let doc: Automerge.Doc<KurumiDocument>;
 // Internal store for current vault ID (for derived stores to use)
 const currentVaultIdStore = writable<string>(DEFAULT_VAULT_ID);
 
+// Which vault this device shows is this device's business. The document has
+// a `currentVaultId` too, and it syncs: following it made a device jump to
+// whatever vault another device was looking at (a laptop landing in the
+// example vault its owner had opened on the phone, with "all notes gone").
+// So the choice is kept per device, and the document's is only the
+// starting point for a device that hasn't chosen yet.
+const DEVICE_VAULT_KEY = 'kurumi-current-vault';
+let shownVaultId = DEFAULT_VAULT_ID;
+currentVaultIdStore.subscribe((id) => (shownVaultId = id));
+
+function rememberVault(id: string): void {
+	try {
+		localStorage.setItem(DEVICE_VAULT_KEY, id);
+	} catch {
+		// No storage (tests, private mode): the document's vault is used at the next start.
+	}
+}
+
+/**
+ * Show the vault this device chose, if the document still has it. Without
+ * a choice: at start (`starting`) the document's, which is where a device
+ * from before this was kept per device left off; after a merge the one
+ * being shown, so that what another device was looking at changes nothing.
+ */
+function showVaultOf(d: KurumiDocument, starting = false): void {
+	let chosen: string | null = null;
+	try {
+		chosen = localStorage.getItem(DEVICE_VAULT_KEY);
+	} catch {
+		// see rememberVault
+	}
+	const has = (id: string | null | undefined): id is string => !!id && !!d.vaults?.[id];
+	const id = has(chosen) ? chosen : !starting && has(shownVaultId) ? shownVaultId : has(d.currentVaultId) ? d.currentVaultId : DEFAULT_VAULT_ID;
+	if (!chosen || chosen !== id) rememberVault(id);
+	currentVaultIdStore.set(id);
+}
+
 // Svelte store for reactive updates
 const docStore = writable<Automerge.Doc<KurumiDocument> | null>(null);
 
@@ -119,11 +156,13 @@ export const vaults: Readable<Vault[]> = derived([docVaults, linkedVaultConfigs]
 	$linked.length ? [...$vaults, ...$linked.map(linkedVaultAsVault)] : $vaults
 );
 
-// The document's current vault ID as readable store
+// The Kurumi vault this device shows (not a linked folder), as a readable
+// store. This device's own choice comes first: the document's
+// `currentVaultId` syncs, and is whatever some device chose last.
 export const docCurrentVaultId: Readable<string> = derived(
 	[docStore, currentVaultIdStore],
 	([$doc, $vaultId]) => {
-		return $doc?.currentVaultId || $vaultId || DEFAULT_VAULT_ID;
+		return $vaultId || $doc?.currentVaultId || DEFAULT_VAULT_ID;
 	}
 );
 
@@ -479,6 +518,12 @@ const BEFORE_OPTIMIZE_KEY = 'kurumi-doc-before-optimize';
 
 /** The stored vault was saved by a newer Kurumi than this one (a reload updates it). */
 export const vaultNeedsNewerApp = writable(false);
+
+/**
+ * Records brought back since the app started (see `recoverHiddenRecords`):
+ * a sync had hidden them. The layout tells the person.
+ */
+export const recoveredRecords = writable<{ notes: number; other: number } | null>(null);
 
 /** Whether this vault already uses the fast format (see optimizeVault). */
 export function isVaultOptimized(): boolean {
@@ -980,8 +1025,16 @@ export async function initDB(): Promise<void> {
 				}
 			}
 
+			// Notes an earlier sync hid (two copies that never synced, merged
+			// by a version that could lose one side): bring them back.
+			const recovered = recoverHiddenRecords(doc, [], true);
+			if (recovered !== doc) {
+				doc = recovered;
+				await saveDoc();
+			}
+
 			// Update internal vault ID store
-			currentVaultIdStore.set(doc.currentVaultId || DEFAULT_VAULT_ID);
+			showVaultOf(doc, true);
 		} else {
 			doc = Automerge.from<KurumiDocument>(createEmptyDocument());
 			currentVaultIdStore.set(DEFAULT_VAULT_ID);
@@ -1336,7 +1389,7 @@ function deleteBlobsForMemory(memory: MemoryObject): void {
 
 // Get current vault ID synchronously
 function getCurrentVaultId(): string {
-	return doc?.currentVaultId || DEFAULT_VAULT_ID;
+	return shownVaultId || doc?.currentVaultId || DEFAULT_VAULT_ID;
 }
 
 // ============ Sync encryption setting ============
@@ -1380,6 +1433,7 @@ export function setCurrentVault(vaultId: string): void {
 	updateDoc((d) => {
 		d.currentVaultId = vaultId;
 	});
+	rememberVault(vaultId);
 	currentVaultIdStore.set(vaultId);
 }
 
@@ -1491,6 +1545,7 @@ export function deleteVault(id: string): { success: boolean; error?: string } {
 	}
 
 	const wasCurrentVault = doc.currentVaultId === id;
+	const wasShown = shownVaultId === id;
 
 	updateDoc((d) => {
 		delete d.vaults[id];
@@ -1500,9 +1555,7 @@ export function deleteVault(id: string): { success: boolean; error?: string } {
 		}
 	});
 
-	if (wasCurrentVault) {
-		currentVaultIdStore.set(doc.currentVaultId);
-	}
+	if (wasShown) showVaultOf(doc);
 
 	return { success: true };
 }
@@ -4793,10 +4846,16 @@ export function getDocHeads(): string {
 }
 
 // Check if local document is essentially empty (no user content)
+// What a device that was never used holds: the default vault and the
+// starter templates. Anything else is someone's data, and a document
+// holding any of it is never replaced wholesale by sync.
+const STARTER_KEYS = new Set(['vaults', 'templates']);
 function isDocEmpty(d: Automerge.Doc<KurumiDocument>): boolean {
-	const memoryCount = Object.keys(d.memoryObjects || {}).length;
-	const folderCount = Object.keys(d.folders || {}).length;
-	return memoryCount === 0 && folderCount === 0;
+	for (const [key, value] of Object.entries(d)) {
+		if (SCALAR_KEYS.has(key) || STARTER_KEYS.has(key)) continue;
+		if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0) return false;
+	}
+	return Object.keys(d.vaults || {}).length <= 1;
 }
 
 // Deep copy an object to break Automerge references
@@ -4810,7 +4869,7 @@ function plainJSON(d: Automerge.Doc<KurumiDocument>): Record<string, unknown> {
 }
 
 // Top-level fields that aren't collections of records.
-const SCALAR_KEYS = new Set(['currentVaultId', 'version', 'syncEncrypted', 'epoch', 'textFormat', 'minAppVersion', 'notes']);
+const SCALAR_KEYS = new Set(['currentVaultId', 'version', 'syncEncrypted', 'epoch', 'textFormat', 'minAppVersion', 'notes', 'recoveredCollections']);
 
 /** When a record last changed, from whichever timestamps it has. */
 function recordStamp(record: unknown): number {
@@ -4862,6 +4921,93 @@ function mergeRecords(target: Automerge.Doc<KurumiDocument>, others: Record<stri
 	return merged;
 }
 
+/**
+ * Bring back records a CRDT merge has hidden.
+ *
+ * Every top-level collection (`memoryObjects`, `folders`, …) is a map that
+ * each device creates for itself: when the document is first made, and
+ * when a migration adds a collection. Two devices that each made one and
+ * then merge end up with two maps under one name. Automerge keeps both
+ * and shows one, the same one on every device; the other side's records
+ * are in the document but nobody sees them. That is all of one device's
+ * notes when two copies that never synced meet, and whatever went into a
+ * new collection before the first sync after an update.
+ *
+ * So after every merge, and once when a stored document is loaded, the
+ * records of every hidden map are merged into the visible one (union by
+ * id, the more recently changed version wins). A hidden map is taken in
+ * once, noted in `recoveredCollections` by the id of the operation that
+ * made it: a record deleted for good afterwards must not come back from
+ * it at the next start. `alsoFrom` are documents whose own visible maps
+ * may be hidden ones here (the two sides of the merge just done): theirs
+ * are taken in regardless, since a device keeps writing to its own map
+ * until the merge that hides it.
+ *
+ * `report`: tell the person (`recoveredRecords`). For this device's stored
+ * document only: there, what comes back had been missing. In a merge under
+ * way it is just the other side arriving.
+ *
+ * Returns `d` itself when there was nothing to bring back.
+ */
+function recoverHiddenRecords(
+	d: Automerge.Doc<KurumiDocument>,
+	alsoFrom: Automerge.Doc<KurumiDocument>[] = [],
+	report = false
+): Automerge.Doc<KurumiDocument> {
+	const root = d as unknown as Record<string, unknown>;
+	const isCollection = (value: unknown): value is Record<string, unknown> =>
+		!!value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
+	const taken = (root.recoveredCollections ?? {}) as Record<string, boolean>;
+	const others: Record<string, unknown>[] = [];
+	const nowTaken: string[] = [];
+
+	for (const key of Object.keys(root)) {
+		if (SCALAR_KEYS.has(key) || !isCollection(root[key])) continue;
+		const visible = Automerge.getObjectId(root[key] as object);
+		// Hidden maps under this name: every conflicting value but the visible one.
+		const conflicts = Automerge.getConflicts(d, key as keyof KurumiDocument) as Record<string, unknown> | undefined;
+		for (const [madeBy, value] of Object.entries(conflicts ?? {})) {
+			if (madeBy === visible || taken[madeBy] || !isCollection(value)) continue;
+			nowTaken.push(madeBy);
+			if (Object.keys(value).length > 0) others.push({ [key]: JSON.parse(JSON.stringify(value)) });
+		}
+		for (const side of alsoFrom) {
+			const theirs = (side as unknown as Record<string, unknown>)[key];
+			if (!isCollection(theirs) || Automerge.getObjectId(theirs as object) === visible) continue;
+			if (Object.keys(theirs).length > 0) others.push({ [key]: JSON.parse(JSON.stringify(theirs)) });
+		}
+	}
+	if (others.length === 0 && nowTaken.length === 0) return d;
+
+	const before = report ? plainJSON(d) : {};
+	let result = others.length > 0 ? mergeRecords(d, others) : d;
+	if (nowTaken.length > 0) {
+		result = Automerge.change(result, (draft) => {
+			const draftRoot = draft as unknown as Record<string, Record<string, boolean>>;
+			if (!draftRoot.recoveredCollections) draftRoot.recoveredCollections = {};
+			for (const madeBy of nowTaken) draftRoot.recoveredCollections[madeBy] = true;
+		});
+	}
+
+	if (!report) return result;
+	// What came back (not what merely got a newer version).
+	let notes = 0;
+	let other = 0;
+	const after = result as unknown as Record<string, Record<string, unknown>>;
+	for (const key of Object.keys(after)) {
+		if (SCALAR_KEYS.has(key) || !isCollection(after[key])) continue;
+		const had = (before[key] ?? {}) as Record<string, unknown>;
+		const added = Object.keys(after[key]).filter((id) => !(id in had)).length;
+		if (key === 'memoryObjects') notes += added;
+		else other += added;
+	}
+	if (notes + other > 0) {
+		console.warn(`Recovered ${notes} note(s) and ${other} other record(s) that a merge had hidden`);
+		recoveredRecords.update((sofar) => ({ notes: (sofar?.notes ?? 0) + notes, other: (sofar?.other ?? 0) + other }));
+	}
+	return result;
+}
+
 const LEGACY_EPOCH = { id: 'legacy', createdAt: 0 };
 const epochOf = (d: KurumiDocument) => d.epoch ?? LEGACY_EPOCH;
 /** Whether `a` is a newer history than `b` (optimized later; ids break ties). */
@@ -4904,11 +5050,16 @@ export async function mergeDoc(remoteBinary: Uint8Array): Promise<void> {
 	// merge it (that could mix formats); ask for an update instead.
 	if (!canReadDocument(remoteDoc)) throw new NewerVaultError();
 
+	// Either copy may carry records an earlier merge hid: have them in view
+	// before anything below decides what each side holds.
+	doc = recoverHiddenRecords(doc, [], true);
+	remoteDoc = recoverHiddenRecords(remoteDoc);
+
 	// If local is empty but remote has content, adopt remote
 	if (isDocEmpty(doc) && !isDocEmpty(remoteDoc)) {
 		console.log('Local empty, adopting remote document');
 		doc = Automerge.clone(remoteDoc);
-		currentVaultIdStore.set(doc.currentVaultId || DEFAULT_VAULT_ID);
+		showVaultOf(doc);
 		docStore.set(doc);
 		await saveDoc();
 		return;
@@ -4930,7 +5081,7 @@ export async function mergeDoc(remoteBinary: Uint8Array): Promise<void> {
 			console.log('Remote has an older history; merging its records into ours');
 			doc = mergeRecords(doc, [plainJSON(remoteDoc)]);
 		}
-		currentVaultIdStore.set(doc.currentVaultId || DEFAULT_VAULT_ID);
+		showVaultOf(doc);
 		docStore.set(doc);
 		await saveDoc();
 		return;
@@ -4944,22 +5095,20 @@ export async function mergeDoc(remoteBinary: Uint8Array): Promise<void> {
 		console.warn('Automerge CRDT merge failed, falling back to record merge:', mergeError);
 	}
 
-	// Two copies that never synced (independently created collections) merge
-	// with one side's collections hidden: recover record by record.
-	const localCount = Object.keys(doc.memoryObjects || {}).length;
-	const remoteCount = Object.keys(remoteDoc.memoryObjects || {}).length;
+	// Two copies that never synced, or two devices that each added a new
+	// collection, merge with one side's collections hidden. Which side is
+	// hidden has nothing to do with which holds more, so it can't be told
+	// from counts (an earlier check compared them, and lost the smaller
+	// side whenever the larger one won): look at the document itself.
 	if (!mergedDoc) {
 		console.log('Performing a full record merge of local and remote data');
 		doc = mergeRecords(doc, [plainJSON(remoteDoc)]);
-	} else if (Object.keys(mergedDoc.memoryObjects || {}).length < Math.max(localCount, remoteCount)) {
-		console.log('CRDT merge lost records, recovering them');
-		doc = mergeRecords(mergedDoc, [plainJSON(doc), plainJSON(remoteDoc)]);
 	} else {
-		doc = mergedDoc;
+		doc = recoverHiddenRecords(mergedDoc, [doc, remoteDoc]);
 	}
 
-	// Update the vault ID store
-	currentVaultIdStore.set(doc.currentVaultId || DEFAULT_VAULT_ID);
+	// Stay in the vault this device is showing
+	showVaultOf(doc);
 
 	docStore.set(doc);
 	await saveDoc();
@@ -5236,7 +5385,7 @@ export function analyzeImport(jsonString: string): ImportAnalysis | { error: str
 
 	try {
 		const data = JSON.parse(jsonString);
-		const parsed = parseImportPayload(data, doc.currentVaultId || DEFAULT_VAULT_ID);
+		const parsed = parseImportPayload(data, shownVaultId || DEFAULT_VAULT_ID);
 		if (!parsed) return { error: 'Invalid import format' };
 
 		// Check for vault conflicts
@@ -5282,7 +5431,7 @@ export async function importJSON(
 
 	try {
 		const data = JSON.parse(jsonString);
-		const parsed = parseImportPayload(data, doc.currentVaultId || DEFAULT_VAULT_ID);
+		const parsed = parseImportPayload(data, shownVaultId || DEFAULT_VAULT_ID);
 		if (!parsed) return { success: false, error: 'Invalid import format' };
 
 		const { vaults, folders, memoryObjects: memories } = parsed;
@@ -5338,7 +5487,7 @@ export async function importJSON(
 			// Import memory objects (with remapped vault IDs if duplicated)
 			for (const memory of memories) {
 				const targetVaultId =
-					vaultIdMap.get(memory.vaultId) || memory.vaultId || d.currentVaultId;
+					vaultIdMap.get(memory.vaultId) || memory.vaultId || shownVaultId;
 
 				// Check if memory already exists
 				if (d.memoryObjects[memory.id]) {

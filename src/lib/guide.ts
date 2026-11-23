@@ -191,7 +191,7 @@ export function guides(mod: string): Guide[] {
 			summary: 'On your device. Here is how to keep them safe.',
 			steps: [
 				'Notes are stored in this browser on this device, and work offline. There is no Kurumi account and no Kurumi cloud.',
-				'Clearing the browser’s site data removes them. Sync to storage you own, or export a backup now and then.',
+				'Clearing the browser’s site data removes them, and some browsers do that by themselves: DuckDuckGo’s fire button, private windows, Safari for sites left unopened for a week. Add Kurumi to the Home Screen, and sync to storage you own or export a backup now and then.',
 				'Settings → Data exports everything as plain Markdown or as one backup file, and imports from Notion, Obsidian and others.',
 				'With sync on, you can add a passphrase so the synced copy is encrypted before it leaves the device.'
 			],
