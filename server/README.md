@@ -57,7 +57,7 @@ docker run -d --name kurumi-server --restart unless-stopped \
 docker logs kurumi-server                                    # the setup link
 ```
 
-The image is published with each Kurumi release after 0.8.0, for x86 and
+The image is published with each Kurumi release from 0.9.0 on, for x86 and
 ARM (Raspberry Pi, most NAS). Before that, or to run your own changes,
 build it from the repository root and use `kurumi-server` as the image name:
 
