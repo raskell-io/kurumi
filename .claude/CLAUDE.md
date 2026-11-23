@@ -403,7 +403,9 @@ OpenAI to MMS when the API key is missing.
   the public https address: `PUBLIC_URL`, else `X-Forwarded-Proto/Host`.
   `Dockerfile` (built from the repo root), `compose.yml` + `Caddyfile` for
   https. Tests: `server/kurumi-server.test.mjs` (real HTTP, temp folder).
-  No image is published
+  `.github/workflows/server-image.yml` builds the image and starts it on
+  changes to `server/` or `worker/src/`; a `v*` tag publishes it to
+  `ghcr.io/raskell-io/kurumi-server` (x86 + ARM)
 - End-to-end encryption (`src/lib/sync/crypto.ts`), optional: R2/S3/
   WebDAV/Azure documents and blobs are sealed ("KRMENC01" | salt | iv |
   AES-256-GCM, PBKDF2-SHA-256 600k). On/off is `doc.syncEncrypted` (synced,

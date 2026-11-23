@@ -36,6 +36,10 @@ macOS; set `CHROME_PATH` to choose one.
   (`HEADFUL=1`). Headless Chrome on Linux reports no mouse, which hides
   the hover UI the tests use.
 
+`.github/workflows/server-image.yml` builds the self-hosted sync server's
+image and starts it once; a `v*` tag publishes it to
+`ghcr.io/raskell-io/kurumi-server`.
+
 `.github/workflows/deploy.yml` builds and publishes `main` to GitHub
 Pages (kurumi.raskell.io). Deploys don't wait for CI.
 

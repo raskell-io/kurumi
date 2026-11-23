@@ -51,11 +51,18 @@ machine, and won't offer to connect: that could never sync.
 **Docker, without the bundled Caddy** (behind your own proxy, Tailscale or a tunnel):
 
 ```bash
-docker build -f server/Dockerfile -t kurumi-server .        # from the repository root
 docker run -d --name kurumi-server --restart unless-stopped \
   -p 127.0.0.1:8787:8787 -v kurumi-data:/data \
-  -e PUBLIC_URL=https://sync.example.org kurumi-server
+  -e PUBLIC_URL=https://sync.example.org ghcr.io/raskell-io/kurumi-server
 docker logs kurumi-server                                    # the setup link
+```
+
+The image is published with each Kurumi release after 0.8.0, for x86 and
+ARM (Raspberry Pi, most NAS). Before that, or to run your own changes,
+build it from the repository root and use `kurumi-server` as the image name:
+
+```bash
+docker build -f server/Dockerfile -t kurumi-server .
 ```
 
 **Without Docker** (Node.js 22.18 or newer, nothing to install):
@@ -93,8 +100,10 @@ All optional, as environment variables:
 - **Lost every device, or want to start over?** Stop the server, delete
   `kurumi-config/tokens.json` in the data folder, start it again: it shows
   a new setup link. Devices paired before no longer get in.
-- **Updating:** `git pull`, then `docker compose up -d --build` (or
-  restart the Node process). The data folder is untouched.
+- **Updating:** `git pull`, then `docker compose up -d --build`; with the
+  published image, `docker pull ghcr.io/raskell-io/kurumi-server` and start
+  the container again; with Node, restart the process. The data folder is
+  untouched.
 - **A bind-mounted folder** instead of the named volume
   (`-v /srv/kurumi:/data`) must be writable by user 1000, or run the
   container with `--user "$(id -u):$(id -g)"`.
