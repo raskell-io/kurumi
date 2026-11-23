@@ -877,6 +877,189 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'images: drag to resize, back to original size, and crop'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		// A 400×200 picture, left half red and right half blue, stored like a pasted one
+		const id = await page.evaluate(async () => {
+			const find = (f) => performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes(f));
+			const db = await import(find('/src/lib/db/store.ts'));
+			const { processAndStoreImage } = await import('/src/lib/utils/image.ts');
+			const canvas = document.createElement('canvas');
+			canvas.width = 400;
+			canvas.height = 200;
+			const ctx = canvas.getContext('2d');
+			ctx.fillStyle = '#ff0000';
+			ctx.fillRect(0, 0, 200, 200);
+			ctx.fillStyle = '#0000ff';
+			ctx.fillRect(200, 0, 200, 200);
+			const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+			const { ref } = await processAndStoreImage(blob);
+			return db.addMemoryObject('Picture', `Before\n\n![Two halves](${ref})\n\nAfter`).id;
+		});
+		await page.goto(`${BASE}/#/memory/${id}`, { waitUntil: 'load' });
+		const img = 'main .ProseMirror img';
+		await page.waitForFunction((s) => document.querySelector(s)?.naturalWidth === 400, {}, img);
+		const body = () => db(page, `return db.getMemoryObject(arg).bodyMarkdown;`, id);
+		const box = async () => page.$eval(img, (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+		// Pointing at it shows the handle; dragging it left makes the picture narrower
+		let r = await box();
+		assert.equal(Math.round(r.w), 400);
+		await page.mouse.move(r.x + r.w / 2, r.y + r.h / 2);
+		await page.waitForSelector('.kurumi-image-tools:not([hidden]) .kurumi-image-handle');
+		await page.mouse.move(r.x + r.w, r.y + r.h / 2);
+		await page.mouse.down();
+		await page.mouse.move(r.x + r.w - 80, r.y + r.h / 2, { steps: 4 });
+		await page.mouse.move(r.x + r.w - 160, r.y + r.h / 2, { steps: 4 });
+		assert.match(await page.$eval('.kurumi-image-size', (e) => e.textContent), /240 px/);
+		await page.mouse.up();
+		assert.match(await settled(body, (b) => /\|240\]/.test(b)), /!\[Two halves\|240\]\(blob:/);
+		r = await settled(box, (b) => Math.round(b.w) === 240);
+		assert.equal(Math.round(r.w), 240);
+		assert.equal(Math.round(r.h), 120, 'the picture kept its proportions');
+		assert.ok(!(await page.$('.image-viewer, [data-testid="image-viewer"]')), 'resizing opened the viewer');
+		// Read mode shows it the same width, with the alt text as written
+		await sleep(600);
+		await page.goto(`${BASE}/#/read/${id}`, { waitUntil: 'load' });
+		await page.waitForFunction(() => !document.querySelector('main .ProseMirror') && document.querySelector('main img'));
+		const read = await settled(
+			() => page.$$eval('main img', (imgs) => imgs.map((i) => ({ w: Math.round(i.getBoundingClientRect().width), alt: i.alt }))),
+			(list) => list.some((i) => i.w === 240 && !i.alt.includes('|'))
+		);
+		assert.deepEqual(read.filter((i) => i.alt.includes('halves')), [{ w: 240, alt: 'Two halves' }]);
+		// Original size takes the width out of the note again
+		await page.goto(`${BASE}/#/memory/${id}`, { waitUntil: 'load' });
+		await page.waitForFunction((s) => document.querySelector(s)?.naturalWidth === 400, {}, img);
+		r = await settled(box, (b) => Math.round(b.w) === 240);
+		await page.mouse.move(r.x + r.w / 2, r.y + r.h / 2);
+		await page.waitForSelector('.kurumi-image-tools:not([hidden]) [data-do="reset"]:not([hidden])');
+		await page.click('.kurumi-image-tools [data-do="reset"]');
+		assert.match(await settled(body, (b) => !/\|240/.test(b)), /!\[Two halves\]\(blob:/);
+		assert.equal(Math.round((await settled(box, (b) => Math.round(b.w) === 400)).w), 400);
+		// Crop: pull the frame's left edge past the middle, keeping the blue half
+		const before = (await body()).match(/blob:[0-9A-Za-z]+/)[0];
+		r = await box();
+		await page.mouse.move(r.x + r.w / 2, r.y + r.h / 2);
+		await page.waitForSelector('.kurumi-image-tools:not([hidden]) [data-do="crop"]');
+		await page.click('.kurumi-image-tools [data-do="crop"]');
+		await page.waitForSelector('[data-testid="crop-frame"]');
+		const grip = await page.$eval('[data-testid="crop-frame"] [data-grip="w"]', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+		const shown = await page.$eval('.cropper .canvas img', (e) => e.getBoundingClientRect().width);
+		await page.mouse.move(grip.x, grip.y);
+		await page.mouse.down();
+		await page.mouse.move(grip.x + shown * 0.5, grip.y, { steps: 6 });
+		await page.mouse.up();
+		await clickText(page, '.cropper button', 'Crop');
+		await page.waitForFunction(() => !document.querySelector('.cropper'));
+		const after = (await settled(body, (b) => !b.includes(before))).match(/blob:[0-9A-Za-z]+/)[0];
+		assert.notEqual(after, before);
+		await page.waitForFunction((s) => { const w = document.querySelector(s)?.naturalWidth; return w > 0 && w < 400; }, {}, img);
+		const cropped = await page.$eval(img, (e) => {
+			const canvas = document.createElement('canvas');
+			canvas.width = e.naturalWidth;
+			canvas.height = e.naturalHeight;
+			const ctx = canvas.getContext('2d');
+			ctx.drawImage(e, 0, 0);
+			const [red, , blue] = ctx.getImageData(Math.floor(e.naturalWidth / 2), Math.floor(e.naturalHeight / 2), 1, 1).data;
+			return { width: e.naturalWidth, height: e.naturalHeight, mostlyBlue: blue > 180 && red < 80 };
+		});
+		assert.ok(cropped.width >= 120 && cropped.width <= 200, `cropped to ${cropped.width} px wide`);
+		assert.equal(cropped.height, 160);
+		assert.equal(cropped.mostlyBlue, true, 'the wrong half was kept');
+		// The old file is still stored, so undo has something to go back to
+		assert.ok(await page.evaluate(async (ref) => !!(await (await import('/src/lib/db/blob-store.ts')).getBlob(ref)), before));
+		assert.deepEqual(errors, []);
+	},
+
+	async 'notes tree: pick several notes and trash them at once, with one undo'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		await db(page, `for (const t of ['One', 'Two', 'Three', 'Four', 'Five']) db.addMemoryObject(t, 'text');`);
+		await page.waitForFunction(() => document.querySelectorAll('aside [data-tree-note]').length === 5);
+		const rows = () => page.$$eval('aside [data-tree-note]', (els) => els.map((el) => ({ title: el.textContent.trim(), picked: el.classList.contains('tree-row-picked') })));
+		const live = () => db(page, `let ms; db.memoryObjects.subscribe((v) => (ms = v))(); return ms.map((m) => m.title).sort();`);
+		const clickRow = async (index, key) => {
+			if (key) await page.keyboard.down(key);
+			await (await page.$$('aside [data-tree-note]'))[index].click({ offset: { x: 40, y: 10 } });
+			if (key) await page.keyboard.up(key);
+			await sleep(150);
+		};
+		const order = (await rows()).map((r) => r.title);
+		// ⌘/Ctrl+click picks without opening; Shift+click takes the range from the last one
+		await clickRow(0, MOD);
+		await clickRow(2, MOD);
+		assert.deepEqual((await rows()).filter((r) => r.picked).map((r) => r.title), [order[0], order[2]]);
+		assert.match(await page.$eval('aside .pick-bar', (e) => e.innerText), /2 selected/);
+		assert.ok(!(await page.evaluate(() => location.hash)).includes('/memory/'), 'picking opened a note');
+		await clickRow(2, MOD); // unpick
+		await clickRow(1, MOD);
+		await clickRow(3, 'Shift');
+		assert.deepEqual((await rows()).filter((r) => r.picked).map((r) => r.title), [order[0], order[1], order[2], order[3]]);
+		// Escape lets go of them, a plain click too (and opens the note)
+		await page.keyboard.press('Escape');
+		assert.equal(await page.$('aside .pick-bar'), null);
+		await clickRow(1, MOD);
+		await clickRow(4);
+		assert.equal(await page.$('aside .pick-bar'), null);
+		await page.waitForFunction(() => location.hash.includes('/memory/'));
+		// Delete moves the picked ones to the trash, the open note among them; one undo brings all back
+		await clickRow(0, MOD);
+		await clickRow(4, MOD);
+		await clickRow(2, MOD);
+		await page.keyboard.press('Delete');
+		const kept = [order[1], order[3]].sort();
+		assert.deepEqual(await settled(live, (t) => t.length === 2), kept);
+		assert.ok(!(await page.evaluate(() => location.hash)).includes('/memory/'), 'still on a trashed note');
+		await page.waitForFunction(() => document.querySelector('.undo-toast, [data-testid="undo-toast"]')?.textContent.includes('3 notes') ?? document.body.innerText.includes('Moved 3 notes to trash'));
+		await press(page, MOD, 'z');
+		assert.deepEqual(await settled(live, (t) => t.length === 5), [...order].sort());
+		// The bar's button does the same; the row menu starts a selection without a keyboard
+		await page.hover('aside [data-tree-note]');
+		await page.click('aside [data-tree-note] .row-action');
+		await clickOnTop(page, '.k-menu .k-menu-item', 'Select');
+		assert.match(await page.$eval('aside .pick-bar', (e) => e.innerText), /1 selected/);
+		await clickText(page, 'aside .pick-bar button', 'Trash');
+		assert.equal((await settled(live, (t) => t.length === 4)).length, 4);
+		assert.deepEqual(errors, []);
+	},
+
+	async 'vaults can be put in order, from Edit vault, and stay so'(browser) {
+		const { page, errors } = await freshPage(browser);
+		const trigger = 'aside button.flex.max-w-full';
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		await db(page, `db.addVault('Work'); await new Promise((r) => setTimeout(r, 5)); db.addVault('Studies');`);
+		const menuOrder = async () => {
+			await page.click(trigger);
+			await page.waitForSelector('[data-vault-row]');
+			const names = await page.$$eval('[data-vault-row]', (rows) => rows.map((r) => r.dataset.vaultRow));
+			await page.keyboard.press('Escape');
+			await page.waitForFunction(() => !document.querySelector('[data-vault-row]'));
+			return names;
+		};
+		assert.deepEqual(await menuOrder(), ['Default', 'Work', 'Studies']);
+		await page.click(trigger);
+		await page.waitForSelector('[data-vault-row]');
+		await page.hover('[data-vault-row="Studies"]');
+		await page.click('[data-vault-row="Studies"] button[aria-label="Edit vault Studies"]');
+		await page.waitForFunction(() => document.querySelector('.k-dialog')?.innerText.includes('3 of 3'));
+		await clickText(page, '.k-dialog button', 'Move up');
+		await clickText(page, '.k-dialog button', 'Move up');
+		await page.waitForFunction(() => document.querySelector('.k-dialog')?.innerText.includes('1 of 3'));
+		assert.equal(await page.$$eval('.k-dialog button', (bs) => bs.find((b) => b.textContent.includes('Move up')).disabled), true);
+		await page.keyboard.press('Escape');
+		await page.waitForFunction(() => !document.querySelector('.k-dialog'));
+		assert.deepEqual(await menuOrder(), ['Studies', 'Default', 'Work']);
+		// A vault made afterwards goes to the end; the order survives a restart
+		await db(page, `db.addVault('Later');`);
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('aside');
+		assert.deepEqual(await settled(menuOrder, (o) => o.length === 4), ['Studies', 'Default', 'Work', 'Later']);
+		assert.deepEqual(errors, []);
+	},
+
 	async 'note icon, favorites and quick switcher'(browser) {
 		const { page, errors } = await freshPage(browser);
 		await newNote(page, 'Beta');
@@ -1534,12 +1717,19 @@ const scenarios = {
 		});
 		await (await images())[0].click();
 		await page.waitForSelector('.viewer');
+		// The fitted zoom is only known once the picture has loaded: reading
+		// the label before that gave 100%, and "0" then went back to the real fit.
+		await page.waitForFunction(() => {
+			const img = document.querySelector('.viewer img');
+			return img?.complete && img.naturalWidth > 0;
+		});
+		await sleep(150);
 		const fit = await settled(state, (s) => /^\d+% 1 \/ 2$/.test(s));
 		assert.match(fit, /^\d+% 1 \/ 2$/, fit);
 		await page.keyboard.press('+');
-		assert.notEqual(await state(), fit, 'zoom did not change');
+		assert.notEqual(await settled(state, (s) => s !== fit), fit, 'zoom did not change');
 		await page.keyboard.press('0');
-		assert.equal(await state(), fit);
+		assert.equal(await settled(state, (s) => s === fit), fit);
 		await page.keyboard.press('ArrowRight');
 		assert.match(await settled(state, (s) => / 2 \/ 2$/.test(s)), / 2 \/ 2$/);
 		await page.keyboard.press('Escape');

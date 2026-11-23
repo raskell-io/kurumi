@@ -10,6 +10,17 @@ personal, say. Switch, create, rename or delete vaults from the menu at
 the top of the sidebar, and give each an icon or your own logo. Sync
 carries every vault.
 
+- **Order:** drag a vault up or down in that menu, or open *Edit vault*
+  (the pencil) and use *Move up* / *Move down*. The order syncs; a new
+  vault goes to the end.
+- **Delete:** *Edit vault* → *Delete this vault…*. A vault that still has
+  notes or folders in use can't be deleted: the dialog says how many, and
+  they have to be moved to another vault or to the trash first. What is
+  in the vault's trash is deleted with it, as are its to-dos and other
+  records. Your only vault can't be deleted; create another one first.
+- Each device stays in the vault it is showing, whatever other devices
+  have open.
+
 ## Folders and the tree
 
 Folders nest without limit. In the sidebar tree:
@@ -18,6 +29,12 @@ Folders nest without limit. In the sidebar tree:
 - hover a row for `+` (new note inside) and `⋯` (rename, copy
   `[[link]]`, move, delete); right-click works too;
 - swipe a row left on touch screens to delete it;
+- pick several notes as in a file manager: `Cmd/Ctrl`+click adds or
+  removes one, `Shift`+click takes everything in between. *Trash* in the
+  bar that appears, or the `Delete` key, moves them all to the trash, and
+  one undo brings them back; `Escape` lets go of them. On a touch screen,
+  *Select* in a note's `⋯` menu starts it, and a tap then picks further
+  notes;
 - Alt+click a note to open it beside the current one.
 
 Large folders show 200 notes and a *Show more* button.

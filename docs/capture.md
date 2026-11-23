@@ -62,7 +62,12 @@ Upload an audio or video file and Kurumi processes it like a voice memo.
 
 Paste or drop any file into a note:
 
-- **images** appear inline (click to enlarge);
+- **images** appear inline (click to enlarge). Point at one in the editor
+  to change it: drag the handle on its right edge to make it smaller or
+  larger (*Original size* undoes that), or press **Crop** and drag the
+  frame to keep only part of it. The size is kept in the note as
+  `![name|320](…)`, as Obsidian writes it. On a touch screen these
+  controls aren't available yet;
 - **audio** becomes a player;
 - **PDFs** open in Kurumi's viewer: select text and pick a color to
   highlight it. The highlights list (top right) jumps to each one, takes a

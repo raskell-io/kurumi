@@ -17,6 +17,7 @@
 		deleteFolder,
 		deleteMemoryObject,
 		restoreMemoryObject,
+		batchUpdates,
 		restoreFolder,
 		updateFolder,
 		updateMemoryObject,
@@ -57,7 +58,9 @@
 		Star,
 		Columns2,
 		Database,
-		LayoutDashboard
+		LayoutDashboard,
+		ListChecks,
+		X
 	} from 'lucide-svelte';
 	import { pushUndo } from '$lib/stores/undo';
 
@@ -209,6 +212,15 @@
 	function treeKeydown(e: KeyboardEvent) {
 		const target = e.target as HTMLElement;
 		if (/^(INPUT|TEXTAREA)$/.test(target.tagName)) return;
+		if (picked.size > 0 && (e.key === 'Delete' || e.key === 'Backspace')) {
+			e.preventDefault();
+			return deletePicked();
+		}
+		if (picked.size > 0 && e.key === 'Escape') {
+			e.preventDefault();
+			e.stopPropagation();
+			return clearPicked();
+		}
 		const row = target.closest<HTMLElement>('[role="treeitem"]');
 		if (!row || e.altKey || e.metaKey || e.ctrlKey) return;
 		const rows = treeRows();
@@ -307,6 +319,73 @@
 		closeContextMenu();
 		goto(`/database/${openFolderAsDatabase(folderId).id}`);
 	}
+
+	// --- Picking several notes, as in a file manager -----------------------
+	// ⌘/Ctrl+click adds or removes one, Shift+click takes everything from the
+	// last one picked (or the open note) to here; a plain click lets go of
+	// them. On a touch screen there are no such keys: the row menu's Select
+	// starts it, and while notes are picked a tap picks or unpicks.
+	// Delete moves them all to the trash, with one Undo.
+	let picked = $state(new Set<string>());
+	let pickAnchor: string | null = null;
+	const touchOnly = typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches;
+
+	function togglePick(id: string) {
+		const next = new Set(picked);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		picked = next;
+		pickAnchor = id;
+	}
+
+	function pickRange(toId: string) {
+		const ids = [...(treeEl?.querySelectorAll<HTMLElement>('[data-tree-note]') ?? [])].map((el) => el.dataset.treeNote!);
+		const from = pickAnchor ?? currentPath.match(/^\/memory\/(.+)$/)?.[1] ?? toId;
+		const a = ids.indexOf(from);
+		const b = ids.indexOf(toId);
+		if (b < 0) return;
+		const [start, end] = a < 0 ? [b, b] : a < b ? [a, b] : [b, a];
+		picked = new Set([...picked, ...ids.slice(start, end + 1)]);
+	}
+
+	function clearPicked() {
+		if (picked.size > 0) picked = new Set();
+		pickAnchor = null;
+	}
+
+	/** A click on a note row that picks instead of opening. True if it did. */
+	function pickedByClick(e: MouseEvent, id: string): boolean {
+		if (readOnly) return false;
+		if (e.shiftKey) pickRange(id);
+		else if (e.metaKey || e.ctrlKey || (touchOnly && picked.size > 0)) togglePick(id);
+		else {
+			clearPicked();
+			return false;
+		}
+		e.preventDefault();
+		return true;
+	}
+
+	function deletePicked() {
+		const notes = $memoryObjects.filter((m) => picked.has(m.id));
+		clearPicked();
+		if (notes.length === 0) return;
+		if (notes.some((m) => isNoteActive(m.id))) goto('/');
+		batchUpdates(() => {
+			for (const note of notes) deleteMemoryObject(note.id);
+		});
+		pushUndo({
+			label: notes.length === 1 ? `Moved "${notes[0].title || 'Untitled'}" to trash` : `Moved ${notes.length} notes to trash`,
+			undo: () => batchUpdates(() => notes.forEach((note) => restoreMemoryObject(note.id)))
+		});
+	}
+
+	// Notes that left the tree (deleted elsewhere, another vault) aren't picked any more.
+	$effect(() => {
+		if (picked.size === 0) return;
+		const here = new Set($memoryObjects.map((m) => m.id));
+		if ([...picked].some((id) => !here.has(id))) picked = new Set([...picked].filter((id) => here.has(id)));
+	});
 
 	function closeContextMenu() {
 		contextMenuFolder = null;
@@ -1048,6 +1127,22 @@
 		}
 	}}
 	onkeydown={(e) => {
+		// Picked notes: Delete trashes them and Escape lets go, wherever the
+		// focus is (a click on a row doesn't focus it in every browser),
+		// except while typing.
+		if (picked.size > 0 && !e.defaultPrevented) {
+			const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
+			if (!typing && (e.key === 'Delete' || e.key === 'Backspace')) {
+				e.preventDefault();
+				deletePicked();
+				return;
+			}
+			if (!typing && e.key === 'Escape') {
+				e.preventDefault();
+				clearPicked();
+				return;
+			}
+		}
 		// Close confirmation dialog on Escape
 		if (e.key === 'Escape' && confirmDeleteItem) {
 			cancelDelete();
@@ -1112,6 +1207,19 @@
 			</button>
 		</div>
 	</div>
+
+	{#if picked.size > 0}
+		<div class="pick-bar" role="toolbar" aria-label="Selected notes">
+			<span class="min-w-0 flex-1 truncate" role="status">{picked.size} selected</span>
+			<button class="k-btn k-btn-sm k-btn-danger" onclick={deletePicked} title="Move to trash (Delete)">
+				<Trash2 class="h-3.5 w-3.5" />
+				Trash
+			</button>
+			<button class="k-icon-btn !h-6 !w-6" onclick={clearPicked} title="Clear selection (Esc)" aria-label="Clear selection">
+				<X class="h-3.5 w-3.5" />
+			</button>
+		</div>
+	{/if}
 
 	<!-- The rows: an ARIA tree. One row is a Tab stop (the open note's, else
 	     the first); arrow keys move, → opens a folder, ← closes it or goes to
@@ -1319,6 +1427,7 @@
 						openToSide(memory.id);
 						return;
 					}
+					if (pickedByClick(e, memory.id)) return;
 					handleRowClick(e, 'note', memory.id);
 					if (!(swipeOpenItem?.type === 'note' && swipeOpenItem.id === memory.id)) handleNoteClick();
 				}}
@@ -1328,9 +1437,11 @@
 				ontouchend={handleSwipeEnd}
 				class="note-row tree-row"
 				class:tree-row-active={isNoteActive(memory.id)}
+				class:tree-row-picked={picked.has(memory.id)}
+				data-tree-note={memory.id}
 				aria-current={isNoteActive(memory.id) ? 'page' : undefined}
 				role="treeitem"
-				aria-selected={isNoteActive(memory.id)}
+				aria-selected={picked.size > 0 ? picked.has(memory.id) : isNoteActive(memory.id)}
 				tabindex="-1"
 				class:dragging={draggedItem?.type === 'note' && draggedItem.id === memory.id}
 				style="transform: translateX(-{swipeOffset}px);"
@@ -1519,6 +1630,18 @@
 			<Link2 class="h-4 w-4" />
 			Copy [[link]]
 		</button>
+		{#if !readOnly}
+		<button
+			onclick={() => {
+				togglePick(contextMenuNote!);
+				closeContextMenu();
+			}}
+			class="k-menu-item" role="menuitem"
+		>
+			<ListChecks class="h-4 w-4" />
+			{picked.has(contextMenuNote) ? 'Deselect' : 'Select'}
+		</button>
+		{/if}
 		<button onclick={() => openToSide(contextMenuNote!)} class="k-menu-item desktop-only" role="menuitem">
 			<Columns2 class="h-4 w-4" />
 			Open to the side
@@ -1783,6 +1906,26 @@
 	.tree-row:hover {
 		background: color-mix(in srgb, var(--color-text) 6%, var(--shell-chrome, var(--color-bg-secondary)));
 		color: var(--color-text);
+	}
+
+	/* Picked for a bulk action: the accent, so it can't be mistaken for the open note */
+	.tree-row-picked,
+	.tree-row-picked:hover {
+		background: color-mix(in srgb, var(--color-accent) 22%, var(--shell-chrome, var(--color-bg-secondary)));
+		color: var(--color-text);
+	}
+
+	.pick-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		margin: 0 0.5rem 0.375rem;
+		padding: 0.25rem 0.25rem 0.25rem 0.625rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-bg);
+		font-size: 0.75rem;
+		color: var(--color-text-muted);
 	}
 
 	.tree-row-active,

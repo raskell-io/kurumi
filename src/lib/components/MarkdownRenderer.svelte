@@ -11,6 +11,7 @@
 	import { goto } from '$app/navigation';
 	import { handleLinkedPathClick, isLinkedNoteId, linkedFileUrl, linkedFilesRevision, releaseLinkedFiles } from '$lib/linked/backend';
 	import { resolveBlobUrl, isBlobRef } from '$lib/utils/image';
+	import { parseImageAlt } from '$lib/image-size';
 	import DataviewBlock from './DataviewBlock.svelte';
 	import { onMount, mount, unmount, tick } from 'svelte';
 	import { loadHighlighter, highlightToHtml } from '$lib/highlight';
@@ -406,6 +407,14 @@
 		const imgs = contentDiv.querySelectorAll<HTMLImageElement>('img');
 		for (const img of imgs) {
 			const src = img.getAttribute('src') || '';
+			// A width set in the editor (`![name|320](…)`, $lib/image-size)
+			const sized = parseImageAlt(img.getAttribute('alt'));
+			if (sized.width && !img.dataset.width) {
+				img.dataset.width = String(sized.width);
+				img.style.width = `${sized.width}px`;
+				img.style.height = 'auto';
+				img.alt = sized.text;
+			}
 			const alt = img.getAttribute('alt') || '';
 			if (isBlobRef(src) && !src.startsWith('blob:http')) {
 				const url = await resolveBlobUrl(src);

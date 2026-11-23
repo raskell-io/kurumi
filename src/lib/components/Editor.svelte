@@ -80,6 +80,7 @@
 	import { storeAttachment } from '$lib/attachments';
 	import { storeBlob } from '$lib/db/blob-store';
 	import { imageClickPlugin } from '$lib/editor/imageClick';
+	import { imageToolsPlugin } from '$lib/editor/imageTools';
 	import type { EditorView } from '@milkdown/kit/prose/view';
 	import { getMarkdown } from '@milkdown/kit/utils';
 
@@ -681,6 +682,7 @@
 			.use(headingFoldPlugin)
 			.use(vimPlugin)
 			.use(imageClickPlugin)
+			.use(imageToolsPlugin)
 			.create();
 
 		// Unmounted while Milkdown was starting (e.g. quick note switch):
@@ -2030,6 +2032,100 @@
 		max-width: 100%;
 		border-radius: var(--radius-md);
 		margin: 1em 0;
+	}
+
+	/* Image tools (editor/imageTools.ts): a frame over the image pointed at,
+	   in the page's body so nothing clips it. Only its controls take clicks:
+	   a click on the picture still opens the viewer. */
+	:global(.kurumi-image-tools) {
+		position: fixed;
+		z-index: 30;
+		pointer-events: none;
+	}
+
+	:global(.kurumi-image-tools[hidden]) {
+		display: none;
+	}
+
+	:global(.kurumi-image-buttons) {
+		position: absolute;
+		top: 0.375rem;
+		right: 0.375rem;
+		display: flex;
+		gap: 0.25rem;
+		pointer-events: auto;
+	}
+
+	:global(.kurumi-image-buttons button) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		height: 1.625rem;
+		padding: 0 0.4375rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-sm);
+		background: var(--color-bg);
+		box-shadow: var(--shadow-sm);
+		font-family: var(--font-sans);
+		font-size: 0.75rem;
+		line-height: 1;
+		color: var(--color-text);
+		cursor: pointer;
+	}
+
+	:global(.kurumi-image-buttons button[hidden]) {
+		display: none;
+	}
+
+	:global(.kurumi-image-buttons button:hover) {
+		background: var(--color-bg-secondary);
+	}
+
+	/* The handle: a pill in the middle of the right edge, wider to grab than it looks */
+	:global(.kurumi-image-handle) {
+		position: absolute;
+		top: 0;
+		right: -0.5rem;
+		bottom: 0;
+		width: 1rem;
+		cursor: ew-resize;
+		pointer-events: auto;
+		touch-action: none;
+	}
+
+	:global(.kurumi-image-handle::after) {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 0.3125rem;
+		height: min(3rem, 60%);
+		transform: translate(-50%, -50%);
+		border: 1px solid rgb(0 0 0 / 0.35);
+		border-radius: 999px;
+		background: #fff;
+		box-shadow: var(--shadow-sm);
+	}
+
+	:global(.kurumi-image-tools.is-resizing) {
+		outline: 2px solid var(--color-accent);
+		border-radius: var(--radius-md);
+	}
+
+	:global(.kurumi-image-size) {
+		position: absolute;
+		bottom: 0.375rem;
+		right: 0.375rem;
+		padding: 0.125rem 0.375rem;
+		border-radius: var(--radius-sm);
+		background: rgb(0 0 0 / 0.7);
+		font-family: var(--font-sans);
+		font-size: 0.6875rem;
+		color: #fff;
+	}
+
+	:global(.kurumi-image-size[hidden]) {
+		display: none;
 	}
 
 	/* Mobile: larger font for better readability */

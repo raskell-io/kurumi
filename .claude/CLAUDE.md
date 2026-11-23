@@ -282,6 +282,15 @@ OpenAI to MMS when the API key is missing.
   use at least 76rem)
 - Editor plugins register their UI callbacks per editor container
   (`editor/registry.ts`), so two editors can be open at once
+- Images in the editor (`editor/imageTools.ts`): pointing at one shows a
+  resize handle and Crop. The width lives in the alt text, Obsidian's way
+  (`![name|320](…)`, `$lib/image-size.ts`), shown by a node decoration in
+  the editor and by MarkdownRenderer in Read mode; strip it with
+  `parseImageAlt` wherever alt text is shown. Crop (`ImageCropper.svelte`)
+  stores a new file and repoints the node; the old file stays, so undo
+  works. Mouse only: a tap opens the viewer
+- Tables: the bundled nord theme stripes odd columns, darkly when the
+  *system* is dark; Editor.svelte overrides that with four-class selectors
 - Split view: a second note beside the main one (`SplitPane.svelte`,
   `splitNoteId` in `stores/workspace.ts`); Alt+click a tree row or
   `[[link]]`. Both panes reload when a note changes elsewhere, unless
@@ -318,6 +327,16 @@ OpenAI to MMS when the API key is missing.
   `stores/workspace.ts`), excluding the current note
 - Favorites — `favoritedAt` on the memory (synced, doesn't bump
   `updatedAt`); sidebar section, header star, tree row menu
+- Notes tree: ⌘/Ctrl+click and Shift+click pick several notes
+  (`picked` in FolderTree.svelte; the row menu's *Select* on touch); the
+  bar or Delete moves them to the trash with one undo. Notes only, and
+  not in a linked folder
+- Vaults: `order` (set by `moveVault`: drag a row in the vault menu, or
+  Move up / Move down in Edit vault); unordered ones follow by age.
+  `deleteVault` takes the vault's trash and other records with it and
+  refuses while notes or folders are in use (`vaultContents` says how
+  many). The first vault can be deleted: never assume `DEFAULT_VAULT_ID`
+  exists
 - Page icons — `icon` on the memory (emoji, or uploaded image as a data
   URL); `IconPicker` / `NoteIcon` components; shown in tree, tabs,
   favorites, switcher, breadcrumb and `[[link]]` hover preview. Emoji

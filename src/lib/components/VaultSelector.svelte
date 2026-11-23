@@ -3,13 +3,13 @@
 	import { fadeOut, popOut } from '$lib/motion';
 	import { portal } from '$lib/actions/portal';
 	import { dialog, menu } from '$lib/actions/overlay';
-	import { vaults, currentVault, currentVaultId, setCurrentVault, addVault, updateVault, deleteVault, vaultContents, memoryObjects, folders } from '$lib/db';
+	import { vaults, currentVault, currentVaultId, setCurrentVault, addVault, updateVault, deleteVault, vaultContents, moveVault, docVaults, memoryObjects, folders } from '$lib/db';
 	import { goto } from '$app/navigation';
 	import { searchIcons, getIconById } from '$lib/icons/vault-icons';
 	import { imageToIconDataUrl } from '$lib/utils/image';
 	import type { Vault } from '$lib/db/types';
 	import VaultIcon from './VaultIcon.svelte';
-	import { ChevronDown, Plus, Pencil, Check, X, Search, Archive, Trash2, AlertTriangle, Upload, Link2 } from 'lucide-svelte';
+	import { ChevronDown, Plus, Pencil, Check, X, Search, Archive, Trash2, AlertTriangle, Upload, Link2, ArrowUp, ArrowDown } from 'lucide-svelte';
 	import LinkedVaultDialog from './LinkedVaultDialog.svelte';
 	import { linkedProblem } from '$lib/linked/backend';
 	import { getLinkedVault } from '$lib/linked/config';
@@ -111,6 +111,19 @@
 		return editingVault ? vaultContents(editingVault.id) : null;
 	});
 	let deletable = $derived(!!deleting && !deleting.last && deleting.notes === 0 && deleting.folders === 0);
+
+	// Arranging vaults: drag a row in the menu, or Move up / Move down in
+	// Edit vault (touch screens, keyboards). Linked folders are this
+	// device's own and stay below.
+	let draggedVault = $state<string | null>(null);
+	let dropTarget = $state<string | null>(null);
+	let editingPlace = $derived(editingVault ? $docVaults.findIndex((v) => v.id === editingVault!.id) : -1);
+
+	function dropVaultOn(targetId: string) {
+		const to = $docVaults.findIndex((v) => v.id === targetId);
+		if (draggedVault && draggedVault !== targetId && to >= 0) moveVault(draggedVault, to);
+		draggedVault = dropTarget = null;
+	}
 
 	function handleDeleteVault() {
 		if (!editingVault) return;
@@ -219,7 +232,31 @@
 			<div class="max-h-[300px] overflow-y-auto">
 				{#each $vaults as vault (vault.id)}
 					{@const isCurrent = vault.id === $currentVaultId}
-					<div class="group k-menu-item !p-0" class:vault-current={isCurrent}>
+					{@const arrangeable = vault.kind !== 'linked' && $docVaults.length > 1}
+					<!-- svelte-ignore a11y_no_static_element_interactions -->
+					<div
+						class="group k-menu-item !p-0"
+						class:vault-current={isCurrent}
+						class:vault-drop={dropTarget === vault.id && draggedVault !== vault.id}
+						class:opacity-50={draggedVault === vault.id}
+						data-vault-row={vault.name}
+						draggable={arrangeable}
+						ondragstart={(e) => {
+							draggedVault = vault.id;
+							e.dataTransfer?.setData('text/plain', vault.name);
+							if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+						}}
+						ondragover={(e) => {
+							if (!draggedVault || !arrangeable) return;
+							e.preventDefault();
+							dropTarget = vault.id;
+						}}
+						ondrop={(e) => {
+							e.preventDefault();
+							if (arrangeable) dropVaultOn(vault.id);
+						}}
+						ondragend={() => (draggedVault = dropTarget = null)}
+					>
 						<button
 							onclick={() => selectVault(vault.id)}
 							class="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2 text-left"
@@ -461,6 +498,23 @@
 				</div>
 			</div>
 
+			{#if showEditModal && editingVault && editingPlace >= 0 && $docVaults.length > 1}
+				<div class="mt-4 flex items-center gap-2">
+					<span class="k-label !mb-0 flex-1">
+						Place in the vault menu
+						<span class="font-normal text-[var(--color-text-faint)]">({editingPlace + 1} of {$docVaults.length}; rows can also be dragged there)</span>
+					</span>
+					<button type="button" class="k-btn k-btn-sm" disabled={editingPlace === 0} onclick={() => moveVault(editingVault!.id, editingPlace - 1)}>
+						<ArrowUp class="h-3.5 w-3.5" />
+						Move up
+					</button>
+					<button type="button" class="k-btn k-btn-sm" disabled={editingPlace === $docVaults.length - 1} onclick={() => moveVault(editingVault!.id, editingPlace + 1)}>
+						<ArrowDown class="h-3.5 w-3.5" />
+						Move down
+					</button>
+				</div>
+			{/if}
+
 			{#if showEditModal && editingVault}
 				<!-- Danger Zone -->
 				<div class="mt-5 border-t border-[var(--color-border)] pt-4">
@@ -544,6 +598,11 @@
 <style>
 	.vault-current {
 		background: var(--color-active);
+	}
+
+	/* Where a dragged vault would land */
+	.vault-drop {
+		box-shadow: inset 0 2px 0 var(--color-accent);
 	}
 
 	/* The file input inside is what takes the focus */

@@ -20,6 +20,8 @@ export interface Vault {
 	name: string;
 	icon?: string; // id from the built-in icon library ($lib/icons/vault-icons)
 	iconImage?: string; // uploaded logo as a small square data: URL; wins over `icon`
+	/** Place in the vault menu once the person has arranged them (moveVault); absent: by age, after the arranged ones. */
+	order?: number;
 	created: number;
 	modified: number;
 	/** Never stored: 'linked' on the display object of a linked folder ($lib/linked). */

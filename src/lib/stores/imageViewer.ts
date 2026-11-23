@@ -4,6 +4,7 @@
  * lets ← / → step through the other images of the same note.
  */
 
+import { parseImageAlt } from '$lib/image-size';
 import { writable } from 'svelte/store';
 
 export interface ViewerImage {
@@ -27,7 +28,7 @@ export function openImageFromContainer(container: Element, clicked: HTMLImageEle
 	const imgs = [...container.querySelectorAll<HTMLImageElement>('img')].filter(isViewable);
 	const index = Math.max(0, imgs.indexOf(clicked));
 	openImageViewer(
-		imgs.map((img) => ({ src: img.currentSrc || img.src, alt: img.alt })),
+		imgs.map((img) => ({ src: img.currentSrc || img.src, alt: parseImageAlt(img.alt).text })),
 		index
 	);
 }

@@ -157,8 +157,15 @@ const docStore = writable<Automerge.Doc<KurumiDocument> | null>(null);
 // Derived store for the vaults in the document
 export const docVaults: Readable<Vault[]> = derived(docStore, ($doc) => {
 	if (!$doc || !$doc.vaults) return [];
-	return Object.values($doc.vaults).sort((a, b) => a.created - b.created);
+	return Object.values($doc.vaults).sort(byVaultOrder);
 });
+
+/** Vaults as the person arranged them; ones never arranged (new, or from another device) follow by age. */
+function byVaultOrder(a: Vault, b: Vault): number {
+	const ao = a.order ?? Number.POSITIVE_INFINITY;
+	const bo = b.order ?? Number.POSITIVE_INFINITY;
+	return ao !== bo ? ao - bo : a.created - b.created;
+}
 
 // All vaults of this device: the document's, then its linked folders
 export const vaults: Readable<Vault[]> = derived([docVaults, linkedVaultConfigs], ([$vaults, $linked]) =>
@@ -1517,6 +1524,21 @@ function currentVaultNotes(): MemoryObject[] {
 
 // `null` clears an optional field (Automerge can't store `undefined`);
 // leaving a key out keeps the current value.
+/** Move a vault to a place in the vault menu (0 is the top). The order syncs. */
+export function moveVault(id: string, toIndex: number): void {
+	if (!doc?.vaults?.[id]) return;
+	const ids = Object.values(doc.vaults).sort(byVaultOrder).map((v) => v.id);
+	const from = ids.indexOf(id);
+	const to = Math.max(0, Math.min(ids.length - 1, toIndex));
+	if (from === to) return;
+	ids.splice(to, 0, ...ids.splice(from, 1));
+	updateDoc((d) => {
+		ids.forEach((vaultId, index) => {
+			if (d.vaults[vaultId] && d.vaults[vaultId].order !== index) d.vaults[vaultId].order = index;
+		});
+	});
+}
+
 export function updateVault(
 	id: string,
 	updates: { name?: string; icon?: string | null; iconImage?: string | null }
