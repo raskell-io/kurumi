@@ -2198,6 +2198,37 @@ const scenarios = {
 		}
 	},
 
+	async 'tables and embedded databases follow Kurumi\'s theme, not the system\'s'(browser) {
+		// A dark system with Kurumi set to light: the editor's bundled theme
+		// painted every other column black.
+		const { page, errors } = await freshPage(browser);
+		await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+		await page.evaluateOnNewDocument(() => localStorage.setItem('kurumi-theme', 'light'));
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		const id = await db(page, `return db.addMemoryObject('Ideas', '| Name | Stage | Owner |\\n|---|---|---|\\n| Falcon | Draft | Sam |\\n\\nText').id;`);
+		await page.goto(`${BASE}/#/memory/${id}`, { waitUntil: 'load' });
+		await page.waitForSelector('main .ProseMirror table td');
+		const colours = (selector) =>
+			page.$$eval(selector, (cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor));
+		const page_ = await page.$eval('main .ProseMirror', (e) => getComputedStyle(e).color);
+		assert.notEqual(page_, 'rgb(255, 255, 255)', 'the note itself should be in the light theme');
+		const clear = 'rgba(0, 0, 0, 0)';
+		assert.deepEqual(await colours('main .ProseMirror table td'), [clear, clear, clear]);
+		const headers = await colours('main .ProseMirror table th');
+		assert.equal(new Set(headers).size, 1, `header cells differ: ${headers.join(' | ')}`);
+		// An embedded database: no painted cells at all
+		await page.click('main .ProseMirror p:last-of-type');
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/database');
+		await sleep(600);
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('.kurumi-database-preview .db-table th');
+		assert.deepEqual([...new Set(await colours('.kurumi-database-preview .db-table :is(th, td)'))], [clear]);
+		assert.deepEqual(errors, []);
+	},
+
 	async 'two devices that each have notes: neither loses any, and each stays in its own vault'(browser) {
 		const SERVER = `http://localhost:${PORT + 11}`;
 		const server = await startSyncServer(PORT + 11, BASE);

@@ -1998,6 +1998,27 @@
 		font-weight: 600;
 	}
 
+	/* The editor's bundled theme stripes every other column, and darkly
+	   whenever the *system* is dark, whatever theme Kurumi is in: black
+	   cells on a light page. No stripes; a cell is the page's colour, a
+	   header the usual one. (Its rule is three classes strong, hence these.) */
+	:global(.milkdown .milkdown-theme-nord.prose :is(td, th):nth-child(odd)) {
+		background-color: transparent;
+	}
+
+	:global(.milkdown .milkdown-theme-nord.prose th:nth-child(odd)) {
+		background-color: var(--color-bg-secondary);
+	}
+
+	:global(.milkdown .milkdown-theme-nord.prose .kurumi-database-preview th:nth-child(odd)) {
+		background-color: transparent;
+	}
+
+	/* …and an embedded database keeps its row highlight in every column */
+	:global(.milkdown .milkdown-theme-nord.prose .kurumi-database-preview .db-table tbody tr:hover td) {
+		background-color: color-mix(in srgb, var(--color-hover) 50%, transparent);
+	}
+
 	/* Strikethrough */
 	:global(.milkdown del) {
 		text-decoration: line-through;
