@@ -426,6 +426,70 @@ Safari keyboard, safe areas), which emulation can't show.
 
 ---
 
+## Phone, sync and self-hosting (0.9.0, 2026-11-23): what's open
+
+Shipped in 0.9.0: pairing by QR code from inside the app, sync on open /
+after an edit / on leaving / when another device synced (head marker),
+First steps and the Guide (`/help`), and the self-hosted Kurumi server
+(`server/`, image `ghcr.io/raskell-io/kurumi-server`). It came from a
+user who wanted the app on his phone beside his laptop without setup
+pain, and more guidance the first time. Still open:
+
+### [ ] Try the camera scan on a real iPhone and Android phone
+The scan is only tested indirectly: the browser suite reads the QR code
+on screen back with the same decoder. Not tried: the camera permission
+prompt in an installed iOS Home Screen app, focus and speed on a real
+camera, the paste-a-link fallback on a phone keyboard.
+
+### [ ] Run the Caddy compose setup against a real domain
+CI builds the image, starts it and checks health, the setup link and
+claiming. `server/compose.yml` with Caddy (certificates, the proxy
+headers reaching the server) has only been parsed, never run. Same for
+the Tailscale and Cloudflare Tunnel routes in `server/README.md`: written
+from how those tools work, not tried.
+
+### [ ] The app in the server image, with one-click sync
+Second step of the self-hosting proposal: serve `build/` from the same
+container, so one address is both Kurumi and its sync. The app sees that
+its own address has a sync server and offers *Sync with this server*,
+with no link for the first device. To explain to users: notes written on
+kurumi.raskell.io live in that site's storage, so the two are paired once
+to move over.
+
+### [ ] Per-device tokens, and removing a device
+One token is shared by every paired device, so a lost phone can only be
+locked out by resetting the server (delete `kurumi-config/tokens.json`)
+and pairing everything again. `tokens.json` already holds a list of
+hashes: give each pairing its own token and a name, list them in Settings
+→ Sync, and let one be removed. Needs a server endpoint for both servers.
+
+### [ ] Sync that finishes after the app is put away
+A phone may suspend the app before the sync on leaving completes; the
+note then goes out at the next open. A web app can't sync in the
+background on iOS. On Android, Background Sync in the service worker
+could push it, but that needs the Automerge merge in the worker. The
+native app (Tier 6) would solve it properly.
+
+### [ ] Cheaper syncs
+Every sync still downloads and uploads the whole copy. The head marker
+only avoids syncing when nothing changed. Next: skip the upload when the
+merge added nothing of ours, then incremental changes
+(`Automerge.saveSince`) as separate objects.
+
+### [ ] Git hosts of your own, and a model server of your own
+Git sync from the browser knows GitHub, GitLab and Codeberg only
+(`GIT_PROVIDERS`); a Gitea or Forgejo needs a custom host and its CORS
+story. AI providers are a fixed list too; an OpenAI-compatible endpoint
+of the user's own (Ollama, a local server) can't be added.
+
+### [ ] Guidance: beyond the first steps
+The Guide is text and buttons. Not done: hints at the place they apply
+(the first empty note, the first meeting recording), a how-to for each
+Work page, and translations. A new feature a newcomer should meet gets a
+how-to in `src/lib/guide.ts`.
+
+---
+
 ## Explicitly deferred (as of 2026-04-09)
 
 - **Multi-user real-time collaboration** — explicit non-goal in

@@ -120,11 +120,62 @@ the app. `static/sw-notify.js` is imported into it for the share target,
 notification actions, periodic due checks and the app badge. New versions
 wait for the user's *Reload*. See [Offline & storage](offline.md).
 
+## When sync runs
+
+`setupVisibilitySync` and `setupAutoSync` (`src/lib/sync/service.ts`)
+start a sync when the app opens, two seconds after an edit, when the app
+is hidden or closed with unsynced changes, when the device comes back
+online, and when another device has synced.
+
+A sync downloads the whole copy, so devices don't poll with it. After
+each successful sync a device writes the document's heads (the hashes of
+its latest changes) to a small object beside the copy, the *head marker*
+(`kurumi-sync/head`, through the same object API as files, sealed when
+encryption is on). While open and visible, a device reads the marker
+every 20 seconds and runs a full sync only if it moved. Git and the local
+folder have no object store and no marker.
+
+The same heads tell a device whether it has anything to send
+(`hasUnsyncedChanges`): a sync that only took changes in doesn't trigger
+another, and leaving the app only syncs when something is unsent.
+
+## Pairing devices
+
+A device's sync setup travels as a link, shown as a QR code:
+`/#/settings/sync?pair=<base64url JSON>`, `{url, token}` for the Kurumi
+server or `{m, c}` for Git, S3, WebDAV and Azure (`src/lib/sync/pairing.ts`).
+The local folder can't be paired, and the encryption passphrase is never
+in it. `DeviceDialog.svelte` is both ends: showing the code, and scanning
+it (the browser's `BarcodeDetector`, or jsQR where there is none) or
+taking a pasted link. Scanning from inside the app is what makes an
+iPhone's Home Screen app pairable: it shares no storage with Safari, so a
+link opened there sets up the wrong place.
+
+A pairing is only applied without asking on a device that has no notes
+and no sync: a link must not be able to send someone's notes elsewhere
+just by being opened. Storage addresses must be https.
+
 ## Sync server
 
 `worker/` is a Cloudflare Worker: a setup page, a one-time claim that
 creates a token (stored hashed), and `GET`/`PUT /sync` for the database
 and `?key=` blobs in R2. See [Your own sync server](sync-server.md).
+
+`server/` runs the same code on any machine: `kurumi-server.mjs` adds an
+HTTP listener and a folder for storage (one file per object, written to a
+temporary file and renamed). The worker therefore only uses `get` and
+`put` of its bucket. There, claiming needs the one-time setup link the
+server prints at start, because a home server may be reachable by anyone
+before its owner has connected. Each release publishes it as a container
+image. See [Self-hosting](self-hosting.md).
+
+## First-time guidance
+
+`src/lib/guide.ts` holds the six *First steps* and the how-tos of the
+Guide page (`/help`) as plain data. Steps tick off from what's in the
+vault (`completedSteps`; the example vault doesn't count); the two that
+leave no trace are remembered per device. The home page shows the list to
+newcomers only (under 25 notes) until it's done or hidden.
 
 ## Why these choices
 

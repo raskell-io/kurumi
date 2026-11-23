@@ -17,8 +17,18 @@ unless you set up sync or AI providers yourself.
 
 - All sync traffic uses HTTPS.
 - The Kurumi server authenticates with a random token and stores only its
-  hash. The *Add a device* code and link contain the token: treat them like a
-  password.
+  hash. The *Add a device* code and link contain the token (for Git, S3,
+  WebDAV and Azure: that method's access details): treat them like a
+  password. The encryption passphrase is never in them.
+- A code or link is used without asking only on a device that has no notes
+  and no sync yet. Any other device shows where it would sync to and waits
+  for your OK, so a link someone sends you can't move your notes to their
+  storage by being opened.
+- A [self-hosted](self-hosting.md) Kurumi server can only be claimed with
+  the one-time setup link from its log, and keeps your notes as files on
+  that machine: readable by whoever controls it, unless you encrypt.
+- While Kurumi is open it asks the storage every 20 seconds whether another
+  device has synced. That request carries no note content.
 - With [end-to-end encryption](encryption.md) (Kurumi server, S3, WebDAV,
   Azure), the storage provider only sees ciphertext and file sizes.
 - Git sync from the browser stores a personal access token in the browser

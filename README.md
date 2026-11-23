@@ -83,7 +83,7 @@ Kurumi (クルミ, "walnut" in Japanese — because it looks like a brain) is a 
 
 ## Get started
 
-Open [kurumi.raskell.io](https://kurumi.raskell.io) and install it as an app from the browser. To look around first, choose *explore an example* on the welcome screen. Bring your notes from Notion, Obsidian (or any Markdown folder), Roam or Evernote in Settings → Data.
+Open [kurumi.raskell.io](https://kurumi.raskell.io) and install it as an app from the browser. To look around first, choose *explore an example* on the welcome screen. The home screen shows a few first steps while you're new, and the Guide (beside Settings) has short how-tos. Bring your notes from Notion, Obsidian (or any Markdown folder), Roam or Evernote in Settings → Data.
 
 ### Desktop app
 
@@ -103,11 +103,11 @@ The builds aren't signed yet, so the first launch needs a click more: on a Mac, 
 
 ## Sync
 
-The easiest way: your own **Kurumi sync server** on a free Cloudflare account, no command line needed.
+The easiest way: your own **Kurumi sync server** on a free Cloudflare account, no command line needed. It also runs [on your own machine](docs/self-hosting.md), as one container.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/raskell-io/kurumi/tree/main/worker)
 
-Deploy it, open its page and click *Connect Kurumi*; other devices, your phone included, join by scanning the code under Settings → Sync → *Add a device*. Kurumi also syncs through Git, S3, WebDAV, Azure or a local folder, and the [sync agent](agent/README.md) keeps your vaults in any git repo using your machine's own git.
+Deploy it, open its page and click *Connect Kurumi*; other devices, your phone included, join by scanning the code under Settings → Sync → *Add a device*. After that Kurumi syncs by itself: when you open it, as you write, and when you put it away. Kurumi also syncs through Git, S3, WebDAV, Azure or a local folder, and the [sync agent](agent/README.md) keeps your vaults in any git repo using your machine's own git.
 
 → [Sync](docs/sync.md) · [Your own sync server](docs/sync-server.md) · [Self-hosting](docs/self-hosting.md) · [End-to-end encryption](docs/encryption.md)
 

@@ -18,8 +18,8 @@ in built versions, not in `npm run dev`.
 | Command | What it does |
 |---------|--------------|
 | `npm run check` | svelte-check: types, accessibility, CSS. Must report **0 errors and 0 warnings** |
-| `npm test` | Unit tests (Vitest), including the sync worker's |
-| `npm run test:e2e` | Browser scenarios (`e2e/smoke.mjs`): starts `vite dev`, drives a fresh Chrome profile through capture, editing, sync, the sync server with pairing and encryption, imports, … |
+| `npm test` | Unit tests (Vitest), including the sync worker's and the self-hosted server's (real HTTP against a temporary folder) |
+| `npm run test:e2e` | Browser scenarios (`e2e/smoke.mjs`): starts `vite dev`, drives a fresh Chrome profile through capture, editing, sync, the sync server with pairing and encryption, the self-hosted server, a phone and a laptop syncing by themselves, first steps and the guide, imports, … |
 | `npm run test:pwa` | Builds, then checks the installed-app features (`e2e/pwa.mjs`): offline start, updates, share target, notification actions, the periodic background sync handler |
 | `OPENAI_API_KEY=… npm run test:live` | Live checks against OpenAI (`e2e/live-openai.mjs`, a few cents): recurrence in extracted reminders, and a Realtime voice session reaching *connected* (fake microphone). Not in CI |
 | `npm run screenshots` | Builds, then retakes the docs screenshots from the example vault (`e2e/screenshots.mjs`; `THEME=dark` for the dark set) |
@@ -83,6 +83,7 @@ src/
 ├── routes/           One folder per page (+ settings/[[section]])
 static/               Icons, manifest assets, sw-notify.js, llms.txt
 worker/               The sync server (Cloudflare Worker)
+server/               The same server for your own machine (Node, Docker)
 agent/                The local git sync agent (Node)
 desktop/              The desktop app (Tauri, around build/)
 e2e/                  Browser tests and the screenshot script

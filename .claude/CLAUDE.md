@@ -785,7 +785,10 @@ annotated `vX.Y.Z` tag summarising the release and push it
 (`git push origin vX.Y.Z`; origin pushes to GitHub and Codeberg). The
 app shows `version · commit · build date` (`__KURUMI_VERSION__`) in
 About and Settings → Offline & storage. The tag also builds the desktop
-apps onto its GitHub release (`desktop.yml`).
+apps onto its GitHub release (`desktop.yml`) and publishes the sync
+server image as `ghcr.io/raskell-io/kurumi-server:X.Y.Z` and `:latest`
+(`server-image.yml`). Tag notes follow v0.9.0: a title line, then short
+sections of what changed for the person using it.
 
 **Invariant:** `npx svelte-check` should always return
 `0 errors and 0 warnings`. CI and local pre-push runs enforce this.
