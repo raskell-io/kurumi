@@ -128,7 +128,16 @@ function showVaultOf(d: KurumiDocument, starting = false): void {
 		// see rememberVault
 	}
 	const has = (id: string | null | undefined): id is string => !!id && !!d.vaults?.[id];
-	const id = has(chosen) ? chosen : !starting && has(shownVaultId) ? shownVaultId : has(d.currentVaultId) ? d.currentVaultId : DEFAULT_VAULT_ID;
+	// The last resort is any vault there is: the default one can be deleted too.
+	const id = has(chosen)
+		? chosen
+		: !starting && has(shownVaultId)
+			? shownVaultId
+			: has(d.currentVaultId)
+				? d.currentVaultId
+				: has(DEFAULT_VAULT_ID)
+					? DEFAULT_VAULT_ID
+					: (Object.keys(d.vaults ?? {})[0] ?? DEFAULT_VAULT_ID);
 	if (!chosen || chosen !== id) rememberVault(id);
 	currentVaultIdStore.set(id);
 }
@@ -1526,28 +1535,66 @@ export function updateVault(
 	});
 }
 
+/** What deleting a vault would take with it, or what stands in the way. */
+export interface VaultContents {
+	/** Notes and folders still in use: these keep a vault from being deleted. */
+	notes: number;
+	folders: number;
+	/** Notes and folders in its trash: deleted along with the vault. */
+	trashed: number;
+	/** The only vault there is can't be deleted. */
+	last: boolean;
+}
+
+export function vaultContents(id: string): VaultContents {
+	const memories = Object.values(memoriesView()).filter((m) => m.vaultId === id);
+	const vaultFolders = Object.values(doc?.folders ?? {}).filter((f) => f.vaultId === id);
+	return {
+		notes: memories.filter((m) => !m.deletedAt).length,
+		folders: vaultFolders.filter((f) => !f.deletedAt).length,
+		trashed: memories.filter((m) => m.deletedAt).length + vaultFolders.filter((f) => f.deletedAt).length,
+		last: Object.keys(doc?.vaults ?? {}).length <= 1
+	};
+}
+
+const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/**
+ * Delete a vault. One that still has notes or folders in use is refused,
+ * saying how many. What is in its trash goes with it (the person already
+ * threw that away, and an emptied-looking vault that "contains memories"
+ * can't be understood), and so do its other records (to-dos, people, …),
+ * which nothing could reach any more.
+ */
 export function deleteVault(id: string): { success: boolean; error?: string } {
 	if (!doc?.vaults) return { success: false, error: 'Database not initialized' };
 
-	const vaultList = Object.values(doc.vaults);
-	if (vaultList.length <= 1) {
-		return { success: false, error: 'Cannot delete the last vault' };
+	const contents = vaultContents(id);
+	if (contents.last) {
+		return { success: false, error: 'This is your only vault. Create another one first.' };
 	}
-
-	const memoriesInVault = Object.values(memoriesView()).filter((m) => m.vaultId === id);
-	const foldersInVault = Object.values(doc.folders).filter((f) => f.vaultId === id);
-
-	if (memoriesInVault.length > 0 || foldersInVault.length > 0) {
+	if (contents.notes > 0 || contents.folders > 0) {
+		const parts = [contents.notes > 0 ? counted(contents.notes, 'note') : '', contents.folders > 0 ? counted(contents.folders, 'folder') : ''].filter(Boolean);
 		return {
 			success: false,
-			error: 'Vault contains memories or folders. Move or delete them first.'
+			error: `This vault still has ${parts.join(' and ')}. Move them to another vault or to the trash first.`
 		};
 	}
 
+	for (const memory of Object.values(memoriesView())) {
+		if (memory.vaultId === id) deleteBlobsForMemory(memory);
+	}
 	const wasCurrentVault = doc.currentVaultId === id;
 	const wasShown = shownVaultId === id;
 
 	updateDoc((d) => {
+		const root = d as unknown as Record<string, Record<string, { vaultId?: string } | undefined>>;
+		for (const [key, collection] of Object.entries(root)) {
+			if (SCALAR_KEYS.has(key) || key === 'vaults' || !collection || typeof collection !== 'object' || Array.isArray(collection)) continue;
+			for (const [recordId, record] of Object.entries(collection)) {
+				if (record && typeof record === 'object' && record.vaultId === id) delete collection[recordId];
+			}
+		}
 		delete d.vaults[id];
 		// Switch to another vault if deleting current
 		if (wasCurrentVault) {

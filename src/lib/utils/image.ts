@@ -51,8 +51,11 @@ function loadImage(source: Blob): Promise<HTMLImageElement> {
 	return new Promise((resolve, reject) => {
 		const img = new Image();
 		const url = URL.createObjectURL(source);
+		// The address is released later, not here: WebKit may decode only
+		// when the image is drawn, and draws nothing if its source is gone.
+		const release = () => setTimeout(() => URL.revokeObjectURL(url), 60_000);
 		img.onload = () => {
-			URL.revokeObjectURL(url);
+			release();
 			resolve(img);
 		};
 		img.onerror = () => {

@@ -799,10 +799,81 @@ const scenarios = {
 		writeFileSync(file, png);
 		await (await page.$('.k-dialog input[type=file]')).uploadFile(file);
 		// The file is read before Save takes it.
-		await page.waitForFunction(() => [...document.querySelectorAll('.k-dialog button')].some((b) => b.textContent.includes('Replace image')));
+		await page.waitForFunction(() => [...document.querySelectorAll('.k-dialog label')].some((b) => b.textContent.includes('Replace image')));
 		await clickText(page, '.k-dialog button', 'Save');
 		assert.ok(await settled(() => page.$(`${trigger} img`), Boolean), 'vault logo not shown');
 		rmSync(dir, { recursive: true, force: true });
+		// The upload control is a real label around the input (a click on it
+		// opens the file dialog by itself), and the keyboard reaches it.
+		await page.click(trigger);
+		await clickText(page, '.k-menu-item', 'Edit “Work”');
+		assert.equal(await page.$eval('.k-dialog input[type=file]', (i) => i.closest('label')?.textContent.trim()), 'Replace image');
+		assert.notEqual(await page.$eval('.k-dialog input[type=file]', (i) => getComputedStyle(i).display), 'none');
+		assert.deepEqual(errors, []);
+	},
+
+	async 'vault delete: says what is in the way, and takes the trash with it (the first vault too)'(browser) {
+		const { page, errors } = await freshPage(browser);
+		const trigger = 'aside button.flex.max-w-full';
+		const dialogText = () => page.$eval('.k-dialog', (e) => e.innerText);
+		const openDelete = async (name) => {
+			await page.click(trigger);
+			await clickText(page, '.k-menu-item', `Edit “${name}”`);
+			await clickText(page, '.k-dialog button', 'Delete this vault');
+		};
+		const typeName = (name) => page.type('.k-dialog input[aria-label="Type vault name to confirm"]', name);
+		const deleteDisabled = () =>
+			page.$$eval('.k-dialog button', (bs) => bs.filter((b) => b.textContent.trim() === 'Delete vault').at(-1).disabled);
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		// The first vault: two notes, a folder, a to-do
+		const ids = await db(page, `
+			const folder = db.addFolder('Plans');
+			const a = db.addMemoryObject('Keep or not', 'text');
+			const b = db.addMemoryObject('Another', 'text');
+			db.addActionItem({ text: 'Call Sam' });
+			return { a: a.id, b: b.id, folder: folder.id };
+		`);
+		// The only vault can't go, and the dialog says so before anything is typed
+		await openDelete('Default');
+		assert.match(await dialogText(), /your only vault/);
+		await typeName('Default');
+		assert.equal(await deleteDisabled(), true);
+		await clickText(page, '.k-dialog button', 'Cancel');
+		await page.keyboard.press('Escape');
+		await page.waitForFunction(() => !document.querySelector('.k-dialog'));
+
+		// With a second vault it says what is still in it
+		await db(page, `db.addVault('Fresh start');`);
+		await openDelete('Default');
+		assert.match(await dialogText(), /still has 2 notes and 1 folder/);
+		await typeName('Default');
+		assert.equal(await deleteDisabled(), true);
+		// Everything goes to the trash while the dialog is open: now it can be deleted
+		await db(page, `db.deleteMemoryObject(arg.a); db.deleteMemoryObject(arg.b); db.deleteFolder(arg.folder);`, ids);
+		await page.waitForFunction(() => document.querySelector('.k-dialog')?.innerText.includes('items in its trash'));
+		assert.match(await dialogText(), /and the 3 items in its trash/);
+		assert.equal(await deleteDisabled(), false);
+		await clickText(page, '.k-dialog button', 'Delete vault');
+		await page.waitForFunction(() => !document.querySelector('.k-dialog'));
+		const after = await db(page, `
+			let vs, cur; db.vaults.subscribe((v) => (vs = v))(); db.currentVaultId.subscribe((v) => (cur = v))();
+			const doc = JSON.parse(db.exportFullJSON());
+			return {
+				vaults: vs.map((v) => v.name),
+				showing: vs.find((v) => v.id === cur)?.name,
+				notes: Object.keys(doc.memoryObjects ?? {}).length,
+				folders: Object.keys(doc.folders ?? {}).length,
+				todos: Object.keys(doc.actionItems ?? {}).length
+			};
+		`);
+		assert.deepEqual(after, { vaults: ['Fresh start'], showing: 'Fresh start', notes: 0, folders: 0, todos: 0 });
+		// Still so after a restart, with the first vault gone for good
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('aside');
+		assert.match(await settled(() => page.$eval(trigger, (b) => b.textContent), (t) => /Fresh start/.test(t)), /Fresh start/);
+		await newNote(page, 'First note in the new vault');
+		assert.equal(await db(page, `let ms; db.memoryObjects.subscribe((v) => (ms = v))(); return ms.length;`), 1);
 		assert.deepEqual(errors, []);
 	},
 

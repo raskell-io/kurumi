@@ -3,7 +3,7 @@
 	import { fadeOut, popOut } from '$lib/motion';
 	import { portal } from '$lib/actions/portal';
 	import { dialog, menu } from '$lib/actions/overlay';
-	import { vaults, currentVault, currentVaultId, setCurrentVault, addVault, updateVault, deleteVault } from '$lib/db';
+	import { vaults, currentVault, currentVaultId, setCurrentVault, addVault, updateVault, deleteVault, vaultContents, memoryObjects, folders } from '$lib/db';
 	import { goto } from '$app/navigation';
 	import { searchIcons, getIconById } from '$lib/icons/vault-icons';
 	import { imageToIconDataUrl } from '$lib/utils/image';
@@ -101,6 +101,16 @@
 			editingVault = null;
 		}
 	}
+
+	// What deleting the vault being edited would take, or what's in the way
+	// (recounted as notes come and go while the dialog is open).
+	let deleting = $derived.by(() => {
+		void $memoryObjects;
+		void $folders;
+		void $vaults;
+		return editingVault ? vaultContents(editingVault.id) : null;
+	});
+	let deletable = $derived(!!deleting && !deleting.last && deleting.notes === 0 && deleting.folders === 0);
 
 	function handleDeleteVault() {
 		if (!editingVault) return;
@@ -325,17 +335,20 @@
 						>
 							<VaultIcon vault={{ iconImage: formIconImage ?? undefined, icon: formIconId ?? undefined }} class="h-7 w-7" />
 						</div>
-						<input
-							bind:this={iconFileInput}
-							type="file"
-							accept="image/*"
-							class="hidden"
-							onchange={handleIconUpload}
-						/>
-						<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => iconFileInput?.click()}>
+						<!-- A label around the input, not a button that clicks a hidden one:
+						     some browsers (privacy browsers, in-app web views) don't open the
+						     file dialog for a scripted click on an input that isn't rendered. -->
+						<label class="k-btn k-btn-ghost k-btn-sm upload-label">
 							<Upload class="h-3.5 w-3.5" />
 							{formIconImage ? 'Replace image' : 'Upload image'}
-						</button>
+							<input
+								bind:this={iconFileInput}
+								type="file"
+								accept="image/*"
+								class="sr-only"
+								onchange={handleIconUpload}
+							/>
+						</label>
 						{#if formIconImage}
 							<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => (formIconImage = null)}>
 								<X class="h-3.5 w-3.5" />
@@ -461,7 +474,15 @@
 							<div class="flex items-start gap-2">
 								<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-danger)]" />
 								<p class="text-sm text-[var(--color-text-muted)]">
-									This permanently deletes the vault and can't be undone. Type <strong class="font-medium text-[var(--color-text)]">{editingVault.name}</strong> to confirm.
+									{#if deleting?.last}
+										This is your only vault. Create another one before deleting it.
+									{:else if deleting && (deleting.notes > 0 || deleting.folders > 0)}
+										This vault still has
+										{[deleting.notes > 0 ? `${deleting.notes} note${deleting.notes === 1 ? '' : 's'}` : '', deleting.folders > 0 ? `${deleting.folders} folder${deleting.folders === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')}.
+										Move them to another vault or to the trash first; then it can be deleted.
+									{:else}
+										This permanently deletes the vault{#if deleting && deleting.trashed > 0}{' '}and the {deleting.trashed === 1 ? 'one item' : `${deleting.trashed} items`} in its trash{/if}, and can't be undone. Type <strong class="font-medium text-[var(--color-text)]">{editingVault.name}</strong> to confirm.
+									{/if}
 								</p>
 							</div>
 
@@ -491,7 +512,7 @@
 								</button>
 								<button
 									onclick={handleDeleteVault}
-									disabled={deleteConfirmName.trim() !== editingVault.name}
+									disabled={deleteConfirmName.trim() !== editingVault.name || !deletable}
 									class="k-btn k-btn-danger k-btn-sm"
 								>
 									Delete vault
@@ -523,5 +544,16 @@
 <style>
 	.vault-current {
 		background: var(--color-active);
+	}
+
+	/* The file input inside is what takes the focus */
+	.upload-label {
+		position: relative;
+		cursor: pointer;
+	}
+
+	.upload-label:focus-within {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
 	}
 </style>
