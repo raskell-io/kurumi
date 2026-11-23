@@ -1543,6 +1543,15 @@
 												<Cloud class="h-4 w-4" />
 												Set up on Cloudflare
 											</a>
+											<a
+												class="k-btn k-btn-ghost"
+												href="https://github.com/raskell-io/kurumi/blob/main/docs/self-hosting.md"
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												<HardDrive class="h-4 w-4" />
+												Or run it on your own machine
+											</a>
 										</div>
 									{/if}
 									<details class="set-disclosure set-disclosure-inline">

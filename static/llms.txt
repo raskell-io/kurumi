@@ -17,5 +17,6 @@ Kurumi (クルミ, "walnut" in Japanese) is a personal knowledge and memory app 
 - [Getting started](https://github.com/raskell-io/kurumi/blob/main/docs/getting-started.md): install, example vault, importing notes
 - [Sync](https://github.com/raskell-io/kurumi/blob/main/docs/sync.md): every sync method and how merging works
 - [Your own sync server](https://github.com/raskell-io/kurumi/blob/main/docs/sync-server.md): one-click setup on Cloudflare
+- [Self-hosting](https://github.com/raskell-io/kurumi/blob/main/docs/self-hosting.md): the sync server on your own machine (Docker or Node), storage you already run, hosting the app
 - [AI](https://github.com/raskell-io/kurumi/blob/main/docs/ai.md): on-device models, remote providers, what leaves the device
 - [Architecture](https://github.com/raskell-io/kurumi/blob/main/docs/architecture.md): how storage, merging and sync work

@@ -1,0 +1,13 @@
+{
+	"name": "kurumi-server",
+	"version": "0.1.0",
+	"private": true,
+	"description": "The Kurumi sync server on your own machine: the Cloudflare Worker's code with a folder for storage",
+	"type": "module",
+	"bin": {
+		"kurumi-server": "./kurumi-server.mjs"
+	},
+	"engines": {
+		"node": ">=22.18"
+	}
+}

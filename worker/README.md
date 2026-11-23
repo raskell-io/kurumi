@@ -7,6 +7,9 @@ personal use.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/raskell-io/kurumi/tree/main/worker)
 
+Prefer your own hardware? [server/](../server/) runs this same code with a
+folder for storage.
+
 ## Set up (no command line)
 
 1. Click **Deploy to Cloudflare** above (or in Kurumi: Settings → Sync →

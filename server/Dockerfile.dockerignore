@@ -1,0 +1,5 @@
+# Only the two source files are needed; keep node_modules and the rest out of the build context.
+*
+!worker/src/index.ts
+!server/kurumi-server.mjs
+!server/package.json

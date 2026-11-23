@@ -1,0 +1,42 @@
+# Kurumi sync server with https, for a machine reachable under a domain name.
+#
+#   1. Point a domain (e.g. sync.example.org) at this machine; open ports 80 and 443.
+#   2. KURUMI_DOMAIN=sync.example.org docker compose up -d
+#   3. docker compose logs kurumi     → open the setup link it shows
+#
+# Caddy fetches and renews the certificate by itself. No domain? See
+# README.md for Tailscale and Cloudflare Tunnel.
+
+name: kurumi
+
+services:
+  kurumi:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://${KURUMI_DOMAIN:?Set KURUMI_DOMAIN to the domain name of this server}
+      # KURUMI_APP_URL: https://kurumi.example.org   # only if you host the Kurumi app yourself
+    volumes:
+      - kurumi-data:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      KURUMI_DOMAIN: ${KURUMI_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - kurumi
+
+volumes:
+  kurumi-data:
+  caddy-data:
+  caddy-config:

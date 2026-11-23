@@ -59,4 +59,15 @@ describe('sync worker', () => {
 		expect(bucket.objects.has('kurumi-config/tokens.json')).toBe(false);
 		expect([...bucket.objects.keys()][0]).toMatch(/^kurumi-blobs\//);
 	});
+
+	it('with a setup code, only the setup link can claim', async () => {
+		const bucket = fakeBucket();
+		const env = { KURUMI_BUCKET: bucket, SETUP_CODE: 'from-the-log' } as unknown as Env;
+		expect(await (await call(env, '/')).text()).toContain('open the setup link');
+		expect((await call(env, '/claim', { method: 'POST' })).status).toBe(403);
+		expect((await call(env, '/claim?code=wrong', { method: 'POST' })).status).toBe(403);
+		expect(bucket.objects.size).toBe(0);
+		expect((await call(env, '/claim?code=from-the-log', { method: 'POST' })).status).toBe(200);
+		expect((await call(env, '/claim?code=from-the-log', { method: 'POST' })).status).toBe(409);
+	});
 });

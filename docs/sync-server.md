@@ -11,6 +11,9 @@ Tablet ┘                       GET/PUT /sync              kurumi-doc.automerge
                                                           kurumi-blobs/…
 ```
 
+Rather not use Cloudflare? The same server runs on your own machine:
+[Self-hosting](self-hosting.md).
+
 ## Set it up
 
 1. **Deploy.** Click the button (also in Kurumi: Settings → Sync →

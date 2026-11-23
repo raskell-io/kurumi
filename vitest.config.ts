@@ -10,7 +10,8 @@ export default defineConfig({
 	},
 	test: {
 		// The sync worker (worker/) is tested here too; it has no deps of its own.
-		include: ['src/**/*.test.ts', 'worker/src/**/*.test.ts'],
+		// So is the self-hosted server (server/), which runs the same code.
+		include: ['src/**/*.test.ts', 'worker/src/**/*.test.ts', 'server/**/*.test.mjs'],
 		environment: 'node',
 		// Most store tests need mocking; keep it simple with no DOM.
 		globals: true

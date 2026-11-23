@@ -13,11 +13,19 @@
  * (out of reach of `?key=`, which is confined to kurumi-blobs/). Claiming
  * works once; a claimed server shows no secrets on its page. Further
  * devices are paired from Kurumi (Settings → Sync → Add a device).
+ *
+ * The same code is the self-hosted server (`server/kurumi-server.mjs`),
+ * which gives it a folder on disk for a bucket. It only needs `get` and
+ * `put` of the bucket: keep it that way. There, SETUP_CODE is set, and
+ * claiming needs the link the server printed when it started: on a home
+ * server "whoever comes first" could be anyone.
  */
 
 export interface Env {
 	KURUMI_BUCKET: R2Bucket;
 	SYNC_TOKEN?: string;
+	/** When set, claiming needs `?code=` to match (the self-hosted server's setup link). */
+	SETUP_CODE?: string;
 	/** Where Kurumi runs; pairing links open it. */
 	KURUMI_APP_URL?: string;
 }
@@ -91,6 +99,12 @@ async function claim(request: Request, env: Env): Promise<Response> {
 	if (await isClaimed(env)) {
 		return Response.json({ error: 'This sync server is already connected. Add devices from Kurumi: Settings → Sync → Add a device.' }, { status: 409 });
 	}
+	if (env.SETUP_CODE) {
+		const code = new URL(request.url).searchParams.get('code') ?? '';
+		if (!sameText(await sha256(code), await sha256(env.SETUP_CODE))) {
+			return Response.json({ error: 'Open the setup link this server printed when it started (see its log).' }, { status: 403 });
+		}
+	}
 	const token = base64Url(crypto.getRandomValues(new Uint8Array(32)));
 	await env.KURUMI_BUCKET.put(TOKENS_KEY, JSON.stringify({ hashes: [await sha256(token)], claimedAt: new Date().toISOString() }), {
 		httpMetadata: { contentType: 'application/json' }
@@ -99,7 +113,7 @@ async function claim(request: Request, env: Env): Promise<Response> {
 	return Response.json({ link: pairingLink(env.KURUMI_APP_URL || DEFAULT_APP_URL, `${origin}/sync`, token) });
 }
 
-function setupPage(claimed: boolean): Response {
+function setupPage(claimed: boolean, needsCode = false): Response {
 	const body = claimed
 		? `<p>This sync server is connected to Kurumi.</p>
 		   <p class="muted">To add another device, open Kurumi on a device that already syncs and go to <b>Settings → Sync → Add a device</b>.</p>`
@@ -108,9 +122,18 @@ function setupPage(claimed: boolean): Response {
 		   <p class="muted">Opens Kurumi and sets up sync on this device. This works once: whoever connects first owns the server, so do it now.</p>
 		   <p id="error" class="error"></p>
 		   <script>
-		   document.getElementById('connect').onclick = async (e) => {
+		   const button = document.getElementById('connect');
+		   const code = new URLSearchParams(location.search).get('code');
+		   const stop = (why) => { button.hidden = true; document.getElementById('error').textContent = why; };
+		   // Kurumi only syncs over https (browsers block anything else from an https page).
+		   if (location.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+		     stop('This address is not https, so Kurumi cannot sync with it. Put the server behind https first, then open the setup link there.');
+		   } else if (${needsCode} && !code) {
+		     stop('To connect, open the setup link this server printed when it started (see its log).');
+		   }
+		   button.onclick = async (e) => {
 		     e.target.disabled = true;
-		     const res = await fetch('/claim', { method: 'POST' });
+		     const res = await fetch('/claim' + (code ? '?code=' + encodeURIComponent(code) : ''), { method: 'POST' });
 		     const data = await res.json();
 		     if (res.ok) location.href = data.link;
 		     else { document.getElementById('error').textContent = data.error; e.target.disabled = false; }
@@ -138,7 +161,7 @@ export default {
 		}
 
 		const url = new URL(request.url);
-		if (url.pathname === '/' && request.method === 'GET') return setupPage(await isClaimed(env));
+		if (url.pathname === '/' && request.method === 'GET') return setupPage(await isClaimed(env), !!env.SETUP_CODE);
 		if (url.pathname === '/claim' && request.method === 'POST') return claim(request, env);
 		if (url.pathname !== '/sync') {
 			return new Response('Not Found', { status: 404, headers: CORS_HEADERS });

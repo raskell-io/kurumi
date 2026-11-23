@@ -109,7 +109,7 @@ The easiest way: your own **Kurumi sync server** on a free Cloudflare account, n
 
 Deploy it, open its page and click *Connect Kurumi*; other devices, your phone included, join by scanning the code under Settings → Sync → *Add a device*. Kurumi also syncs through Git, S3, WebDAV, Azure or a local folder, and the [sync agent](agent/README.md) keeps your vaults in any git repo using your machine's own git.
 
-→ [Sync](docs/sync.md) · [Your own sync server](docs/sync-server.md) · [End-to-end encryption](docs/encryption.md)
+→ [Sync](docs/sync.md) · [Your own sync server](docs/sync-server.md) · [Self-hosting](docs/self-hosting.md) · [End-to-end encryption](docs/encryption.md)
 
 ---
 

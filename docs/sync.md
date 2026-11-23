@@ -13,7 +13,7 @@ device survive: there's no Kurumi account or Kurumi cloud.
 
 | Method | Good for | Setup |
 |--------|----------|-------|
-| **Kurumi server** | Most people: phone + laptop, no command line | [One click on a free Cloudflare account](sync-server.md) |
+| **Kurumi server** | Most people: phone + laptop, no command line | [One click on a free Cloudflare account](sync-server.md), or [on your own machine](self-hosting.md) |
 | **A folder on this computer** + [sync agent](../agent/README.md) | A git repo of plain Markdown at work, using your own git and SSH keys | A folder and one command |
 | **Git repository** | A git repo, from the browser alone | A repo and a personal access token |
 | **S3 storage** | Storage you already have (AWS, R2, MinIO, Backblaze, …) | Endpoint, bucket, keys |

@@ -2098,6 +2098,38 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'self-hosted server: the setup link connects, notes land in its folder, a second device joins'(browser) {
+		const { startServer } = await import('../server/kurumi-server.mjs');
+		const dataDir = mkdtempSync(join(tmpdir(), 'kurumi-e2e-server-'));
+		const hosted = await startServer({ port: PORT + 10, dataDir, appUrl: BASE });
+		const SERVER = `http://localhost:${hosted.port}`;
+		try {
+			const a = await freshPage(browser);
+			// Without the link from the log there's nothing to click
+			await a.page.goto(`${SERVER}/`, { waitUntil: 'load' });
+			assert.match(await a.page.$eval('body', (e) => e.innerText), /open the setup link/);
+			assert.equal(await a.page.$eval('#connect', (b) => b.hidden), true);
+			await a.page.goto(`${SERVER}/?code=${hosted.setupCode}`, { waitUntil: 'load' });
+			await a.page.click('#connect');
+			await waitDeviceDialog(a.page, 'This device now syncs with localhost');
+			await closeDeviceDialog(a.page);
+			await db(a.page, `db.addMemoryObject('Kept at home', 'on my own disk');`);
+			assert.deepEqual(await a.page.evaluate(async () => (await import('/src/lib/sync/index.ts')).sync()), { success: true });
+			assert.ok(existsSync(join(dataDir, 'kurumi-doc.automerge')), 'no sync copy in the data folder');
+			assert.ok(existsSync(join(dataDir, 'kurumi-blobs/kurumi-sync/head')), 'no head marker in the data folder');
+			// A second device pairs with A's link and gets the note
+			const link = await pairingLinkOf(a.page);
+			const b = await freshPage(browser);
+			await b.page.goto(link, { waitUntil: 'load' });
+			await waitDeviceDialog(b.page, 'This device now syncs with localhost');
+			assert.match(await b.page.$eval('.device-dialog', (e) => e.innerText), /1 note is here/);
+			assert.deepEqual([...a.errors, ...b.errors], []);
+		} finally {
+			await new Promise((done) => hosted.server.close(done));
+			rmSync(dataDir, { recursive: true, force: true });
+		}
+	},
+
 	async 'phone and laptop: connect from inside the app, sync without a click'(browser) {
 		const SERVER = `http://localhost:${PORT + 9}`;
 		const server = await startSyncServer(PORT + 9, BASE);

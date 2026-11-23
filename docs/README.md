@@ -24,6 +24,7 @@ The [project README](../README.md) is the short overview.
 |-------|--------------|
 | [Sync](sync.md) | Every sync method, how to pick one, what happens when two devices edit |
 | [Your own sync server](sync-server.md) | The Kurumi server on your free Cloudflare account, step by step |
+| [Self-hosting](self-hosting.md) | The sync server on your own machine, storage you already run, and hosting the app |
 | [End-to-end encryption](encryption.md) | Sync passphrase: how it works, adding devices, turning it off |
 | [Offline & storage](offline.md) | Installing the app, updates, storage space, optimizing a big vault |
 | [Import & export](import-export.md) | Notion, Obsidian, Roam, Evernote; markdown, Hugo, Zola, JSON backups |

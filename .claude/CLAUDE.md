@@ -393,6 +393,17 @@ OpenAI to MMS when the API key is missing.
   notes elsewhere just by being opened.
   Worker tests: `worker/src/index.test.ts` (run by `npm test`); the e2e
   scenario runs the real worker in Node behind an in-memory bucket
+- Self-hosted Kurumi server (`server/`, docs/self-hosting.md): the worker's
+  own code (`worker/src/index.ts`, imported as TypeScript, Node 22.18+)
+  behind `server/kurumi-server.mjs`, which adds the HTTP listener and a
+  folder for a bucket (`fileBucket`: one file per object, written to a
+  `.part` file then renamed). So the worker may use only `get`/`put` of
+  the bucket and nothing Cloudflare-only. `SETUP_CODE` (always set there)
+  makes `/claim` need the link printed at start. Pairing links must carry
+  the public https address: `PUBLIC_URL`, else `X-Forwarded-Proto/Host`.
+  `Dockerfile` (built from the repo root), `compose.yml` + `Caddyfile` for
+  https. Tests: `server/kurumi-server.test.mjs` (real HTTP, temp folder).
+  No image is published
 - End-to-end encryption (`src/lib/sync/crypto.ts`), optional: R2/S3/
   WebDAV/Azure documents and blobs are sealed ("KRMENC01" | salt | iv |
   AES-256-GCM, PBKDF2-SHA-256 600k). On/off is `doc.syncEncrypted` (synced,
