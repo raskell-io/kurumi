@@ -1011,7 +1011,8 @@ const scenarios = {
 		await page.keyboard.press('Delete');
 		const kept = [order[1], order[3]].sort();
 		assert.deepEqual(await settled(live, (t) => t.length === 2), kept);
-		assert.ok(!(await page.evaluate(() => location.hash)).includes('/memory/'), 'still on a trashed note');
+		// Leaving the trashed note is a navigation: wait for it
+		await page.waitForFunction(() => !location.href.includes('/memory/'), { timeout: 10_000 });
 		await page.waitForFunction(() => document.querySelector('.undo-toast, [data-testid="undo-toast"]')?.textContent.includes('3 notes') ?? document.body.innerText.includes('Moved 3 notes to trash'));
 		await press(page, MOD, 'z');
 		assert.deepEqual(await settled(live, (t) => t.length === 5), [...order].sort());
