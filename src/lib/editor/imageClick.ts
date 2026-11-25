@@ -1,11 +1,13 @@
 /**
  * Clicking an image in the editor opens it in the full-screen viewer
- * (ImageViewer.svelte), with the note's other images one ← / → away.
+ * (ImageViewer.svelte), with the note's other images one ← / → away, and
+ * Crop for the one shown.
  */
 
 import { $prose } from '@milkdown/kit/utils';
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 import { openImageFromContainer, isViewable } from '$lib/stores/imageViewer';
+import { canCropIn, cropImage } from './imageTools';
 
 export const imageClickPlugin = $prose(
 	() =>
@@ -16,7 +18,9 @@ export const imageClickPlugin = $prose(
 					if (!direct || node.type.name !== 'image') return false;
 					const img = event.target as HTMLElement;
 					if (!(img instanceof HTMLImageElement) || !isViewable(img)) return false;
-					openImageFromContainer(view.dom, img);
+					// The viewer offers Crop too: the way to it on a touch screen, and for
+					// whoever clicks a picture to do something with it.
+					openImageFromContainer(view.dom, img, canCropIn(view) ? (image) => void cropImage(view, image) : undefined);
 					return true;
 				}
 			}

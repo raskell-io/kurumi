@@ -896,13 +896,15 @@ const scenarios = {
 			ctx.fillRect(200, 0, 200, 200);
 			const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
 			const { ref } = await processAndStoreImage(blob);
-			return db.addMemoryObject('Picture', `Before\n\n![Two halves](${ref})\n\nAfter`).id;
+			return db.addMemoryObject('Picture', `Before\n\n![Two halves](${ref} "Two halves")\n\nAfter`).id;
 		});
 		await page.goto(`${BASE}/#/memory/${id}`, { waitUntil: 'load' });
 		const img = 'main .ProseMirror img';
 		await page.waitForFunction((s) => document.querySelector(s)?.naturalWidth === 400, {}, img);
 		const body = () => db(page, `return db.getMemoryObject(arg).bodyMarkdown;`, id);
 		const box = async () => page.$eval(img, (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+		// A title that only repeats the alt text isn't shown as a tooltip over the picture
+		assert.equal(await page.$eval(img, (e) => e.title), '');
 		// Pointing at it shows the handle; dragging it left makes the picture narrower
 		let r = await box();
 		assert.equal(Math.round(r.w), 400);
@@ -915,6 +917,7 @@ const scenarios = {
 		assert.match(await page.$eval('.kurumi-image-size', (e) => e.textContent), /240 px/);
 		await page.mouse.up();
 		assert.match(await settled(body, (b) => /\|240\]/.test(b)), /!\[Two halves\|240\]\(blob:/);
+		assert.equal(await page.$eval(img, (e) => e.title), '');
 		r = await settled(box, (b) => Math.round(b.w) === 240);
 		assert.equal(Math.round(r.w), 240);
 		assert.equal(Math.round(r.h), 120, 'the picture kept its proportions');
@@ -969,6 +972,25 @@ const scenarios = {
 		assert.equal(cropped.mostlyBlue, true, 'the wrong half was kept');
 		// The old file is still stored, so undo has something to go back to
 		assert.ok(await page.evaluate(async (ref) => !!(await (await import('/src/lib/db/blob-store.ts')).getBlob(ref)), before));
+		// A click opens the viewer, which offers Crop too (the way to it without a mouse)
+		const natural = cropped.width;
+		r = await box();
+		await page.mouse.move(5, 5);
+		await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+		await page.waitForSelector('.viewer button[aria-label="Crop image"]');
+		await page.click('.viewer button[aria-label="Crop image"]');
+		await page.waitForSelector('[data-testid="crop-frame"]');
+		assert.equal(await page.$('.viewer'), null, 'the viewer stayed open behind the cropper');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => !document.querySelector('.cropper'));
+		await page.waitForFunction((s, was) => { const w = document.querySelector(s)?.naturalWidth; return w > 0 && w < was; }, {}, img, natural);
+		// In Read mode nothing may change the note, so the viewer has no Crop there
+		await sleep(600);
+		await page.goto(`${BASE}/#/read/${id}`, { waitUntil: 'load' });
+		await page.waitForFunction(() => !document.querySelector('main .ProseMirror') && document.querySelector('main img')?.naturalWidth > 0);
+		await page.click('main img');
+		await page.waitForSelector('.viewer');
+		assert.equal(await page.$('.viewer button[aria-label="Crop image"]'), null);
 		assert.deepEqual(errors, []);
 	},
 
@@ -1714,7 +1736,7 @@ const scenarios = {
 
 		const state = () => page.evaluate(() => {
 			const v = document.querySelector('.viewer');
-			return v ? `${v.querySelector('.viewer-percent').textContent} ${v.querySelector('.viewer-bottom span')?.textContent ?? ''}` : 'closed';
+			return v ? `${v.querySelector('.viewer-percent').textContent} ${v.querySelector('.viewer-count')?.textContent ?? ''}` : 'closed';
 		});
 		await (await images())[0].click();
 		await page.waitForSelector('.viewer');

@@ -12,24 +12,36 @@ export interface ViewerImage {
 	alt: string;
 }
 
-export const imageViewer = writable<{ images: ViewerImage[]; index: number } | null>(null);
+export interface ViewerState {
+	images: ViewerImage[];
+	index: number;
+	/** Crop the image at this index, where the opener can (the editor of a note it may change). */
+	crop?: (index: number) => void;
+}
 
-export function openImageViewer(images: ViewerImage[], index = 0): void {
+export const imageViewer = writable<ViewerState | null>(null);
+
+export function openImageViewer(images: ViewerImage[], index = 0, crop?: (index: number) => void): void {
 	if (images.length === 0) return;
-	imageViewer.set({ images, index: Math.min(Math.max(index, 0), images.length - 1) });
+	imageViewer.set({ images, index: Math.min(Math.max(index, 0), images.length - 1), crop });
 }
 
 export function closeImageViewer(): void {
 	imageViewer.set(null);
 }
 
-/** Collect the viewable images inside `container` and open the one clicked. */
-export function openImageFromContainer(container: Element, clicked: HTMLImageElement): void {
+/**
+ * Collect the viewable images inside `container` and open the one clicked.
+ * `crop`, when given, is offered in the viewer and called with the image
+ * element to crop.
+ */
+export function openImageFromContainer(container: Element, clicked: HTMLImageElement, crop?: (img: HTMLImageElement) => void): void {
 	const imgs = [...container.querySelectorAll<HTMLImageElement>('img')].filter(isViewable);
 	const index = Math.max(0, imgs.indexOf(clicked));
 	openImageViewer(
 		imgs.map((img) => ({ src: img.currentSrc || img.src, alt: parseImageAlt(img.alt).text })),
-		index
+		index,
+		crop && ((at) => imgs[at]?.isConnected && crop(imgs[at]))
 	);
 }
 

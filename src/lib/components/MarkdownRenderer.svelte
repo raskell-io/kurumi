@@ -416,6 +416,7 @@
 				img.alt = sized.text;
 			}
 			const alt = img.getAttribute('alt') || '';
+			if (img.title && (img.title === alt || img.title === sized.text)) img.removeAttribute('title');
 			if (isBlobRef(src) && !src.startsWith('blob:http')) {
 				const url = await resolveBlobUrl(src);
 				if (!url) continue;

@@ -8,8 +8,9 @@
  * decoration. Cropping stores the cut-out as a new file and points the
  * image at it; the old file stays, so undo works.
  *
- * Mouse only for now: on a touch screen a tap opens the viewer
- * (imageClick.ts) and there is nothing to hover.
+ * The hover tools need a mouse. A click or tap opens the viewer
+ * (imageClick.ts), which offers Crop too (`cropImage`); resizing on a
+ * touch screen isn't there yet.
  */
 
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
@@ -28,8 +29,17 @@ function widths(doc: PMNode): DecorationSet {
 	const decorations: Decoration[] = [];
 	doc.descendants((node, pos) => {
 		if (node.type.name !== 'image') return;
-		const { width } = parseImageAlt(node.attrs.alt);
-		if (width) decorations.push(Decoration.node(pos, pos + node.nodeSize, { style: `width: ${width}px; height: auto;`, 'data-width': String(width) }));
+		const { width, text } = parseImageAlt(node.attrs.alt);
+		const attrs: Record<string, string> = {};
+		if (width) {
+			attrs.style = `width: ${width}px; height: auto;`;
+			attrs['data-width'] = String(width);
+		}
+		// A title that only repeats the alt text ("pasted image") is a tooltip
+		// in the way of the picture. A real caption stays.
+		const title = String(node.attrs.title ?? '');
+		if (title && (title === node.attrs.alt || title === text)) attrs.title = '';
+		if (Object.keys(attrs).length > 0) decorations.push(Decoration.node(pos, pos + node.nodeSize, attrs));
 	});
 	return DecorationSet.create(doc, decorations);
 }
@@ -48,6 +58,40 @@ function nodeOf(view: EditorView, img: HTMLImageElement): { pos: number; node: P
 		if (node?.type.name === 'image') return { pos: at, node };
 	}
 	return null;
+}
+
+/** Whether the note in this editor may get a cropped picture (a new file): not in a linked folder. */
+export function canCropIn(view: EditorView): boolean {
+	return view.editable && !isLinkedNoteId(view.dom.closest<HTMLElement>('[data-note-id]')?.dataset.noteId);
+}
+
+/** Open the cropper for an image of this editor and put the cut-out in its place. */
+export async function cropImage(view: EditorView, img: HTMLImageElement): Promise<void> {
+	const { default: ImageCropper } = await import('$lib/components/ImageCropper.svelte');
+	const host = document.createElement('div');
+	document.body.appendChild(host);
+	const cropper = mount(ImageCropper, {
+		target: host,
+		props: {
+			src: img.currentSrc || img.src,
+			onDone: async (blob: Blob | null) => {
+				void unmount(cropper);
+				host.remove();
+				if (!blob) return;
+				try {
+					const { processAndStoreImage } = await import('$lib/utils/image');
+					const { ref } = await processAndStoreImage(blob);
+					const found = img.isConnected ? nodeOf(view, img) : null;
+					if (!found) return;
+					view.dispatch(view.state.tr.setNodeMarkup(found.pos, null, { ...found.node.attrs, src: ref }));
+					view.focus();
+				} catch (err) {
+					console.error('Cropping failed:', err);
+					showNotice("The cropped picture couldn't be saved.");
+				}
+			}
+		}
+	});
 }
 
 const ICON_CROP =
@@ -93,8 +137,7 @@ function tools(view: EditorView) {
 			const found = nodeOf(view, img);
 			resetButton.hidden = !found || parseImageAlt(found.node.attrs.alt).width === null;
 			// Cropping makes a new file: not in a linked folder, whose files are the user's own.
-			const noteId = view.dom.closest<HTMLElement>('[data-note-id]')?.dataset.noteId;
-			cropButton.hidden = isLinkedNoteId(noteId);
+			cropButton.hidden = !canCropIn(view);
 		}
 		overlay.hidden = false;
 		place();
@@ -172,36 +215,11 @@ function tools(view: EditorView) {
 		requestAnimationFrame(place);
 	});
 
-	cropButton.addEventListener('click', async () => {
+	cropButton.addEventListener('click', () => {
 		if (!current) return;
 		const img = current;
-		const source = img.currentSrc || img.src;
 		hide();
-		const { default: ImageCropper } = await import('$lib/components/ImageCropper.svelte');
-		const host = document.createElement('div');
-		document.body.appendChild(host);
-		const cropper = mount(ImageCropper, {
-			target: host,
-			props: {
-				src: source,
-				onDone: async (blob: Blob | null) => {
-					void unmount(cropper);
-					host.remove();
-					if (!blob) return;
-					try {
-						const { processAndStoreImage } = await import('$lib/utils/image');
-						const { ref } = await processAndStoreImage(blob);
-						const found = img.isConnected ? nodeOf(view, img) : null;
-						if (!found) return;
-						view.dispatch(view.state.tr.setNodeMarkup(found.pos, null, { ...found.node.attrs, src: ref }));
-						view.focus();
-					} catch (err) {
-						console.error('Cropping failed:', err);
-						showNotice("The cropped picture couldn't be saved.");
-					}
-				}
-			}
-		});
+		void cropImage(view, img);
 	});
 
 	overlay.addEventListener('mouseleave', hideSoon);

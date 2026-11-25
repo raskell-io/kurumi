@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { imageViewer, closeImageViewer } from '$lib/stores/imageViewer';
 	import { portal } from '$lib/actions/portal';
-	import { ZoomIn, ZoomOut, Maximize, Download, X, ChevronLeft, ChevronRight } from 'lucide-svelte';
+	import { ZoomIn, ZoomOut, Maximize, Download, X, ChevronLeft, ChevronRight, Crop } from 'lucide-svelte';
 
 	// Full-screen image viewer: fit to screen, zoom (wheel, pinch, buttons,
 	// + / - / 0), drag to pan, double-click to toggle, ← / → between the
@@ -153,6 +153,14 @@
 		}
 	}
 
+	// Cropping happens in the note: close, and hand over to whoever opened the viewer.
+	function cropCurrent() {
+		const state = $imageViewer;
+		if (!state?.crop) return;
+		closeImageViewer();
+		state.crop(state.index);
+	}
+
 	function download() {
 		if (!current) return;
 		const a = document.createElement('a');
@@ -206,8 +214,11 @@
 			<button class="viewer-btn" onclick={() => zoomTo(scale * 1.25)} title="Zoom in (+)" aria-label="Zoom in"><ZoomIn class="h-4 w-4" /></button>
 			<button class="viewer-btn" onclick={fit} title="Fit to screen (0)" aria-label="Fit to screen"><Maximize class="h-4 w-4" /></button>
 			<button class="viewer-btn" onclick={download} title="Download" aria-label="Download image"><Download class="h-4 w-4" /></button>
+			{#if $imageViewer?.crop}
+				<button class="viewer-btn viewer-crop" onclick={cropCurrent} title="Crop this image" aria-label="Crop image"><Crop class="h-4 w-4" /><span>Crop</span></button>
+			{/if}
 			{#if count > 1}
-				<span class="px-2 text-xs tabular-nums opacity-70">{($imageViewer?.index ?? 0) + 1} / {count}</span>
+				<span class="viewer-count px-2 text-xs tabular-nums opacity-70">{($imageViewer?.index ?? 0) + 1} / {count}</span>
 			{/if}
 		</div>
 	</div>
@@ -271,6 +282,15 @@
 		background: rgb(30 30 40 / 0.85);
 		padding: 0.25rem;
 		backdrop-filter: blur(6px);
+	}
+
+	.viewer-crop {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		padding: 0 0.625rem;
+		width: auto;
+		font-size: 0.8125rem;
 	}
 
 	.viewer-top {

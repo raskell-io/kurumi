@@ -288,7 +288,11 @@ OpenAI to MMS when the API key is missing.
   the editor and by MarkdownRenderer in Read mode; strip it with
   `parseImageAlt` wherever alt text is shown. Crop (`ImageCropper.svelte`)
   stores a new file and repoints the node; the old file stays, so undo
-  works. Mouse only: a tap opens the viewer
+  works. The hover tools are mouse only; the viewer opened by a click or
+  tap offers Crop too when the opener passes one (`openImageFromContainer`'s
+  `crop`, from the editor only: Read mode changes nothing). A `title`
+  that only repeats the alt text is blanked, or it shows as a tooltip
+  over the picture
 - Tables: the bundled nord theme stripes odd columns, darkly when the
   *system* is dark; Editor.svelte overrides that with four-class selectors
 - Split view: a second note beside the main one (`SplitPane.svelte`,
