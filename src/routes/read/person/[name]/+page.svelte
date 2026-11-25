@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	import { t } from '$lib/i18n';
 	import { getMemoryObjectsByPerson } from '$lib/db';
 	import ReadNav from '$lib/components/ReadNav.svelte';
 	import NoteCard from '$lib/components/NoteCard.svelte';
@@ -20,14 +21,14 @@
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<p class="eyebrow"><User class="h-3.5 w-3.5 text-[var(--color-ref-person)]" /> Person</p>
+			<p class="eyebrow"><User class="h-3.5 w-3.5 text-[var(--color-ref-person)]" /> {$t('Person')}</p>
 			<h1 class="k-page-title break-words">@{name}</h1>
 			<p class="k-page-subtitle">
-				{memories.length} note{memories.length === 1 ? '' : 's'} mentioning this person
+				{$t.n(memories.length, '{n} note mentioning this person', '{n} notes mentioning this person')}
 			</p>
 		</div>
 		<a href="/people/{encodeURIComponent(name)}" class="k-btn k-btn-ghost k-btn-sm shrink-0">
-			<UserRound class="h-3.5 w-3.5" /> Person page
+			<UserRound class="h-3.5 w-3.5" /> {$t('Person page')}
 		</a>
 	</header>
 
@@ -40,9 +41,9 @@
 	{:else}
 		<div class="k-empty">
 			<User />
-			<p class="k-empty-title">No mentions yet</p>
-			<p>Notes that mention @{name} will show up here.</p>
-			<a href="/read" class="k-btn mt-2">All notes</a>
+			<p class="k-empty-title">{$t('No mentions yet')}</p>
+			<p>{$t('Notes that mention @{name} will show up here.', { name })}</p>
+			<a href="/read" class="k-btn mt-2">{$t('All notes')}</a>
 		</div>
 	{/if}
 </div>

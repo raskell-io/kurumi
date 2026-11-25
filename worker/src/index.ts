@@ -7,12 +7,19 @@
  *   POST /claim   first visit only: create the token, return a pairing link
  *   GET  /sync    download the document (or `?key=` a blob object)
  *   PUT  /sync    upload it
+ *   GET    /devices        the devices that may sync (name, when added)
+ *   POST   /devices        a token of its own for one more device
+ *   PUT    /devices        the calling device names itself ("iPhone · Safari")
+ *   DELETE /devices?id=…   a device may no longer sync
  *
  * Tokens: the SYNC_TOKEN secret (manual setup, still supported) or the one
  * created by claiming, stored as a SHA-256 hash in R2 under kurumi-config/
  * (out of reach of `?key=`, which is confined to kurumi-blobs/). Claiming
  * works once; a claimed server shows no secrets on its page. Further
- * devices are paired from Kurumi (Settings → Sync → Add a device).
+ * devices are paired from Kurumi (Settings → Sync → Add a device), each
+ * with a token of its own, so one that is lost can be removed without
+ * touching the others. Devices paired before that existed share one token
+ * ("legacy"), which can be removed as a whole.
  *
  * The same code is the self-hosted server (`server/kurumi-server.mjs`),
  * which gives it a folder on disk for a bucket. It only needs `get` and
@@ -49,7 +56,7 @@ function resolveKey(url: URL): string {
 
 const CORS_HEADERS = {
 	'Access-Control-Allow-Origin': '*',
-	'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
+	'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
 	'Access-Control-Allow-Headers': 'Authorization, Content-Type'
 };
 
@@ -58,19 +65,44 @@ async function sha256(text: string): Promise<string> {
 	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function tokenHashes(env: Env): Promise<string[]> {
+/** A device that may sync: its token is stored only as a hash. */
+interface Device {
+	id: string;
+	name: string;
+	hash: string;
+	addedAt: string;
+}
+
+interface Tokens {
+	/** Tokens from before devices had their own: shared by whoever was paired then. */
+	hashes: string[];
+	devices: Device[];
+	claimedAt?: string;
+}
+
+async function readTokens(env: Env): Promise<Tokens> {
 	const object = await env.KURUMI_BUCKET.get(TOKENS_KEY);
-	if (!object) return [];
+	if (!object) return { hashes: [], devices: [] };
 	try {
 		const parsed = JSON.parse(await object.text());
-		return Array.isArray(parsed.hashes) ? parsed.hashes : [];
+		return {
+			hashes: Array.isArray(parsed.hashes) ? parsed.hashes : [],
+			devices: Array.isArray(parsed.devices) ? parsed.devices : [],
+			claimedAt: parsed.claimedAt
+		};
 	} catch {
-		return [];
+		return { hashes: [], devices: [] };
 	}
 }
 
+async function writeTokens(env: Env, tokens: Tokens): Promise<void> {
+	await env.KURUMI_BUCKET.put(TOKENS_KEY, JSON.stringify(tokens), { httpMetadata: { contentType: 'application/json' } });
+}
+
 async function isClaimed(env: Env): Promise<boolean> {
-	return !!env.SYNC_TOKEN || (await tokenHashes(env)).length > 0;
+	if (env.SYNC_TOKEN) return true;
+	const tokens = await readTokens(env);
+	return tokens.hashes.length > 0 || tokens.devices.length > 0;
 }
 
 /** Constant-time comparison for equal-length strings. */
@@ -81,11 +113,19 @@ function sameText(a: string, b: string): boolean {
 	return diff === 0;
 }
 
-async function authorized(env: Env, token: string): Promise<boolean> {
-	if (env.SYNC_TOKEN && sameText(token, env.SYNC_TOKEN)) return true;
+/** Who a token belongs to: a device's id, 'legacy' (the shared token), 'secret' (SYNC_TOKEN), or null. */
+async function identify(env: Env, token: string): Promise<string | null> {
+	if (env.SYNC_TOKEN && sameText(token, env.SYNC_TOKEN)) return 'secret';
 	const hash = await sha256(token);
-	return (await tokenHashes(env)).some((h) => sameText(h, hash));
+	const tokens = await readTokens(env);
+	const device = tokens.devices.find((d) => sameText(d.hash, hash));
+	if (device) return device.id;
+	return tokens.hashes.some((h) => sameText(h, hash)) ? 'legacy' : null;
 }
+
+const newToken = () => base64Url(crypto.getRandomValues(new Uint8Array(32)));
+const newId = () => base64Url(crypto.getRandomValues(new Uint8Array(9)));
+const deviceName = (value: unknown, fallback: string) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 60) : fallback);
 
 const base64Url = (bytes: Uint8Array) =>
 	btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -105,12 +145,58 @@ async function claim(request: Request, env: Env): Promise<Response> {
 			return Response.json({ error: 'Open the setup link this server printed when it started (see its log).' }, { status: 403 });
 		}
 	}
-	const token = base64Url(crypto.getRandomValues(new Uint8Array(32)));
-	await env.KURUMI_BUCKET.put(TOKENS_KEY, JSON.stringify({ hashes: [await sha256(token)], claimedAt: new Date().toISOString() }), {
-		httpMetadata: { contentType: 'application/json' }
-	});
+	const token = newToken();
+	const now = new Date().toISOString();
+	await writeTokens(env, { hashes: [], devices: [{ id: newId(), name: 'First device', hash: await sha256(token), addedAt: now }], claimedAt: now });
 	const origin = new URL(request.url).origin;
 	return Response.json({ link: pairingLink(env.KURUMI_APP_URL || DEFAULT_APP_URL, `${origin}/sync`, token) });
+}
+
+/** The devices that may sync, and adding or removing one. Any device that may sync may do this: they are all the same person's. */
+async function devices(request: Request, env: Env, who: string): Promise<Response> {
+	const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS_HEADERS });
+	const tokens = await readTokens(env);
+	if (request.method === 'GET') {
+		return json({
+			devices: tokens.devices.map((d) => ({ id: d.id, name: d.name, addedAt: d.addedAt, current: d.id === who })),
+			// Devices paired before each had a token of its own, as one entry.
+			legacy: tokens.hashes.length > 0,
+			currentIsLegacy: who === 'legacy',
+			// A token set as a secret on the server can't be removed from here.
+			secret: !!env.SYNC_TOKEN
+		});
+	}
+	if (request.method === 'POST') {
+		const body = (await request.json().catch(() => ({}))) as { name?: unknown };
+		const token = newToken();
+		const device: Device = { id: newId(), name: deviceName(body.name, 'New device'), hash: await sha256(token), addedAt: new Date().toISOString() };
+		await writeTokens(env, { ...tokens, devices: [...tokens.devices, device] });
+		return json({ id: device.id, name: device.name, token });
+	}
+	if (request.method === 'PUT') {
+		// A device says what it is once it has joined: whoever added it couldn't know.
+		const body = (await request.json().catch(() => ({}))) as { name?: unknown };
+		const mine = tokens.devices.find((d) => d.id === who);
+		if (!mine) return json({ error: 'This device has no entry of its own.' }, 404);
+		mine.name = deviceName(body.name, mine.name);
+		await writeTokens(env, tokens);
+		return json({ id: mine.id, name: mine.name });
+	}
+	if (request.method === 'DELETE') {
+		const id = new URL(request.url).searchParams.get('id') ?? '';
+		const next: Tokens =
+			id === 'legacy' ? { ...tokens, hashes: [] } : { ...tokens, devices: tokens.devices.filter((d) => d.id !== id) };
+		if (next.hashes.length === tokens.hashes.length && next.devices.length === tokens.devices.length) {
+			return json({ error: 'No such device.' }, 404);
+		}
+		// Never lock everyone out: with nothing left, the server could be claimed by a stranger.
+		if (next.hashes.length === 0 && next.devices.length === 0 && !env.SYNC_TOKEN) {
+			return json({ error: 'This is the last device that can sync. Add another one first.' }, 409);
+		}
+		await writeTokens(env, next);
+		return json({ removed: id });
+	}
+	return new Response('Method Not Allowed', { status: 405, headers: CORS_HEADERS });
 }
 
 function setupPage(claimed: boolean, needsCode = false): Response {
@@ -163,7 +249,7 @@ export default {
 		const url = new URL(request.url);
 		if (url.pathname === '/' && request.method === 'GET') return setupPage(await isClaimed(env), !!env.SETUP_CODE);
 		if (url.pathname === '/claim' && request.method === 'POST') return claim(request, env);
-		if (url.pathname !== '/sync') {
+		if (url.pathname !== '/sync' && url.pathname !== '/devices') {
 			return new Response('Not Found', { status: 404, headers: CORS_HEADERS });
 		}
 
@@ -172,9 +258,11 @@ export default {
 		if (!authHeader || !authHeader.startsWith('Bearer ')) {
 			return new Response('Unauthorized', { status: 401, headers: CORS_HEADERS });
 		}
-		if (!(await authorized(env, authHeader.slice(7)))) {
+		const who = await identify(env, authHeader.slice(7));
+		if (!who) {
 			return new Response('Forbidden', { status: 403, headers: CORS_HEADERS });
 		}
+		if (url.pathname === '/devices') return devices(request, env, who);
 
 		const objectKey = resolveKey(url);
 

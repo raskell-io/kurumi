@@ -18,6 +18,7 @@
 		type PdfHighlight
 	} from '$lib/db';
 	import { getBlob } from '$lib/db/blob-store';
+	import { t, msg } from '$lib/i18n';
 	import { pushUndo } from '$lib/stores/undo';
 	import { showNotice } from '$lib/stores/notice';
 	import { X, ZoomIn, ZoomOut, Download, Highlighter, Copy, Trash2, FileText, PanelRight, NotebookPen, ExternalLink } from 'lucide-svelte';
@@ -27,10 +28,10 @@
 
 	type Color = PdfHighlight['color'];
 	const COLORS: { id: Color; label: string }[] = [
-		{ id: 'yellow', label: 'Yellow' },
-		{ id: 'green', label: 'Green' },
-		{ id: 'blue', label: 'Blue' },
-		{ id: 'pink', label: 'Pink' }
+		{ id: 'yellow', label: msg('Yellow') },
+		{ id: 'green', label: msg('Green') },
+		{ id: 'blue', label: msg('Blue') },
+		{ id: 'pink', label: msg('Pink') }
 	];
 
 	let pdf = $state<PDFDocumentProxy | null>(null);
@@ -83,7 +84,7 @@
 		rendered.clear();
 		try {
 			const [lib, stored] = await Promise.all([loadPdfjs(), getBlob(ref)]);
-			if (!stored) throw new Error('This file isn’t on this device yet. Sync to fetch it.');
+			if (!stored) throw new Error(msg('This file isn’t on this device yet. Sync to fetch it.'));
 			const data = new Uint8Array(await stored.blob.arrayBuffer());
 			const doc = await lib.getDocument({ data, isEvalSupported: false }).promise;
 			if (loadedFor !== ref) return void doc.destroy();
@@ -100,7 +101,7 @@
 			await tick();
 			goToPage(page);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Couldn’t open this PDF.';
+			error = err instanceof Error ? err.message : msg('Couldn’t open this PDF.');
 		}
 	}
 
@@ -254,7 +255,7 @@
 
 	function remove(h: PdfHighlight) {
 		const removed = deletePdfHighlight(h.id);
-		if (removed) pushUndo({ label: 'Deleted highlight', undo: () => restorePdfHighlight(removed) });
+		if (removed) pushUndo({ label: $t('Deleted highlight'), undo: () => restorePdfHighlight(removed) });
 	}
 
 	// ---- Quotes ----------------------------------------------------------------
@@ -269,7 +270,7 @@
 
 	async function copy(text: string) {
 		await navigator.clipboard?.writeText(text);
-		showNotice('Copied as a quote');
+		showNotice($t('Copied as a quote'));
 	}
 
 	function addToNote() {
@@ -278,7 +279,7 @@
 		if (!note) return;
 		const block = [`## Highlights from ${open.name}`, ...highlights.map(quote)].join('\n\n');
 		updateMemoryObject(note.id, { bodyMarkdown: `${note.bodyMarkdown.trimEnd()}\n\n${block}\n` });
-		showNotice(`Added ${highlights.length} highlight${highlights.length === 1 ? '' : 's'} to “${note.title || 'Untitled'}”`);
+		showNotice($t.n(highlights.length, 'Added {n} highlight to “{title}”', 'Added {n} highlights to “{title}”', { title: note.title || $t('Untitled') }));
 	}
 
 	async function download() {
@@ -322,24 +323,24 @@
 				<span class="pdf-pages tabular-nums">{currentPage} / {sizes.length}</span>
 			{/if}
 			<span class="flex-1"></span>
-			<button type="button" class="k-icon-btn" onclick={() => zoom(-0.2)} aria-label="Zoom out" title="Zoom out"><ZoomOut class="h-4 w-4" /></button>
-			<button type="button" class="pdf-scale tabular-nums" onclick={() => { fitWidth(); rendered.clear(); }} title="Fit to width">{Math.round(scale * 100)}%</button>
-			<button type="button" class="k-icon-btn" onclick={() => zoom(0.2)} aria-label="Zoom in" title="Zoom in"><ZoomIn class="h-4 w-4" /></button>
-			<button type="button" class="k-icon-btn" onclick={() => open && openAttachment(open.ref, open.name)} aria-label="Open in a new tab" title="Open in a new tab"><ExternalLink class="h-4 w-4" /></button>
-			<button type="button" class="k-icon-btn" onclick={download} aria-label="Download" title="Download"><Download class="h-4 w-4" /></button>
-			<button type="button" class="k-icon-btn" class:is-on={showList} onclick={() => (showList = !showList)} aria-label="Highlights" title="Highlights" aria-pressed={showList}>
+			<button type="button" class="k-icon-btn" onclick={() => zoom(-0.2)} aria-label={$t('Zoom out')} title={$t('Zoom out')}><ZoomOut class="h-4 w-4" /></button>
+			<button type="button" class="pdf-scale tabular-nums" onclick={() => { fitWidth(); rendered.clear(); }} title={$t('Fit to width')}>{Math.round(scale * 100)}%</button>
+			<button type="button" class="k-icon-btn" onclick={() => zoom(0.2)} aria-label={$t('Zoom in')} title={$t('Zoom in')}><ZoomIn class="h-4 w-4" /></button>
+			<button type="button" class="k-icon-btn" onclick={() => open && openAttachment(open.ref, open.name)} aria-label={$t('Open in a new tab')} title={$t('Open in a new tab')}><ExternalLink class="h-4 w-4" /></button>
+			<button type="button" class="k-icon-btn" onclick={download} aria-label={$t('Download')} title={$t('Download')}><Download class="h-4 w-4" /></button>
+			<button type="button" class="k-icon-btn" class:is-on={showList} onclick={() => (showList = !showList)} aria-label={$t('Highlights')} title={$t('Highlights')} aria-pressed={showList}>
 				<PanelRight class="h-4 w-4" />
 			</button>
-			<button type="button" class="k-icon-btn" onclick={closePdf} aria-label="Close" title="Close (Esc)"><X class="h-4 w-4" /></button>
+			<button type="button" class="k-icon-btn" onclick={closePdf} aria-label={$t('Close')} title={$t('Close (Esc)')}><X class="h-4 w-4" /></button>
 		</header>
 
 		<div class="pdf-body">
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="pdf-scroll" bind:this={scroller} onpointerup={onPointerUp} onscroll={() => (selection = null)}>
 				{#if error}
-					<p class="pdf-message">{error}</p>
+					<p class="pdf-message">{$t(error)}</p>
 				{:else if !pdf}
-					<p class="pdf-message">Opening…</p>
+					<p class="pdf-message">{$t('Opening…')}</p>
 				{:else}
 					{#each sizes as size, i (i)}
 						{@const n = i + 1}
@@ -364,42 +365,42 @@
 			</div>
 
 			{#if showList}
-				<aside class="pdf-list" aria-label="Highlights">
+				<aside class="pdf-list" aria-label={$t('Highlights')}>
 					<div class="pdf-list-head">
-						<span>Highlights</span>
+						<span>{$t('Highlights')}</span>
 						<span class="tabular-nums text-[var(--color-text-faint)]">{highlights.length}</span>
 					</div>
 					{#if highlights.length === 0}
-						<p class="pdf-list-empty">Select text in the PDF, then pick a color to highlight it.</p>
+						<p class="pdf-list-empty">{$t('Select text in the PDF, then pick a color to highlight it.')}</p>
 					{:else}
 						<div class="pdf-list-actions">
-							<button type="button" class="k-btn k-btn-ghost" onclick={() => copy(highlights.map(quote).join('\n\n'))}><Copy class="h-3.5 w-3.5" />Copy all</button>
+							<button type="button" class="k-btn k-btn-ghost" onclick={() => copy(highlights.map(quote).join('\n\n'))}><Copy class="h-3.5 w-3.5" />{$t('Copy all')}</button>
 							{#if open.noteId && getMemoryObject(open.noteId)}
-								<button type="button" class="k-btn k-btn-ghost" onclick={addToNote}><NotebookPen class="h-3.5 w-3.5" />Add to note</button>
+								<button type="button" class="k-btn k-btn-ghost" onclick={addToNote}><NotebookPen class="h-3.5 w-3.5" />{$t('Add to note')}</button>
 							{/if}
 						</div>
 						<ul class="pdf-list-items">
 							{#each highlights as h (h.id)}
 								<li class="pdf-item bar-{h.color}">
 									<button type="button" class="pdf-item-text" onclick={() => goToPage(h.page, h)}>
-										<span class="pdf-item-page">p. {h.page}</span>
+										<span class="pdf-item-page">{$t('p. {page}', { page: h.page })}</span>
 										{h.text}
 									</button>
 									<textarea
 										class="pdf-item-comment"
 										rows="1"
-										placeholder="Add a comment"
+										placeholder={$t('Add a comment')}
 										value={h.comment}
 										onchange={(e) => updatePdfHighlight(h.id, { comment: e.currentTarget.value })}
-										aria-label="Comment"
+										aria-label={$t('Comment')}
 									></textarea>
 									<div class="pdf-item-tools">
 										{#each COLORS as c (c.id)}
-											<button type="button" class="pdf-dot mark-{c.id}" class:is-on={h.color === c.id} onclick={() => updatePdfHighlight(h.id, { color: c.id })} aria-label={c.label} title={c.label}></button>
+											<button type="button" class="pdf-dot mark-{c.id}" class:is-on={h.color === c.id} onclick={() => updatePdfHighlight(h.id, { color: c.id })} aria-label={$t(c.label)} title={$t(c.label)}></button>
 										{/each}
 										<span class="flex-1"></span>
-										<button type="button" class="k-icon-btn" onclick={() => copy(quote(h))} aria-label="Copy as quote" title="Copy as quote"><Copy class="h-3.5 w-3.5" /></button>
-										<button type="button" class="k-icon-btn hover:!text-[var(--color-danger)]" onclick={() => remove(h)} aria-label="Delete highlight" title="Delete"><Trash2 class="h-3.5 w-3.5" /></button>
+										<button type="button" class="k-icon-btn" onclick={() => copy(quote(h))} aria-label={$t('Copy as quote')} title={$t('Copy as quote')}><Copy class="h-3.5 w-3.5" /></button>
+										<button type="button" class="k-icon-btn hover:!text-[var(--color-danger)]" onclick={() => remove(h)} aria-label={$t('Delete highlight')} title={$t('Delete')}><Trash2 class="h-3.5 w-3.5" /></button>
 									</div>
 								</li>
 							{/each}
@@ -410,10 +411,10 @@
 		</div>
 
 		{#if selection}
-			<div class="pdf-pick" style="left: {selection.x}px; top: {selection.y}px" role="toolbar" aria-label="Highlight">
+			<div class="pdf-pick" style="left: {selection.x}px; top: {selection.y}px" role="toolbar" aria-label={$t('Highlight')}>
 				<Highlighter class="h-3.5 w-3.5 text-[var(--color-text-faint)]" />
 				{#each COLORS as c (c.id)}
-					<button type="button" class="pdf-dot mark-{c.id}" onpointerdown={(e) => e.preventDefault()} onclick={() => highlight(c.id)} aria-label="Highlight {c.label.toLowerCase()}" title={c.label}></button>
+					<button type="button" class="pdf-dot mark-{c.id}" onpointerdown={(e) => e.preventDefault()} onclick={() => highlight(c.id)} aria-label={$t('Highlight {color}', { color: $t(c.label).toLowerCase() })} title={$t(c.label)}></button>
 				{/each}
 			</div>
 		{/if}

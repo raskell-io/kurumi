@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { search, parseSearchQuery, filterMemories, hasAnyFilter } from '$lib/search';
 	import { memoryObjects, getFolder, todayIso, databaseViews, folders, type MemoryObject, type PropertyDefinition } from '$lib/db';
 	import { parseCondition, meetsCondition, compareValues, asList, valueText, isEmptyValue, propertyValue, type PropertyCondition } from '$lib/database';
@@ -211,9 +212,9 @@
 	});
 
 	let summary = $derived(
-		[config.query, config.from ? `from ${config.from}` : '', ...config.whereText]
+		[config.query, config.from ? $t('from {name}', { name: config.from }) : '', ...config.whereText]
 			.filter(Boolean)
-			.join(' · ') || 'All notes'
+			.join(' · ') || $t('All notes')
 	);
 
 	function typeIcon(type: string) {
@@ -235,34 +236,34 @@
 	}
 </script>
 
-<div class="dataview" role="region" aria-label="Live query results">
+<div class="dataview" role="region" aria-label={$t('Live query results')}>
 	<div class="dv-header">
 		<Search class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
 		<code class="dv-query" title={summary}>{summary}</code>
-		<span class="dv-count">{sorted.length} result{sorted.length === 1 ? '' : 's'}</span>
+		<span class="dv-count">{$t.n(sorted.length, '{n} result', '{n} results')}</span>
 	</div>
 
 	{#if sorted.length === 0}
-		<p class="dv-empty">No memories match this query.</p>
+		<p class="dv-empty">{$t('No memories match this query.')}</p>
 	{:else if config.view === 'table'}
 		<div class="dv-table-wrap">
 			<table class="dv-table">
 				<thead>
 					<tr>
-						<th>Title</th>
+						<th>{$t('Title')}</th>
 						{#if config.show.length}
 							{#each config.show as label (label)}<th>{label}</th>{/each}
 						{:else}
-							<th>Type</th>
-							<th>Updated</th>
-							<th>Tags</th>
+							<th>{$t('Type')}</th>
+							<th>{$t('Updated')}</th>
+							<th>{$t('Tags')}</th>
 						{/if}
 					</tr>
 				</thead>
 				<tbody>
 					{#each sorted as memory (memory.id)}
 						<tr>
-							<td><a href="/memory/{memory.id}" class="dv-link">{memory.title || 'Untitled'}</a></td>
+							<td><a href="/memory/{memory.id}" class="dv-link">{memory.title || $t('Untitled')}</a></td>
 							{#if config.show.length}
 								{#each config.show as label (label)}<td class="dv-muted">{cell(memory, label)}</td>{/each}
 							{:else}
@@ -285,7 +286,7 @@
 					</div>
 					{#each items as memory (memory.id)}
 						<a href="/memory/{memory.id}" class="dv-card">
-							<span class="dv-card-title">{memory.title || 'Untitled'}</span>
+							<span class="dv-card-title">{memory.title || $t('Untitled')}</span>
 							{#if memory.summaryShort}
 								<span class="dv-card-summary">{preview(memory.summaryShort)}</span>
 							{/if}
@@ -302,7 +303,7 @@
 				<li>
 					<a href="/memory/{memory.id}" class="dv-list-item">
 						<Icon class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
-						<span class="dv-list-title">{memory.title || 'Untitled'}</span>
+						<span class="dv-list-title">{memory.title || $t('Untitled')}</span>
 						<span class="dv-list-date">{formatDate(memory.updatedAt)}</span>
 					</a>
 				</li>

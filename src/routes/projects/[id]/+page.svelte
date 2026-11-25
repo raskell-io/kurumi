@@ -36,13 +36,14 @@
 	import { myNames, isWaitingFor } from '$lib/work';
 	import QuickAdd from '$lib/components/QuickAdd.svelte';
 	import NoteIcon from '$lib/components/NoteIcon.svelte';
+	import { t, msg } from '$lib/i18n';
 	import { ChevronLeft, Check, Trash2, Users, Plus, HelpCircle, Gavel, ListTodo, NotebookText, CalendarClock } from 'lucide-svelte';
 
 	const STATUSES: { value: ProjectStatus; label: string }[] = [
-		{ value: 'active', label: 'Active' },
-		{ value: 'paused', label: 'Paused' },
-		{ value: 'done', label: 'Done' },
-		{ value: 'archived', label: 'Archived' }
+		{ value: 'active', label: msg('Active') },
+		{ value: 'paused', label: msg('Paused') },
+		{ value: 'done', label: msg('Done') },
+		{ value: 'archived', label: msg('Archived') }
 	];
 	const today = todayIso();
 	const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -59,7 +60,7 @@
 			? $memoryObjects.filter((m) => m.projects?.some((n) => sameName(n, project!.name))).sort((a, b) => b.updatedAt - a.updatedAt)
 			: []
 	);
-	let noteTitle = (id: string | null) => (id ? $memoryObjects.find((m) => m.id === id)?.title || 'Untitled' : null);
+	let noteTitle = (id: string | null) => (id ? $memoryObjects.find((m) => m.id === id)?.title || $t('Untitled') : null);
 
 	let answering = $state<string | null>(null);
 	let answerText = $state('');
@@ -68,7 +69,7 @@
 		const previous = item.status;
 		if (item.recurrence !== 'none') completeRecurring(item.id);
 		else updateActionItemStatus(item.id, 'done');
-		pushUndo({ label: `Completed “${item.text}”`, undo: () => updateActionItemStatus(item.id, previous) });
+		pushUndo({ label: $t('Completed “{text}”', { text: item.text }), undo: () => updateActionItemStatus(item.id, previous) });
 	}
 
 	function saveAnswer(id: string) {
@@ -87,7 +88,7 @@
 	function remove() {
 		if (!project) return;
 		const snapshot = deleteProject(project.id);
-		if (snapshot) pushUndo({ label: `Deleted project “${snapshot.name}”`, undo: () => restoreProject(snapshot) });
+		if (snapshot) pushUndo({ label: $t('Deleted project “{name}”', { name: snapshot.name }), undo: () => restoreProject(snapshot) });
 		goto('/projects');
 	}
 
@@ -98,39 +99,39 @@
 </script>
 
 <svelte:head>
-	<title>{project?.name ?? 'Project'} - Kurumi</title>
+	<title>{project?.name ?? $t('Project')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<a href="/projects" class="mb-3 inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)] no-underline hover:text-[var(--color-text)]">
-		<ChevronLeft class="h-4 w-4" /> Projects
+		<ChevronLeft class="h-4 w-4" /> {$t('Projects')}
 	</a>
 
 	{#if !project}
-		<NotFound title="Project not found" detail="It may have been deleted, or it is in another vault." />
+		<NotFound title={msg('Project not found')} detail={msg('It may have been deleted, or it is in another vault.')} />
 	{:else}
 		<h1 class="sr-only">{project.name}</h1>
 		<input
 			class="project-title"
 			value={project.name}
-			aria-label="Project name"
+			aria-label={$t('Project name')}
 			onchange={(e) => rename((e.currentTarget as HTMLInputElement).value)}
 			onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
 		/>
 
 		<div class="project-props">
 			<label>
-				<span>Status</span>
+				<span>{$t('Status')}</span>
 				<select class="k-input !h-8 !py-0" value={project.status} onchange={(e) => updateProject(project!.id, { status: (e.currentTarget as HTMLSelectElement).value as ProjectStatus })}>
-					{#each STATUSES as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
+					{#each STATUSES as s (s.value)}<option value={s.value}>{$t(s.label)}</option>{/each}
 				</select>
 			</label>
 			<label>
-				<span>Owner</span>
-				<input class="k-input !h-8" placeholder="Nobody yet" value={project.owner ?? ''} onchange={(e) => updateProject(project!.id, { owner: (e.currentTarget as HTMLInputElement).value.trim() || null })} />
+				<span>{$t('Owner')}</span>
+				<input class="k-input !h-8" placeholder={$t('Nobody yet')} value={project.owner ?? ''} onchange={(e) => updateProject(project!.id, { owner: (e.currentTarget as HTMLInputElement).value.trim() || null })} />
 			</label>
 			<label>
-				<span>Due</span>
+				<span>{$t('Due')}</span>
 				<input type="date" class="k-input !h-8" value={project.dueDate ?? ''} onchange={(e) => updateProject(project!.id, { dueDate: (e.currentTarget as HTMLInputElement).value || null })} />
 			</label>
 		</div>
@@ -139,30 +140,30 @@
 			class="project-description k-autogrow"
 			rows="2"
 			use:autogrow={project.description}
-			placeholder="What is this project about? Goal, scope, links…"
+			placeholder={$t('What is this project about? Goal, scope, links…')}
 			value={project.description}
 			onchange={(e) => updateProject(project!.id, { description: (e.currentTarget as HTMLTextAreaElement).value })}
 		></textarea>
 
 		<!-- To-dos -->
-		<h2 class="k-section-title"><ListTodo class="h-3.5 w-3.5" /> To-dos <span class="font-normal tabular-nums">{todos.length}</span></h2>
+		<h2 class="k-section-title"><ListTodo class="h-3.5 w-3.5" /> {$t('To-dos')} <span class="font-normal tabular-nums">{todos.length}</span></h2>
 		<div class="k-card p-1">
 			{#each todos as item (item.id)}
 				<div class="k-row">
-					<DoneToggle onclick={() => complete(item)} label="Mark “{item.text}” done" />
+					<DoneToggle onclick={() => complete(item)} label={$t('Mark “{text}” done', { text: item.text })} />
 					<span class="min-w-0 flex-1 truncate">{item.text}</span>
-					{#if isWaitingFor(item, $myNames)}<span class="k-badge" title="Waiting for {item.assignee}">Waiting · {item.assignee}</span>{:else if item.assignee}<span class="k-badge">{item.assignee}</span>{/if}
+					{#if isWaitingFor(item, $myNames)}<span class="k-badge" title={$t('Waiting for {name}', { name: item.assignee ?? '' })}>{$t('Waiting · {name}', { name: item.assignee ?? '' })}</span>{:else if item.assignee}<span class="k-badge">{item.assignee}</span>{/if}
 					{#if item.dueDate}<DueChip date={item.dueDate} {today} />{/if}
 				</div>
 			{/each}
-			<QuickAdd placeholder="Add a to-do (assign with “@Name”)…" onAdd={(text) => {
+			<QuickAdd placeholder={$t('Add a to-do (assign with “@Name”)…')} onAdd={(text) => {
 				const at = text.match(/\s@([\w.-]+(?:\s[\w.-]+)?)$/);
 				addActionItem({ text: at ? text.slice(0, at.index).trim() : text, assignee: at?.[1] ?? null, projectId: project!.id });
 			}} />
 		</div>
 
 		<!-- Open questions -->
-		<h2 class="k-section-title"><HelpCircle class="h-3.5 w-3.5" /> Open questions <span class="font-normal tabular-nums">{openQuestions.length}</span></h2>
+		<h2 class="k-section-title"><HelpCircle class="h-3.5 w-3.5" /> {$t('Open questions')} <span class="font-normal tabular-nums">{openQuestions.length}</span></h2>
 		<div class="k-card p-1">
 			{#each openQuestions as q (q.id)}
 				<div class="k-row !items-start">
@@ -171,25 +172,25 @@
 						<p>{q.text}</p>
 						{#if answering === q.id}
 							<form class="mt-1.5 flex gap-1.5" onsubmit={(e) => { e.preventDefault(); saveAnswer(q.id); }}>
-								<input class="k-input !h-8" bind:value={answerText} placeholder="The answer…" aria-label="Answer" />
-								<button class="k-btn k-btn-primary">Save</button>
+								<input class="k-input !h-8" bind:value={answerText} placeholder={$t('The answer…')} aria-label={$t('Answer')} />
+								<button class="k-btn k-btn-primary">{$t('Save')}</button>
 							</form>
 						{/if}
-						{#if q.memoryId}<a href="/memory/{q.memoryId}" class="text-xs text-[var(--color-text-faint)]">from {noteTitle(q.memoryId)}</a>{/if}
+						{#if q.memoryId}<a href="/memory/{q.memoryId}" class="text-xs text-[var(--color-text-faint)]">{$t('from {title}', { title: noteTitle(q.memoryId) ?? '' })}</a>{/if}
 					</div>
 					{#if answering !== q.id}
-						<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => { answering = q.id; answerText = ''; }}>Answer</button>
+						<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => { answering = q.id; answerText = ''; }}>{$t('Answer')}</button>
 					{/if}
 				</div>
 			{/each}
-			<QuickAdd placeholder="Add an open question…" onAdd={(text) => addQuestion({ text, projectId: project!.id })} />
+			<QuickAdd placeholder={$t('Add an open question…')} onAdd={(text) => addQuestion({ text, projectId: project!.id })} />
 			{#if resolvedQuestions.length}
-				<a href="/questions" class="block px-3 py-1.5 text-xs text-[var(--color-text-faint)]">{resolvedQuestions.length} answered or dropped →</a>
+				<a href="/questions" class="block px-3 py-1.5 text-xs text-[var(--color-text-faint)]">{$t('{n} answered or dropped →', { n: resolvedQuestions.length })}</a>
 			{/if}
 		</div>
 
 		<!-- Decisions -->
-		<h2 class="k-section-title"><Gavel class="h-3.5 w-3.5" /> Decisions <span class="font-normal tabular-nums">{projectDecisions.length}</span></h2>
+		<h2 class="k-section-title"><Gavel class="h-3.5 w-3.5" /> {$t('Decisions')} <span class="font-normal tabular-nums">{projectDecisions.length}</span></h2>
 		<div class="k-card p-1">
 			{#each projectDecisions as d (d.id)}
 				<div class="k-row !items-start">
@@ -204,41 +205,41 @@
 					</div>
 				</div>
 			{/each}
-			<QuickAdd placeholder="Log a decision…" onAdd={(text) => addDecision({ text, projectId: project!.id })} />
+			<QuickAdd placeholder={$t('Log a decision…')} onAdd={(text) => addDecision({ text, projectId: project!.id })} />
 		</div>
 
 		<!-- Meetings -->
-		<h2 class="k-section-title"><Users class="h-3.5 w-3.5" /> Meetings</h2>
+		<h2 class="k-section-title"><Users class="h-3.5 w-3.5" /> {$t('Meetings')}</h2>
 		<div class="k-card p-1">
 			{#each series as m (m.id)}
 				<a href="/meetings/{m.id}" class="k-row">
 					<CalendarClock class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
 					<span class="min-w-0 flex-1 truncate">{m.name}</span>
-					<span class="text-xs text-[var(--color-text-faint)]">{m.agenda.filter((a) => !a.meetingId).length} on the agenda</span>
+					<span class="text-xs text-[var(--color-text-faint)]">{$t('{n} on the agenda', { n: m.agenda.filter((a) => !a.meetingId).length })}</span>
 				</a>
 			{/each}
-			<a href="/meetings?project={project.id}" class="k-row text-[var(--color-text-muted)]"><Plus class="h-4 w-4" /> New recurring meeting</a>
+			<a href="/meetings?project={project.id}" class="k-row text-[var(--color-text-muted)]"><Plus class="h-4 w-4" /> {$t('New recurring meeting')}</a>
 		</div>
 
 		<!-- Notes -->
-		<h2 class="k-section-title"><NotebookText class="h-3.5 w-3.5" /> Notes <span class="font-normal tabular-nums">{notes.length}</span></h2>
+		<h2 class="k-section-title"><NotebookText class="h-3.5 w-3.5" /> {$t('Notes')} <span class="font-normal tabular-nums">{notes.length}</span></h2>
 		<div class="k-card p-1">
 			{#each notes.slice(0, 30) as note (note.id)}
 				<a href="/memory/{note.id}" class="k-row">
 					<NoteIcon icon={note.icon} class="h-4 w-4 text-[var(--color-text-faint)]" />
-					<span class="min-w-0 flex-1 truncate">{note.title || 'Untitled'}</span>
+					<span class="min-w-0 flex-1 truncate">{note.title || $t('Untitled')}</span>
 					<span class="text-xs text-[var(--color-text-faint)]">{formatDay(note.updatedAt)}</span>
 				</a>
 			{/each}
-			<button class="k-row w-full text-left text-[var(--color-text-muted)]" onclick={newNote}><Plus class="h-4 w-4" /> New note in this project</button>
-			<p class="px-3 pb-2 text-xs text-[var(--color-text-faint)]">Add an existing note from its page: the project chip under the title.</p>
+			<button class="k-row w-full text-left text-[var(--color-text-muted)]" onclick={newNote}><Plus class="h-4 w-4" /> {$t('New note in this project')}</button>
+			<p class="px-3 pb-2 text-xs text-[var(--color-text-faint)]">{$t('Add an existing note from its page: the project chip under the title.')}</p>
 		</div>
 
 		<div class="mt-10 border-t border-[var(--color-border)] pt-4">
 			<button class="k-btn k-btn-ghost k-btn-sm !text-[var(--color-danger)]" onclick={remove}>
-				<Trash2 class="h-3.5 w-3.5" /> Delete project
+				<Trash2 class="h-3.5 w-3.5" /> {$t('Delete project')}
 			</button>
-			<span class="ml-2 text-xs text-[var(--color-text-faint)]">Its notes, to-dos, decisions and questions are kept.</span>
+			<span class="ml-2 text-xs text-[var(--color-text-faint)]">{$t('Its notes, to-dos, decisions and questions are kept.')}</span>
 		</div>
 	{/if}
 </div>

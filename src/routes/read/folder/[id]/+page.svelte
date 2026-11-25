@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	import { t } from '$lib/i18n';
 	import { getFolder, getFolderPath, getMemoryObjectsInFolder, getSubfolders } from '$lib/db';
 	import ReadNav from '$lib/components/ReadNav.svelte';
 	import NoteCard from '$lib/components/NoteCard.svelte';
@@ -17,7 +18,7 @@
 </script>
 
 <svelte:head>
-	<title>{folder?.name || 'Folder'} - Kurumi</title>
+	<title>{folder?.name || $t('Folder')} - Kurumi</title>
 </svelte:head>
 
 <ReadNav {breadcrumbs} />
@@ -26,11 +27,11 @@
 	{#if folder}
 		<header class="k-page-header">
 			<div class="min-w-0">
-				<p class="eyebrow"><Folder class="h-3.5 w-3.5" /> Folder</p>
+				<p class="eyebrow"><Folder class="h-3.5 w-3.5" /> {$t('Folder')}</p>
 				<h1 class="k-page-title break-words">{folder.name}</h1>
 				<p class="k-page-subtitle">
-					{memories.length} note{memories.length === 1 ? '' : 's'}{#if subfolders.length > 0}
-						· {subfolders.length} subfolder{subfolders.length === 1 ? '' : 's'}{/if}
+					{$t.n(memories.length, '{n} note', '{n} notes')}{#if subfolders.length > 0}
+						· {$t.n(subfolders.length, '{n} subfolder', '{n} subfolders')}{/if}
 				</p>
 			</div>
 		</header>
@@ -48,7 +49,7 @@
 
 		{#if memories.length > 0}
 			{#if subfolders.length > 0}
-				<h2 class="k-section-title">Notes</h2>
+				<h2 class="k-section-title">{$t('Notes')}</h2>
 			{/if}
 			<div class="note-list">
 				{#each memories as memory (memory.id)}
@@ -58,17 +59,17 @@
 		{:else if subfolders.length === 0}
 			<div class="k-empty">
 				<FolderOpen />
-				<p class="k-empty-title">This folder is empty</p>
-				<p>Notes you move into {folder.name} will show up here.</p>
-				<a href="/read" class="k-btn mt-2">All notes</a>
+				<p class="k-empty-title">{$t('This folder is empty')}</p>
+				<p>{$t('Notes you move into {name} will show up here.', { name: folder.name })}</p>
+				<a href="/read" class="k-btn mt-2">{$t('All notes')}</a>
 			</div>
 		{/if}
 	{:else}
 		<div class="k-empty">
 			<FolderX />
-			<p class="k-empty-title">Folder not found</p>
-			<p>It may have been renamed or deleted.</p>
-			<a href="/read" class="k-btn mt-2">All notes</a>
+			<p class="k-empty-title">{$t('Folder not found')}</p>
+			<p>{$t('It may have been renamed or deleted.')}</p>
+			<a href="/read" class="k-btn mt-2">{$t('All notes')}</a>
 		</div>
 	{/if}
 </div>

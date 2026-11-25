@@ -39,6 +39,7 @@ import {
 import { exploreGraph } from './graph-walk';
 import { getOpenLinkedVaultId } from './linked/backend';
 import { get } from 'svelte/store';
+import { tr, msg } from '$lib/i18n';
 import { retrieveMemoryContext, buildContextBlocks } from './ask';
 import { generateDailyDigest } from './digest';
 import { generateWeeklyReview, mondayOf, addDays } from './weekly-review';
@@ -50,11 +51,11 @@ const DEFAULT_MODEL = 'gpt-4o-mini';
 const MAX_TOOL_ROUNDS = 8;
 
 export const AVAILABLE_MODELS = [
-	{ id: 'gpt-4o-mini', label: 'GPT-4o Mini (fast)' },
-	{ id: 'gpt-4o', label: 'GPT-4o (best quality)' },
+	{ id: 'gpt-4o-mini', label: msg('GPT-4o Mini (fast)') },
+	{ id: 'gpt-4o', label: msg('GPT-4o (best quality)') },
 	{ id: 'gpt-4.1-mini', label: 'GPT-4.1 Mini' },
 	{ id: 'gpt-4.1', label: 'GPT-4.1' },
-	{ id: 'gpt-4.1-nano', label: 'GPT-4.1 Nano (fastest)' }
+	{ id: 'gpt-4.1-nano', label: msg('GPT-4.1 Nano (fastest)') }
 ];
 
 function getApiKey(): string | null {
@@ -330,20 +331,20 @@ const WORKFLOW_ONLY = new Set(['propose_todo']);
 export const WORKFLOW_TOOLS = ['search_memory', 'list_action_items', 'search_people', 'search_topics', 'explore_graph', 'propose_todo'];
 
 const TOOL_STATUS_LABELS: Record<string, string> = {
-	search_memory: 'Searching vault...',
-	create_memory: 'Creating note...',
-	add_action_item: 'Adding to-do...',
-	add_reminder: 'Adding reminder...',
-	generate_daily_digest: 'Generating digest...',
-	generate_weekly_review: 'Writing weekly review...',
-	explore_graph: 'Exploring connections...',
-	remember: 'Remembering...',
-	forget: 'Forgetting...',
-	recall_conversations: 'Looking through past conversations...',
-	update_memory: 'Updating note...',
-	list_action_items: 'Listing to-dos...',
-	search_people: 'Searching people...',
-	search_topics: 'Searching topics...'
+	search_memory: msg('Searching vault...'),
+	create_memory: msg('Creating note...'),
+	add_action_item: msg('Adding to-do...'),
+	add_reminder: msg('Adding reminder...'),
+	generate_daily_digest: msg('Generating digest...'),
+	generate_weekly_review: msg('Writing weekly review...'),
+	explore_graph: msg('Exploring connections...'),
+	remember: msg('Remembering...'),
+	forget: msg('Forgetting...'),
+	recall_conversations: msg('Looking through past conversations...'),
+	update_memory: msg('Updating note...'),
+	list_action_items: msg('Listing to-dos...'),
+	search_people: msg('Searching people...'),
+	search_topics: msg('Searching topics...')
 };
 
 /** The system prompt, built per message: today's date and what the agent remembers. */
@@ -653,7 +654,7 @@ export async function sendAgentMessage(
 ): Promise<AgentSession> {
 	const apiKey = getApiKey();
 	if (!apiKey) {
-		session.error = 'OpenAI API key not configured';
+		session.error = tr('OpenAI API key not configured');
 		return session;
 	}
 
@@ -662,7 +663,7 @@ export async function sendAgentMessage(
 
 	session.error = null;
 	session.thinking = true;
-	session.thinkingStatus = 'Thinking...';
+	session.thinkingStatus = tr('Thinking...');
 	onUpdate?.(session);
 
 	// Add the user message
@@ -728,7 +729,7 @@ export async function sendAgentMessage(
 
 			if (!response.ok) {
 				const text = await response.text().catch(() => '');
-				throw new Error(`OpenAI error (${response.status}): ${text || 'no body'}`);
+				throw new Error(tr('OpenAI error ({status}): {body}', { status: response.status, body: text || tr('no body') }));
 			}
 
 			// Parse the streaming response
@@ -875,7 +876,7 @@ export async function sendAgentMessage(
 				toolCalls.push(toolCall);
 
 				// Show thinking status with tool name
-				session.thinkingStatus = TOOL_STATUS_LABELS[tc.name] || `Running ${tc.name}...`;
+				session.thinkingStatus = TOOL_STATUS_LABELS[tc.name] ? tr(TOOL_STATUS_LABELS[tc.name]) : tr('Running {name}...', { name: tc.name });
 				onUpdate?.(session);
 
 				try {
@@ -911,11 +912,11 @@ export async function sendAgentMessage(
 				createdAt: Date.now()
 			};
 			session.messages = [...session.messages, toolMsg];
-			session.thinkingStatus = 'Thinking...';
+			session.thinkingStatus = tr('Thinking...');
 			onUpdate?.(session);
 		}
 	} catch (err) {
-		session.error = err instanceof Error ? err.message : 'Agent error';
+		session.error = err instanceof Error ? err.message : tr('Agent error');
 	} finally {
 		session.thinking = false;
 		session.thinkingStatus = null;

@@ -6,6 +6,7 @@
 	import { setLivingNote, type MemoryObject } from '$lib/db';
 	import { rewriteLivingNote, canRewrite, sourcesOf } from '$lib/living-notes';
 	import { Sprout, RefreshCw, X } from 'lucide-svelte';
+	import { t } from '$lib/i18n';
 
 	let { memory, onrewritten }: { memory: MemoryObject; onrewritten?: () => void } = $props();
 
@@ -17,13 +18,13 @@
 	let living = $derived(memory.living!);
 	let sourceCount = $derived(sourcesOf(memory).length);
 	let ago = $derived.by(() => {
-		if (!living.updatedAt) return 'not written yet';
+		if (!living.updatedAt) return $t('not written yet');
 		const minutes = Math.round((Date.now() - living.updatedAt) / 60000);
-		if (minutes < 1) return 'updated just now';
-		if (minutes < 60) return `updated ${minutes} min ago`;
+		if (minutes < 1) return $t('updated just now');
+		if (minutes < 60) return $t('updated {minutes} min ago', { minutes });
 		const hours = Math.round(minutes / 60);
-		if (hours < 48) return `updated ${hours} h ago`;
-		return `updated ${new Date(living.updatedAt).toLocaleDateString()}`;
+		if (hours < 48) return $t('updated {hours} h ago', { hours });
+		return $t('updated {date}', { date: new Date(living.updatedAt).toLocaleDateString() });
 	});
 
 	function startEdit() {
@@ -45,36 +46,36 @@
 		busy = false;
 		if (!result.ok) message = result.error;
 		else {
-			message = result.changed ? `Rewritten from ${result.sources} note${result.sources === 1 ? '' : 's'}. Version history has the previous text.` : 'Nothing to change.';
+			message = result.changed ? $t('Rewritten from {sources}. Version history has the previous text.', { sources: $t.n(result.sources, '{n} note', '{n} notes') }) : $t('Nothing to change.');
 			if (result.changed) onrewritten?.();
 		}
 	}
 </script>
 
-<div class="living-bar" role="region" aria-label="Living note">
+<div class="living-bar" role="region" aria-label={$t('Living note')}>
 	<Sprout class="h-4 w-4 shrink-0 text-[var(--color-accent)]" />
 	<div class="min-w-0 flex-1">
 		{#if editing}
 			<form class="flex gap-1.5" onsubmit={(e) => { e.preventDefault(); saveQuery(); }}>
-				<input class="k-input !h-7 text-xs" bind:value={query} aria-label="Topic to follow" placeholder="tag:falcon, person:&quot;Ana Ruiz&quot;, or words" />
-				<button class="k-btn k-btn-primary k-btn-sm">Save</button>
-				<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => (editing = false)}>Cancel</button>
+				<input class="k-input !h-7 text-xs" bind:value={query} aria-label={$t('Topic to follow')} placeholder={$t('tag:falcon, person:"Ana Ruiz", or words')} />
+				<button class="k-btn k-btn-primary k-btn-sm">{$t('Save')}</button>
+				<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => (editing = false)}>{$t('Cancel')}</button>
 			</form>
 		{:else}
 			<p>
-				Living note · follows
-				<button type="button" class="query" onclick={startEdit} title="Change what it follows"><code>{living.query}</code></button>
-				· {sourceCount} matching note{sourceCount === 1 ? '' : 's'} · {ago}
+				{$t('Living note · follows')}
+				<button type="button" class="query" onclick={startEdit} title={$t('Change what it follows')}><code>{living.query}</code></button>
+				· {$t.n(sourceCount, '{n} matching note', '{n} matching notes')} · {ago}
 			</p>
 		{/if}
 		{#if message}<p class="message">{message}</p>{/if}
-		{#if !canRewrite()}<p class="message">Needs an AI provider (Settings → AI assistant) to rewrite itself.</p>{/if}
+		{#if !canRewrite()}<p class="message">{$t('Needs an AI provider (Settings → AI assistant) to rewrite itself.')}</p>{/if}
 	</div>
 	{#if !editing}
 		<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={update} disabled={busy || !canRewrite()} data-testid="living-update">
-			<RefreshCw class="h-3.5 w-3.5 {busy ? 'animate-spin' : ''}" /> {busy ? 'Updating…' : 'Update now'}
+			<RefreshCw class="h-3.5 w-3.5 {busy ? 'animate-spin' : ''}" /> {busy ? $t('Updating…') : $t('Update now')}
 		</button>
-		<button type="button" class="k-icon-btn" onclick={() => setLivingNote(memory.id, null)} title="Stop: keep it as an ordinary note" aria-label="Stop living note">
+		<button type="button" class="k-icon-btn" onclick={() => setLivingNote(memory.id, null)} title={$t('Stop: keep it as an ordinary note')} aria-label={$t('Stop living note')}>
 			<X class="h-3.5 w-3.5" />
 		</button>
 	{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { Keyboard } from 'lucide-svelte';
 	import type { Snippet } from 'svelte';
 	import Popover from '$lib/components/Popover.svelte';
@@ -29,17 +30,17 @@
 	type="button"
 	bind:this={button}
 	class="k-icon-btn k-key-hints-btn"
-	aria-label="Keyboard shortcuts"
+	aria-label={$t('Keyboard shortcuts')}
 	aria-expanded={open}
-	title="Keyboard shortcuts (?)"
+	title={$t('Keyboard shortcuts (?)')}
 	onclick={() => (open = !open)}
 >
 	<Keyboard class="h-4 w-4" />
 </button>
 
 {#if open && button}
-	<Popover anchor={button} onClose={() => (open = false)} width="16rem" label="Keyboard shortcuts">
-		<p class="k-menu-label">Keyboard shortcuts</p>
+	<Popover anchor={button} onClose={() => (open = false)} width="16rem" label={$t('Keyboard shortcuts')}>
+		<p class="k-menu-label">{$t('Keyboard shortcuts')}</p>
 		<div class="k-key-hints">{@render children()}</div>
 	</Popover>
 {/if}

@@ -26,6 +26,7 @@ import { actionItems, todayIso } from '$lib/db';
 import type { ActionItem } from '$lib/db/types';
 import { isMine } from '$lib/work';
 import { snoozes } from '$lib/pwa';
+import { tr } from '$lib/i18n';
 
 const SETTINGS_KEY = 'kurumi-notifications-enabled';
 const BACKGROUND_SETTINGS_KEY = 'kurumi-background-notifications-enabled';
@@ -110,7 +111,7 @@ async function checkAndNotify(): Promise<void> {
 		notifiedThisSession.add(item.id);
 
 		const isOverdue = item.dueDate !== null && item.dueDate < today;
-		const title = isOverdue ? 'Overdue to-do' : 'To-do due today';
+		const title = isOverdue ? tr('Overdue to-do') : tr('To-do due today');
 		const options = { body: item.text, tag: `kurumi-action-${item.id}`, icon: '/icon-192.png' };
 		try {
 			if (registration?.active) {
@@ -118,8 +119,8 @@ async function checkAndNotify(): Promise<void> {
 					...options,
 					data: { actionItemId: item.id },
 					actions: [
-						{ action: 'done', title: 'Mark done' },
-						{ action: 'snooze', title: 'Snooze 1h' }
+						{ action: 'done', title: tr('Mark done') },
+						{ action: 'snooze', title: tr('Snooze 1h') }
 					]
 				} as NotificationOptions);
 				continue;

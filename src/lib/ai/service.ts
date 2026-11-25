@@ -1,5 +1,6 @@
 import type { AIProvider, AIAction, AIConfig, AIResult } from './types';
 import { DEFAULT_MODELS } from './types';
+import { tr } from '$lib/i18n';
 
 const PROVIDER_KEY = 'kurumi-ai-provider';
 const OPENAI_KEY = 'kurumi-openai-key';
@@ -92,24 +93,24 @@ async function callOpenAI(
 
 		if (!response.ok) {
 			if (response.status === 401) {
-				return { success: false, error: 'Invalid API key' };
+				return { success: false, error: tr('Invalid API key') };
 			}
 			if (response.status === 429) {
-				return { success: false, error: 'Rate limit exceeded' };
+				return { success: false, error: tr('Rate limit exceeded') };
 			}
-			return { success: false, error: `API error: ${response.status}` };
+			return { success: false, error: tr('API error: {status}', { status: response.status }) };
 		}
 
 		const data = await response.json();
 		const text = data.choices?.[0]?.message?.content?.trim();
 
 		if (!text) {
-			return { success: false, error: 'No response from API' };
+			return { success: false, error: tr('No response from API') };
 		}
 
 		return { success: true, text };
 	} catch (err) {
-		const message = err instanceof Error ? err.message : 'Network error';
+		const message = err instanceof Error ? err.message : tr('Network error');
 		return { success: false, error: message };
 	}
 }
@@ -137,24 +138,24 @@ async function callAnthropic(
 
 		if (!response.ok) {
 			if (response.status === 401) {
-				return { success: false, error: 'Invalid API key' };
+				return { success: false, error: tr('Invalid API key') };
 			}
 			if (response.status === 429) {
-				return { success: false, error: 'Rate limit exceeded' };
+				return { success: false, error: tr('Rate limit exceeded') };
 			}
-			return { success: false, error: `API error: ${response.status}` };
+			return { success: false, error: tr('API error: {status}', { status: response.status }) };
 		}
 
 		const data = await response.json();
 		const text = data.content?.[0]?.text?.trim();
 
 		if (!text) {
-			return { success: false, error: 'No response from API' };
+			return { success: false, error: tr('No response from API') };
 		}
 
 		return { success: true, text };
 	} catch (err) {
-		const message = err instanceof Error ? err.message : 'Network error';
+		const message = err instanceof Error ? err.message : tr('Network error');
 		return { success: false, error: message };
 	}
 }
@@ -166,7 +167,7 @@ export async function runAction(
 ): Promise<AIResult> {
 	const config = getAIConfig();
 	if (!config) {
-		return { success: false, error: 'AI not configured' };
+		return { success: false, error: tr('AI not configured') };
 	}
 
 	let promptTemplate = ACTION_PROMPTS[action];
@@ -186,7 +187,7 @@ export async function runAction(
 export async function testConnection(): Promise<{ success: boolean; error?: string }> {
 	const config = getAIConfig();
 	if (!config) {
-		return { success: false, error: 'AI not configured' };
+		return { success: false, error: tr('AI not configured') };
 	}
 
 	try {
@@ -201,12 +202,12 @@ export async function testConnection(): Promise<{ success: boolean; error?: stri
 
 			if (!response.ok) {
 				if (response.status === 401) {
-					return { success: false, error: 'Invalid API key' };
+					return { success: false, error: tr('Invalid API key') };
 				}
 				if (response.status === 429) {
-					return { success: false, error: 'Rate limit exceeded. Try again later.' };
+					return { success: false, error: tr('Rate limit exceeded. Try again later.') };
 				}
-				return { success: false, error: `API error: ${response.status}` };
+				return { success: false, error: tr('API error: {status}', { status: response.status }) };
 			}
 
 			return { success: true };
@@ -229,20 +230,20 @@ export async function testConnection(): Promise<{ success: boolean; error?: stri
 
 			if (!response.ok) {
 				if (response.status === 401) {
-					return { success: false, error: 'Invalid API key' };
+					return { success: false, error: tr('Invalid API key') };
 				}
 				if (response.status === 429) {
-					return { success: false, error: 'Rate limit exceeded. Try again later.' };
+					return { success: false, error: tr('Rate limit exceeded. Try again later.') };
 				}
 				const data = await response.json().catch(() => ({}));
-				const errorMsg = data.error?.message || `API error: ${response.status}`;
+				const errorMsg = data.error?.message || tr('API error: {status}', { status: response.status });
 				return { success: false, error: errorMsg };
 			}
 
 			return { success: true };
 		}
 	} catch (err) {
-		const message = err instanceof Error ? err.message : 'Network error';
+		const message = err instanceof Error ? err.message : tr('Network error');
 		return { success: false, error: message };
 	}
 }

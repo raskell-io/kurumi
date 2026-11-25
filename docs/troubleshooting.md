@@ -14,6 +14,15 @@
 | A file says it hasn't synced to this device yet | Sync the device that added it, then this one |
 | Sharing into Kurumi / opening `.md` files does nothing | Only in the installed app on Chrome/Edge (sharing: Android). See [what each platform supports](offline.md#what-each-platform-supports) |
 
+## Reporting a problem
+
+Settings → About → **Report a problem** (or `Cmd/Ctrl+K` → *Report a
+problem*) collects what is needed to help: Kurumi's version, your
+browser, how sync is set up and its last error, and recent error
+messages. No notes, titles, passwords or addresses of your storage. Add
+a few words on what happened, in any language, then copy it into a
+message or open an issue with it. Nothing is sent by Kurumi itself.
+
 ## Sync
 
 | Problem | What to do |

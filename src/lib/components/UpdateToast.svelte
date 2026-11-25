@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { onMount } from 'svelte';
 	import { fadeOut } from '$lib/motion';
 	import { RefreshCw, X } from 'lucide-svelte';
@@ -36,14 +37,14 @@
 
 {#if needRefresh || offlineReady}
 	<div class="update-toast" role="status" aria-live="polite" out:fadeOut>
-		<span class="label">{needRefresh ? 'A new version of Kurumi is ready' : 'Kurumi now works offline'}</span>
+		<span class="label">{needRefresh ? $t('A new version of Kurumi is ready') : $t('Kurumi now works offline')}</span>
 		{#if needRefresh}
 			<button class="reload-btn" onclick={() => update?.(true)}>
 				<RefreshCw class="h-3.5 w-3.5" />
-				Reload
+				{$t('Reload')}
 			</button>
 		{/if}
-		<button class="close-btn" onclick={() => (needRefresh = offlineReady = false)} aria-label="Dismiss">
+		<button class="close-btn" onclick={() => (needRefresh = offlineReady = false)} aria-label={$t('Dismiss')}>
 			<X class="h-3.5 w-3.5" />
 		</button>
 	</div>

@@ -21,6 +21,7 @@ import { inferenceRouter } from './inference';
 import type { AskTurn } from './inference';
 import { semanticSearch } from './embeddings';
 import { get } from 'svelte/store';
+import { tr } from '$lib/i18n';
 
 const MAX_CONTEXT_MEMORIES = 8;
 // Roughly the per-memory text budget. Keeps total prompt well within
@@ -148,13 +149,13 @@ export async function askKurumi(
 ): Promise<AskKurumiResult | AskKurumiError> {
 	const trimmed = question.trim();
 	if (!trimmed) {
-		return { error: 'Please enter a question.' };
+		return { error: tr('Please enter a question.') };
 	}
 
 	const candidateMemories = await retrieveMemoryContext(trimmed, MAX_CONTEXT_MEMORIES);
 
 	if (candidateMemories.length === 0) {
-		return { error: 'No memories yet. Capture a few notes or recordings first.' };
+		return { error: tr('No memories yet. Capture a few notes or recordings first.') };
 	}
 
 	const contextBlocks = buildContextBlocks(candidateMemories);
@@ -187,7 +188,7 @@ export async function askKurumi(
 
 	return {
 		error:
-			'No inference provider could answer the question. Configure your OpenAI API key in Settings → AI Assistant.'
+			tr('No inference provider could answer the question. Configure your OpenAI API key in Settings → AI Assistant.')
 	};
 }
 

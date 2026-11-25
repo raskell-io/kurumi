@@ -6,34 +6,35 @@
  */
 
 import type { DatabaseFilter, MemoryObject, PropertyDefinition, PropertyType, RollupFn } from '$lib/db/types';
+import { msg, tr } from '$lib/i18n';
 import { evaluateFormula, formulaText, parseFormula, FormulaError, type FormulaValue } from '$lib/formula';
 
 export const PROPERTY_TYPES: { type: PropertyType; label: string }[] = [
-	{ type: 'text', label: 'Text' },
-	{ type: 'number', label: 'Number' },
-	{ type: 'select', label: 'Select' },
-	{ type: 'multiSelect', label: 'Multi-select' },
-	{ type: 'date', label: 'Date' },
-	{ type: 'checkbox', label: 'Checkbox' },
-	{ type: 'url', label: 'URL' },
-	{ type: 'person', label: 'Person' },
-	{ type: 'relation', label: 'Relation' },
-	{ type: 'rollup', label: 'Rollup' },
-	{ type: 'formula', label: 'Formula' }
+	{ type: 'text', label: msg('Text') },
+	{ type: 'number', label: msg('Number') },
+	{ type: 'select', label: msg('Select') },
+	{ type: 'multiSelect', label: msg('Multi-select') },
+	{ type: 'date', label: msg('Date') },
+	{ type: 'checkbox', label: msg('Checkbox') },
+	{ type: 'url', label: msg('URL') },
+	{ type: 'person', label: msg('Person') },
+	{ type: 'relation', label: msg('Relation') },
+	{ type: 'rollup', label: msg('Rollup') },
+	{ type: 'formula', label: msg('Formula') }
 ];
 
 export const ROLLUP_FNS: { fn: RollupFn; label: string }[] = [
-	{ fn: 'count', label: 'Count all' },
-	{ fn: 'countValues', label: 'Count values' },
-	{ fn: 'countUnique', label: 'Count unique' },
-	{ fn: 'sum', label: 'Sum' },
-	{ fn: 'average', label: 'Average' },
-	{ fn: 'min', label: 'Min' },
-	{ fn: 'max', label: 'Max' },
-	{ fn: 'earliest', label: 'Earliest date' },
-	{ fn: 'latest', label: 'Latest date' },
-	{ fn: 'percentChecked', label: 'Percent checked' },
-	{ fn: 'list', label: 'Show values' }
+	{ fn: 'count', label: msg('Count all') },
+	{ fn: 'countValues', label: msg('Count values') },
+	{ fn: 'countUnique', label: msg('Count unique') },
+	{ fn: 'sum', label: msg('Sum') },
+	{ fn: 'average', label: msg('Average') },
+	{ fn: 'min', label: msg('Min') },
+	{ fn: 'max', label: msg('Max') },
+	{ fn: 'earliest', label: msg('Earliest date') },
+	{ fn: 'latest', label: msg('Latest date') },
+	{ fn: 'percentChecked', label: msg('Percent checked') },
+	{ fn: 'list', label: msg('Show values') }
 ];
 
 /** Types whose values are worked out, not typed in. */
@@ -81,7 +82,7 @@ export function propertyValue(
 		const rows = (propertyValue(memory, relation, properties, ctx, depth + 1) as string[]).map((id) => ctx.byId.get(id)!);
 		const target = prop.rollup.property;
 		const values = rows.map((row) => {
-			if (target === 'title') return row.title || 'Untitled';
+			if (target === 'title') return row.title || tr('Untitled');
 			const schema = ctx.schemaOf(row.folderId);
 			const p = schema.find((x) => x.key === target);
 			return p ? propertyValue(row, p, schema, ctx, depth + 1) : null;
@@ -102,7 +103,7 @@ export function propertyValue(
 					const p = properties.find((x) => x.label.toLowerCase() === key);
 					if (!p || p.key === prop.key) return null;
 					const v = propertyValue(memory, p, properties, ctx, depth + 1);
-					if (p.type === 'relation') return (v as string[]).map((id) => ctx.byId.get(id)?.title || 'Untitled');
+					if (p.type === 'relation') return (v as string[]).map((id) => ctx.byId.get(id)?.title || tr('Untitled'));
 					if (p.type === 'checkbox') return !!v;
 					return (v ?? null) as FormulaValue;
 				},
@@ -154,11 +155,11 @@ export function computedText(value: unknown): string {
 
 /** Built-in note fields a view can show next to the properties. */
 export const BUILTIN_FIELDS: { field: string; label: string }[] = [
-	{ field: 'title', label: 'Title' },
-	{ field: 'tags', label: 'Tags' },
-	{ field: 'createdAt', label: 'Created' },
-	{ field: 'updatedAt', label: 'Updated' },
-	{ field: 'type', label: 'Type' }
+	{ field: 'title', label: msg('Title') },
+	{ field: 'tags', label: msg('Tags') },
+	{ field: 'createdAt', label: msg('Created') },
+	{ field: 'updatedAt', label: msg('Updated') },
+	{ field: 'type', label: msg('Type') }
 ];
 
 /** A key for a new property: from its label, unique among `existing`. */
@@ -226,7 +227,7 @@ export function formatDate(iso: string): string {
 export function valueText(value: unknown, type?: PropertyType, field?: string, ctx?: ComputeContext): string {
 	if (isEmptyValue(value)) return '';
 	if (field === 'createdAt' || field === 'updatedAt') return new Date(value as number).toLocaleDateString();
-	if (type === 'relation') return asList(value).map((id) => ctx?.byId.get(id)?.title || 'Untitled').join(', ');
+	if (type === 'relation') return asList(value).map((id) => ctx?.byId.get(id)?.title || tr('Untitled')).join(', ');
 	if (isComputed(type)) return computedText(value);
 	if (type === 'checkbox') return value ? 'Yes' : 'No';
 	if (type === 'date' && typeof value === 'string') return formatDate(value);
@@ -546,7 +547,16 @@ export function groupRows(
 		else values = asList(raw);
 		if (values.length === 0) empty.push(row);
 		for (const v of values) {
-			const label = prop?.type === 'relation' ? ctx?.byId.get(v)?.title || 'Untitled' : prop?.type === 'date' ? formatDate(v) : v;
+			const label =
+				prop?.type === 'relation'
+					? ctx?.byId.get(v)?.title || tr('Untitled')
+					: prop?.type === 'date'
+						? formatDate(v)
+						: prop?.type === 'checkbox'
+							? v === 'Checked'
+								? tr('Checked')
+								: tr('Not checked')
+							: v;
 			const g = groups.get(v) ?? { label, value: v, rows: [] };
 			g.rows.push(row);
 			groups.set(v, g);
@@ -560,7 +570,7 @@ export function groupRows(
 		return ga.label.localeCompare(gb.label, undefined, { numeric: true });
 	});
 	const out = sorted.map(([key, g]) => ({ key, ...g }));
-	if (empty.length) out.push({ key: '∅', label: `No ${prop?.label ?? fieldLabel(field, properties)}`, value: null, rows: empty });
+	if (empty.length) out.push({ key: '∅', label: tr('No {name}', { name: prop?.label ?? fieldLabel(field, properties) }), value: null, rows: empty });
 	return out;
 }
 

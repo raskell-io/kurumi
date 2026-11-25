@@ -9,6 +9,7 @@
  */
 
 import { inferenceRouter } from '$lib/inference';
+import { tr } from '$lib/i18n';
 import type { TtsInput } from '$lib/inference/types';
 
 const AUDIO_MIME_CANDIDATES = [
@@ -104,11 +105,11 @@ export async function speak(text: string, voice?: string): Promise<void> {
 		.allProviders()
 		.filter((p) => p.capabilities.supportsTts);
 	if (candidates.length === 0) {
-		throw new Error('No inference provider supports TTS yet');
+		throw new Error(tr('No inference provider supports TTS yet'));
 	}
 
 	const input: TtsInput = { text, voice };
-	let lastError = 'TTS failed';
+	let lastError = tr('TTS failed');
 	let result: Awaited<ReturnType<(typeof candidates)[number]['tts']>> | null = null;
 	for (const provider of candidates) {
 		result = await provider.tts(input);
@@ -134,7 +135,7 @@ export async function speak(text: string, voice?: string): Promise<void> {
 		};
 		audio.onerror = () => {
 			stopSpeaking();
-			reject(new Error('Audio playback failed'));
+			reject(new Error(tr('Audio playback failed')));
 		};
 		audio.play().catch((err) => {
 			stopSpeaking();

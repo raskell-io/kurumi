@@ -12,6 +12,7 @@
 		localIsoDate
 	} from '$lib/stores/habits';
 	import { pushUndo } from '$lib/stores/undo';
+	import { t } from '$lib/i18n';
 	import { Flame, Plus, Trash2, Check } from 'lucide-svelte';
 
 	let newHabitName = $state('');
@@ -60,7 +61,7 @@
 		const log = get(habitLogs)[habit.id];
 		removeHabit(habit.id);
 		pushUndo({
-			label: `Deleted habit "${habit.name}"`,
+			label: $t('Deleted habit "{name}"', { name: habit.name }),
 			undo: () => {
 				habits.update((list) => {
 					if (list.some((h) => h.id === habit.id)) return list;
@@ -79,48 +80,48 @@
 </script>
 
 <svelte:head>
-	<title>Habits - Kurumi</title>
+	<title>{$t('Habits')} - Kurumi</title>
 </svelte:head>
 
 <div class="h-full overflow-y-auto">
 	<div class="k-page">
 		<header class="k-page-header">
 			<div>
-				<h1 class="k-page-title">Habits</h1>
-				<p class="k-page-subtitle">Check off a day to keep the streak going.</p>
+				<h1 class="k-page-title">{$t('Habits')}</h1>
+				<p class="k-page-subtitle">{$t('Check off a day to keep the streak going.')}</p>
 			</div>
 		</header>
 
 		<form class="add-habit" onsubmit={(e) => { e.preventDefault(); handleAddHabit(); }}>
 			<input
 				bind:value={newHabitName}
-				placeholder="New habit…"
+				placeholder={$t('New habit…')}
 				class="k-input"
-				aria-label="New habit name"
+				aria-label={$t('New habit name')}
 			/>
 			<button type="submit" class="k-btn k-btn-primary" disabled={!newHabitName.trim()}>
 				<Plus class="h-4 w-4" />
-				Add
+				{$t('Add')}
 			</button>
 		</form>
 
 		{#if $habits.length === 0}
 			<div class="k-empty">
 				<Flame />
-				<div class="k-empty-title">No habits yet</div>
-				<p>Add one above to start tracking it day by day.</p>
+				<div class="k-empty-title">{$t('No habits yet')}</div>
+				<p>{$t('Add one above to start tracking it day by day.')}</p>
 			</div>
 		{:else}
-			<div class="habit-grid" role="table" aria-label="Habits, last 7 days">
+			<div class="habit-grid" role="table" aria-label={$t('Habits, last 7 days')}>
 				<div class="habit-row habit-head" role="row">
-					<div class="name-cell" role="columnheader">Habit</div>
+					<div class="name-cell" role="columnheader">{$t('Habit')}</div>
 					{#each weekDays as day (day.iso)}
 						<div class="day-head" class:is-today={day.iso === today} role="columnheader">
 							<span>{day.label}</span>
 							<span class="day-num">{day.day}</span>
 						</div>
 					{/each}
-					<div role="columnheader" aria-label="Actions"></div>
+					<div role="columnheader" aria-label={$t('Actions')}></div>
 				</div>
 
 				{#each $habits as habit (habit.id)}
@@ -129,8 +130,8 @@
 						<div class="name-cell" role="rowheader">
 							<span class="habit-name">{habit.name}</span>
 							{#if streak > 0}
-								<span class="k-badge streak" title="{streak}-day streak">
-									<Flame class="h-3 w-3" />{streak}d
+								<span class="k-badge streak" title={$t('{n}-day streak', { n: streak })}>
+									<Flame class="h-3 w-3" />{$t('{n}d', { n: streak })}
 								</span>
 							{/if}
 						</div>
@@ -143,7 +144,7 @@
 									class:is-today={day.iso === today}
 									onclick={() => toggleHabitDay(habit.id, day.iso)}
 									aria-pressed={done}
-									aria-label="{habit.name}, {day.long}"
+									aria-label={$t('{habit}, {day}', { habit: habit.name, day: day.long })}
 								>
 									{#if done}
 										<Check class="h-3.5 w-3.5" strokeWidth={3} />
@@ -155,8 +156,8 @@
 							<button
 								class="k-icon-btn delete-btn"
 								onclick={() => handleRemoveHabit(habit)}
-								aria-label="Delete habit {habit.name}"
-								title="Delete habit"
+								aria-label={$t('Delete habit {name}', { name: habit.name })}
+								title={$t('Delete habit')}
 							>
 								<Trash2 class="h-3.5 w-3.5" />
 							</button>

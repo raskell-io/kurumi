@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	import { t } from '$lib/i18n';
 	import { getMemoryObjectsByTag } from '$lib/db';
 	import ReadNav from '$lib/components/ReadNav.svelte';
 	import NoteCard from '$lib/components/NoteCard.svelte';
@@ -20,9 +21,9 @@
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<p class="eyebrow"><Tag class="h-3.5 w-3.5 text-[var(--color-ref-tag)]" /> Tag</p>
+			<p class="eyebrow"><Tag class="h-3.5 w-3.5 text-[var(--color-ref-tag)]" /> {$t('Tag')}</p>
 			<h1 class="k-page-title break-words">#{tag}</h1>
-			<p class="k-page-subtitle">{memories.length} note{memories.length === 1 ? '' : 's'}</p>
+			<p class="k-page-subtitle">{$t.n(memories.length, '{n} note', '{n} notes')}</p>
 		</div>
 	</header>
 
@@ -35,9 +36,9 @@
 	{:else}
 		<div class="k-empty">
 			<Hash />
-			<p class="k-empty-title">No notes with this tag</p>
-			<p>Add #{tag} to a note and it will show up here.</p>
-			<a href="/read" class="k-btn mt-2">All notes</a>
+			<p class="k-empty-title">{$t('No notes with this tag')}</p>
+			<p>{$t('Add #{tag} to a note and it will show up here.', { tag })}</p>
+			<a href="/read" class="k-btn mt-2">{$t('All notes')}</a>
 		</div>
 	{/if}
 </div>

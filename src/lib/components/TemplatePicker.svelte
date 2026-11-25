@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { dialog } from '$lib/actions/overlay';
 	import { fadeOut } from '$lib/motion';
 	import {
@@ -177,7 +178,7 @@
 		onclick={handleBackdropClick}
 		role="dialog"
 		aria-modal="true"
-		aria-label={showTitlePrompt ? 'Name the new note' : 'New note from template'}
+		aria-label={showTitlePrompt ? $t('Name the new note') : $t('New note from template')}
 		tabindex="-1"
 	>
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -186,7 +187,7 @@
 			{#if showTitlePrompt && selectedTemplate}
 				<!-- Title prompt -->
 				<div class="flex items-center justify-between gap-2 px-4 pt-3.5 pb-1">
-					<h2 class="text-sm font-semibold text-[var(--color-text)]">Name your note</h2>
+					<h2 class="text-sm font-semibold text-[var(--color-text)]">{$t('Name your note')}</h2>
 					<button
 						type="button"
 						onclick={() => {
@@ -194,21 +195,21 @@
 							selectedTemplate = null;
 						}}
 						class="k-icon-btn"
-						aria-label="Back to templates"
+						aria-label={$t('Back to templates')}
 					>
 						<X class="h-4 w-4" />
 					</button>
 				</div>
 				<div class="px-4 pb-4">
 					<p class="mb-3 text-xs text-[var(--color-text-muted)]">
-						“{selectedTemplate.name}” uses the note title in its body.
+						{$t('“{name}” uses the note title in its body.', { name: selectedTemplate.name })}
 					</p>
 					<input
 						bind:this={titleInput}
 						type="text"
 						bind:value={noteTitle}
-						placeholder="Note title"
-						aria-label="Note title"
+						placeholder={$t('Note title')}
+						aria-label={$t('Note title')}
 						class="k-input"
 					/>
 				</div>
@@ -221,7 +222,7 @@
 						}}
 						class="k-btn k-btn-ghost"
 					>
-						Back
+						{$t('Back')}
 					</button>
 					<button
 						type="button"
@@ -229,7 +230,7 @@
 						disabled={!noteTitle.trim()}
 						class="k-btn k-btn-primary"
 					>
-						Create note
+						{$t('Create note')}
 					</button>
 				</div>
 			{:else}
@@ -240,11 +241,11 @@
 						bind:this={searchInput}
 						type="text"
 						bind:value={searchQuery}
-						placeholder="Search templates…"
-						aria-label="Search templates"
+						placeholder={$t('Search templates…')}
+						aria-label={$t('Search templates')}
 						class="picker-input h-12 flex-1 bg-transparent text-[0.9375rem] text-[var(--color-text)] placeholder-[var(--color-text-faint)]"
 					/>
-					<button type="button" onclick={onClose} class="k-icon-btn" aria-label="Close">
+					<button type="button" onclick={onClose} class="k-icon-btn" aria-label={$t('Close')}>
 						<X class="h-4 w-4" />
 					</button>
 				</div>
@@ -253,13 +254,13 @@
 					{#if filteredTemplates.length === 0}
 						<div class="px-4 py-8 text-center text-sm text-[var(--color-text-muted)]">
 							{#if templatesData.length === 0}
-								No templates yet. <a
+								{$t('No templates yet.')} <a
 									href="/templates"
 									onclick={onClose}
-									class="text-[var(--color-accent)] hover:underline">Create one</a
+									class="text-[var(--color-accent)] hover:underline">{$t('Create one')}</a
 								>
 							{:else}
-								No templates match your search
+								{$t('No templates match your search')}
 							{/if}
 						</div>
 					{:else}
@@ -292,9 +293,9 @@
 				<div
 					class="hidden items-center gap-4 border-t border-[var(--color-border)] px-4 py-2 text-xs text-[var(--color-text-faint)] md:flex"
 				>
-					<span class="flex items-center gap-1.5"><span class="k-kbd">↑</span><span class="k-kbd">↓</span> navigate</span>
-					<span class="flex items-center gap-1.5"><span class="k-kbd">↵</span> select</span>
-					<span class="flex items-center gap-1.5"><span class="k-kbd">esc</span> close</span>
+					<span class="flex items-center gap-1.5"><span class="k-kbd">↑</span><span class="k-kbd">↓</span> {$t('navigate')}</span>
+					<span class="flex items-center gap-1.5"><span class="k-kbd">↵</span> {$t('select')}</span>
+					<span class="flex items-center gap-1.5"><span class="k-kbd">esc</span> {$t('close')}</span>
 				</div>
 			{/if}
 		</div>

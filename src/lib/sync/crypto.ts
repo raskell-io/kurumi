@@ -18,6 +18,7 @@
  * local git agent merges the folder's binary), so they aren't sealed.
  */
 
+import { msg } from '$lib/i18n';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { getSyncEncrypted, setSyncEncrypted } from '$lib/db';
 import type { ObjectTransport } from './blobs';
@@ -31,14 +32,14 @@ const KEYS_KEY = 'kurumi-sync-keys'; // IndexedDB: { salt: hex, keys: { [saltHex
 
 export class SyncLockedError extends Error {
 	constructor() {
-		super('The synced copy is encrypted. Enter its passphrase in Settings → Sync.');
+		super(msg('The synced copy is encrypted. Enter its passphrase in Settings → Sync.'));
 		this.name = 'SyncLockedError';
 	}
 }
 
 export class WrongPassphraseError extends Error {
 	constructor() {
-		super("The passphrase doesn't open the synced copy.");
+		super(msg("The passphrase doesn't open the synced copy."));
 		this.name = 'WrongPassphraseError';
 	}
 }
@@ -126,7 +127,7 @@ export async function hasSyncKey(): Promise<boolean> {
  * once the passphrase has opened it.
  */
 export async function enableEncryption(passphrase: string): Promise<void> {
-	if (passphrase.length < 8) throw new Error('Use at least 8 characters.');
+	if (passphrase.length < 8) throw new Error(msg('Use at least 8 characters.'));
 	pendingPassphrase = passphrase;
 	const r = await ring();
 	const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));

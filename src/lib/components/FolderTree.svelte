@@ -63,6 +63,7 @@
 		X
 	} from 'lucide-svelte';
 	import { pushUndo } from '$lib/stores/undo';
+	import { t } from '$lib/i18n';
 
 	type Props = {
 		onNoteClick?: () => void;
@@ -366,6 +367,35 @@
 		return true;
 	}
 
+	/** Move a note; if it is one of several picked, they all go, as in a file manager. */
+	function moveNoteOrPicked(id: string, targetFolderId: string | null) {
+		if (!picked.has(id) || picked.size < 2) return moveMemoryObjectToFolder(id, targetFolderId);
+		movePicked(targetFolderId);
+	}
+
+	function movePicked(targetFolderId: string | null) {
+		const ids = [...picked];
+		clearPicked();
+		batchUpdates(() => ids.forEach((id) => moveMemoryObjectToFolder(id, targetFolderId)));
+		if (targetFolderId) expandedFolders = new Set([...expandedFolders, targetFolderId]);
+	}
+
+	// Folders by their full path ("Projects / Falcon"), for the Move menu of the selection bar.
+	let folderPaths = $derived.by(() => {
+		const byId = new Map($folders.map((f) => [f.id, f]));
+		const path = (id: string, seen = new Set<string>()): string => {
+			const folder = byId.get(id);
+			if (!folder || seen.has(id)) return '';
+			seen.add(id);
+			const parent = folder.parentId ? path(folder.parentId, seen) : '';
+			return parent ? `${parent} / ${folder.name}` : folder.name;
+		};
+		return $folders
+			.filter((f) => !f.deletedAt)
+			.map((f) => ({ id: f.id, path: path(f.id) }))
+			.sort((a, b) => a.path.localeCompare(b.path));
+	});
+
 	function deletePicked() {
 		const notes = $memoryObjects.filter((m) => picked.has(m.id));
 		clearPicked();
@@ -375,7 +405,7 @@
 			for (const note of notes) deleteMemoryObject(note.id);
 		});
 		pushUndo({
-			label: notes.length === 1 ? `Moved "${notes[0].title || 'Untitled'}" to trash` : `Moved ${notes.length} notes to trash`,
+			label: notes.length === 1 ? $t('Moved "{name}" to trash', { name: notes[0].title || $t('Untitled') }) : $t.n(notes.length, 'Moved {n} note to trash', 'Moved {n} notes to trash'),
 			undo: () => batchUpdates(() => notes.forEach((note) => restoreMemoryObject(note.id)))
 		});
 	}
@@ -614,7 +644,7 @@
 		}
 
 		if (draggedItem.type === 'note') {
-			moveMemoryObjectToFolder(draggedItem.id, targetFolderId);
+			moveNoteOrPicked(draggedItem.id, targetFolderId);
 		} else if (draggedItem.type === 'folder') {
 			moveFolderToFolder(draggedItem.id, targetFolderId);
 		}
@@ -719,7 +749,7 @@
 
 			// Perform the move
 			if (draggedItem.type === 'note') {
-				moveMemoryObjectToFolder(draggedItem.id, targetFolderId);
+				moveNoteOrPicked(draggedItem.id, targetFolderId);
 			} else if (draggedItem.type === 'folder') {
 				moveFolderToFolder(draggedItem.id, targetFolderId);
 			}
@@ -813,10 +843,10 @@
 	function getItemLabel(item: DragItem): string {
 		if (item.type === 'note') {
 			const memory = $memoryObjects.find((m) => m.id === item.id);
-			return memory?.title || 'Untitled';
+			return memory?.title || $t('Untitled');
 		} else {
 			const folder = $folders.find((f) => f.id === item.id);
-			return folder?.name || 'Folder';
+			return folder?.name || $t('Folder');
 		}
 	}
 
@@ -940,10 +970,10 @@
 		let name = '';
 		if (type === 'note') {
 			const memory = $memoryObjects.find((m) => m.id === id);
-			name = memory?.title || 'Untitled';
+			name = memory?.title || $t('Untitled');
 		} else {
 			const folder = $folders.find((f) => f.id === id);
-			name = folder?.name || 'Folder';
+			name = folder?.name || $t('Folder');
 		}
 
 		if (type === 'note') {
@@ -973,14 +1003,14 @@
 				// Cmd+Z restores the memory from trash directly, without
 				// needing to visit /trash.
 				pushUndo({
-					label: `Moved "${name}" to trash`,
+					label: $t('Moved "{name}" to trash', { name }),
 					undo: () => restoreMemoryObject(id)
 				});
 			} else {
 				deleteFolder(id, false);
 				onFolderDelete?.(name);
 				pushUndo({
-					label: `Moved "${name}" folder to trash`,
+					label: $t('Moved "{name}" folder to trash', { name }),
 					undo: () => restoreFolder(id, true)
 				});
 			}
@@ -1102,15 +1132,15 @@
 	function getSortTooltip(): string {
 		switch (sortOrder) {
 			case 'name-asc':
-				return 'Sort: Name A-Z';
+				return $t('Sort: Name A-Z');
 			case 'name-desc':
-				return 'Sort: Name Z-A';
+				return $t('Sort: Name Z-A');
 			case 'modified-desc':
-				return 'Sort: Newest first';
+				return $t('Sort: Newest first');
 			case 'modified-asc':
-				return 'Sort: Oldest first';
+				return $t('Sort: Oldest first');
 			default:
-				return 'Change sort order';
+				return $t('Change sort order');
 		}
 	}
 </script>
@@ -1174,14 +1204,14 @@
 >
 	<!-- Section header -->
 	<div class="group/tree mb-0.5 flex items-center gap-0.5 pl-2 pr-0.5">
-		<span class="flex-1 text-[0.6875rem] font-semibold tracking-[0.02em] text-[var(--color-text-faint)]">Notes</span>
+		<span class="flex-1 text-[0.6875rem] font-semibold tracking-[0.02em] text-[var(--color-text-faint)]">{$t('Notes')}</span>
 		<div class="flex items-center opacity-60 transition-opacity group-hover/tree:opacity-100 focus-within:opacity-100">
 			{#if $currentVaultCaps.createNotes}
 			<button
 				onclick={() => handleCreateNote(selectedFolderId)}
 				class="k-icon-btn !h-6 !w-6"
-				title={selectedFolderId ? `New note in ${$folders.find(f => f.id === selectedFolderId)?.name}` : 'New note'}
-				aria-label="New note"
+				title={selectedFolderId ? $t('New note in {name}', { name: $folders.find(f => f.id === selectedFolderId)?.name ?? '' }) : $t('New note')}
+				aria-label={$t('New note')}
 			>
 				<SquarePen class="h-3.5 w-3.5" />
 			</button>
@@ -1190,8 +1220,8 @@
 			<button
 				onclick={() => handleCreateFolder(selectedFolderId)}
 				class="k-icon-btn !h-6 !w-6"
-				title={selectedFolderId ? `New folder in ${$folders.find(f => f.id === selectedFolderId)?.name}` : 'New folder'}
-				aria-label="New folder"
+				title={selectedFolderId ? $t('New folder in {name}', { name: $folders.find(f => f.id === selectedFolderId)?.name ?? '' }) : $t('New folder')}
+				aria-label={$t('New folder')}
 			>
 				<FolderPlus class="h-3.5 w-3.5" />
 			</button>
@@ -1199,23 +1229,38 @@
 			<button onclick={cycleSortOrder} class="k-icon-btn !h-6 !w-6" title={getSortTooltip()} aria-label={getSortTooltip()}>
 				<ArrowUpNarrowWide class="h-3.5 w-3.5" />
 			</button>
-			<button onclick={revealCurrentFile} class="k-icon-btn !h-6 !w-6" title="Reveal current note" aria-label="Reveal current note">
+			<button onclick={revealCurrentFile} class="k-icon-btn !h-6 !w-6" title={$t('Reveal current note')} aria-label={$t('Reveal current note')}>
 				<AlignVerticalSpaceAround class="h-3.5 w-3.5" />
 			</button>
-			<button onclick={collapseAll} class="k-icon-btn !h-6 !w-6" title="Collapse all" aria-label="Collapse all folders">
+			<button onclick={collapseAll} class="k-icon-btn !h-6 !w-6" title={$t('Collapse all')} aria-label={$t('Collapse all folders')}>
 				<ChevronsDownUp class="h-3.5 w-3.5" />
 			</button>
 		</div>
 	</div>
 
 	{#if picked.size > 0}
-		<div class="pick-bar" role="toolbar" aria-label="Selected notes">
-			<span class="min-w-0 flex-1 truncate" role="status">{picked.size} selected</span>
-			<button class="k-btn k-btn-sm k-btn-danger" onclick={deletePicked} title="Move to trash (Delete)">
+		<div class="pick-bar" role="toolbar" aria-label={$t('Selected notes')}>
+			<span class="min-w-0 flex-1 truncate" role="status">{$t('{n} selected', { n: picked.size })}</span>
+			<select
+				class="k-input pick-move"
+				aria-label={$t('Move the selected notes to a folder')}
+				onchange={(e) => {
+					const value = e.currentTarget.value;
+					e.currentTarget.value = '';
+					if (value) movePicked(value === 'root' ? null : value);
+				}}
+			>
+				<option value="">{$t('Move to…')}</option>
+				<option value="root">{$t('No folder')}</option>
+				{#each folderPaths as folder (folder.id)}
+					<option value={folder.id}>{folder.path}</option>
+				{/each}
+			</select>
+			<button class="k-btn k-btn-sm k-btn-danger" onclick={deletePicked} title={$t('Move to trash (Delete)')}>
 				<Trash2 class="h-3.5 w-3.5" />
-				Trash
+				{$t('Trash')}
 			</button>
-			<button class="k-icon-btn !h-6 !w-6" onclick={clearPicked} title="Clear selection (Esc)" aria-label="Clear selection">
+			<button class="k-icon-btn !h-6 !w-6" onclick={clearPicked} title={$t('Clear selection (Esc)')} aria-label={$t('Clear selection')}>
 				<X class="h-3.5 w-3.5" />
 			</button>
 		</div>
@@ -1225,7 +1270,7 @@
 	     the first); arrow keys move, → opens a folder, ← closes it or goes to
 	     its parent, Enter opens. -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<div class="tree-rows" role="tree" aria-label="Notes" tabindex="-1" bind:this={treeEl} onkeydown={treeKeydown} onfocusin={rememberFocus}>
+	<div class="tree-rows" role="tree" aria-label={$t('Notes')} tabindex="-1" bind:this={treeEl} onkeydown={treeKeydown} onfocusin={rememberFocus}>
 	<!-- New folder input at root -->
 	{#if creatingFolderIn === 'root'}
 		<div class="tree-row bg-[var(--color-hover)]" role="treeitem" aria-selected="false">
@@ -1239,7 +1284,7 @@
 					if (e.key === 'Escape') cancelNewFolder();
 				}}
 				onblur={submitNewFolder}
-				placeholder="Folder name"
+				placeholder={$t('Folder name')}
 				class="w-full bg-transparent text-[var(--color-text)] outline-none placeholder:text-[var(--color-text-faint)]"
 				use:autofocus
 			/>
@@ -1263,7 +1308,7 @@
 					class="delete-action absolute right-0 top-0 flex h-full items-center justify-center bg-red-500 text-white transition-opacity"
 					style="width: {DELETE_BUTTON_WIDTH}px; opacity: {folderSwipeOffset > 0 ? 1 : 0};"
 					tabindex={folderSwipeOffset > 0 ? 0 : -1}
-					aria-label="Delete folder {folder.name}"
+					aria-label={$t('Delete folder {name}', { name: folder.name })}
 					aria-hidden={folderSwipeOffset > 0 ? undefined : 'true'}
 				>
 					<Trash2 class="h-4 w-4" />
@@ -1297,7 +1342,7 @@
 					<button
 						onclick={(e) => { e.stopPropagation(); toggleFolder(folder.id); }}
 						class="tree-chevron"
-						aria-label={isExpanded ? 'Collapse folder' : 'Expand folder'}
+						aria-label={isExpanded ? $t('Collapse folder') : $t('Expand folder')}
 						aria-expanded={isExpanded}
 						aria-hidden="true"
 						tabindex="-1"
@@ -1308,8 +1353,8 @@
 						<button
 							class="tree-db-btn"
 							onclick={(e) => { e.stopPropagation(); openAsDatabase(folder.id); }}
-							title="Open database"
-							aria-label="Open {folder.name} as a database"
+							title={$t('Open database')}
+							aria-label={$t('Open {name} as a database', { name: folder.name })}
 							tabindex="-1"
 						>
 							<Database class="tree-icon" />
@@ -1345,8 +1390,8 @@
 						<button
 							class="row-action"
 							onclick={(e) => { e.stopPropagation(); handleCreateNote(folder.id); }}
-							title="New note in {folder.name}"
-							aria-label="New note in {folder.name}"
+							title={$t('New note in {name}', { name: folder.name })}
+							aria-label={$t('New note in {name}', { name: folder.name })}
 							tabindex="-1"
 						>
 							<Plus class="h-3.5 w-3.5" />
@@ -1354,8 +1399,8 @@
 						<button
 							class="row-action"
 							onclick={(e) => openRowMenu(e, 'folder', folder.id)}
-							title="More"
-							aria-label="Folder actions"
+							title={$t('More')}
+							aria-label={$t('Folder actions')}
 							tabindex="-1"
 						>
 							<MoreHorizontal class="h-3.5 w-3.5" />
@@ -1382,7 +1427,7 @@
 									if (e.key === 'Escape') cancelNewFolder();
 								}}
 								onblur={submitNewFolder}
-								placeholder="Folder name"
+								placeholder={$t('Folder name')}
 								class="w-full bg-transparent text-[var(--color-text)] outline-none placeholder:text-[var(--color-text-faint)]"
 								use:autofocus
 							/>
@@ -1414,7 +1459,7 @@
 				class="delete-action absolute right-0 top-0 flex h-full items-center justify-center bg-red-500 text-white transition-opacity"
 				style="width: {DELETE_BUTTON_WIDTH}px; opacity: {swipeOffset > 0 ? 1 : 0};"
 				tabindex={swipeOffset > 0 ? 0 : -1}
-				aria-label="Delete {memory.title || 'Untitled'}"
+				aria-label={$t('Delete {name}', { name: memory.title || $t('Untitled') })}
 				aria-hidden={swipeOffset > 0 ? undefined : 'true'}
 			>
 				<Trash2 class="h-5 w-5" />
@@ -1475,13 +1520,13 @@
 						ondblclick={(e) => handleDoubleClick(e, 'note', memory.id)}
 						role="button"
 						tabindex="-1"
-					>{memory.title || 'Untitled'}</span>
+					>{memory.title || $t('Untitled')}</span>
 					<span class="row-actions">
 						<button
 							class="row-action"
 							onclick={(e) => openRowMenu(e, 'note', memory.id)}
-							title="More"
-							aria-label="Note actions"
+							title={$t('More')}
+							aria-label={$t('Note actions')}
 							tabindex="-1"
 						>
 							<MoreHorizontal class="h-3.5 w-3.5" />
@@ -1515,7 +1560,7 @@
 			tabindex="-1"
 		>
 			<span class="tree-chevron" aria-hidden="true"></span>
-			<span class="pl-1 text-xs">Show {total - NOTE_LIMIT} more…</span>
+			<span class="pl-1 text-xs">{$t('Show {n} more…', { n: total - NOTE_LIMIT })}</span>
 		</button>
 	{/if}
 {/snippet}
@@ -1539,22 +1584,22 @@
 			class="k-menu-item" role="menuitem"
 		>
 			<FilePlus class="h-4 w-4" />
-			New note
+			{$t('New note')}
 		</button>
 		<button
 			onclick={() => handleCreateFolder(contextMenuFolder)}
 			class="k-menu-item" role="menuitem"
 		>
 			<FolderPlus class="h-4 w-4" />
-			New subfolder
+			{$t('New subfolder')}
 		</button>
 		<button onclick={() => newCanvasIn(contextMenuFolder!)} class="k-menu-item" role="menuitem">
 			<LayoutDashboard class="h-4 w-4" />
-			New canvas
+			{$t('New canvas')}
 		</button>
 		<button onclick={() => openAsDatabase(contextMenuFolder!)} class="k-menu-item" role="menuitem">
 			<Database class="h-4 w-4" />
-			{databaseFolderIds.has(contextMenuFolder) ? 'Open database' : 'Open as database'}
+			{databaseFolderIds.has(contextMenuFolder) ? $t('Open database') : $t('Open as database')}
 		</button>
 		<div class="k-menu-sep"></div>
 		<button
@@ -1562,14 +1607,14 @@
 			class="k-menu-item" role="menuitem"
 		>
 			<Pencil class="h-4 w-4" />
-			Rename
+			{$t('Rename')}
 		</button>
 		<button
 			onclick={() => handleDeleteFolder(contextMenuFolder!)}
 			class="k-menu-item danger" role="menuitem"
 		>
 			<Trash2 class="h-4 w-4" />
-			Delete
+			{$t('Delete')}
 		</button>
 		{#if $docVaults.length > 1}
 			<div class="k-menu-sep"></div>
@@ -1580,7 +1625,7 @@
 				>
 					<div class="flex items-center gap-2">
 						<FolderInput class="h-4 w-4" />
-						Move to vault
+						{$t('Move to vault')}
 					</div>
 					<ChevronRight class="h-4 w-4" />
 				</button>
@@ -1623,12 +1668,12 @@
 		{#if !readOnly}
 		<button onclick={() => handleRenameNote(contextMenuNote!)} class="k-menu-item" role="menuitem">
 			<Pencil class="h-4 w-4" />
-			Rename
+			{$t('Rename')}
 		</button>
 		{/if}
 		<button onclick={() => copyNoteLink(contextMenuNote!)} class="k-menu-item" role="menuitem">
 			<Link2 class="h-4 w-4" />
-			Copy [[link]]
+			{$t('Copy [[link]]')}
 		</button>
 		{#if !readOnly}
 		<button
@@ -1639,12 +1684,12 @@
 			class="k-menu-item" role="menuitem"
 		>
 			<ListChecks class="h-4 w-4" />
-			{picked.has(contextMenuNote) ? 'Deselect' : 'Select'}
+			{picked.has(contextMenuNote) ? $t('Deselect') : $t('Select')}
 		</button>
 		{/if}
 		<button onclick={() => openToSide(contextMenuNote!)} class="k-menu-item desktop-only" role="menuitem">
 			<Columns2 class="h-4 w-4" />
-			Open to the side
+			{$t('Open to the side')}
 		</button>
 		{#if !readOnly}
 		<button
@@ -1655,7 +1700,7 @@
 			class="k-menu-item" role="menuitem"
 		>
 			<Star class="h-4 w-4" />
-			{memory?.favoritedAt ? 'Remove from favorites' : 'Add to favorites'}
+			{memory?.favoritedAt ? $t('Remove from favorites') : $t('Add to favorites')}
 		</button>
 		{#if memory?.folderId}
 			<button
@@ -1663,7 +1708,7 @@
 				class="k-menu-item" role="menuitem"
 			>
 				<FolderSymlink class="h-4 w-4" />
-				Move to Root
+				{$t('Move to Root')}
 			</button>
 		{/if}
 		{#if $docVaults.length > 1}
@@ -1674,7 +1719,7 @@
 				>
 					<div class="flex items-center gap-2">
 						<FolderInput class="h-4 w-4" />
-						Move to vault
+						{$t('Move to vault')}
 					</div>
 					<ChevronRight class="h-4 w-4" />
 				</button>
@@ -1702,7 +1747,7 @@
 			class="k-menu-item danger" role="menuitem"
 		>
 			<Trash2 class="h-4 w-4" />
-			Move to trash
+			{$t('Move to trash')}
 		</button>
 		{/if}
 	</div>
@@ -1727,9 +1772,9 @@
 				</div>
 				<div>
 					<h3 class="text-base font-semibold text-[var(--color-text)]">
-						Delete {confirmDeleteItem.type === 'folder' ? 'folder' : 'note'}?
+						{confirmDeleteItem.type === 'folder' ? $t('Delete folder?') : $t('Delete note?')}
 					</h3>
-					<p class="text-sm text-[var(--color-text-muted)]">This action cannot be undone</p>
+					<p class="text-sm text-[var(--color-text-muted)]">{$t('This action cannot be undone')}</p>
 				</div>
 			</div>
 
@@ -1739,7 +1784,7 @@
 
 			{#if confirmDeleteItem.type === 'folder'}
 				<p class="mb-4 text-xs text-[var(--color-text-muted)]">
-					Contents will be moved to the parent folder.
+					{$t('Contents will be moved to the parent folder.')}
 				</p>
 			{/if}
 
@@ -1748,13 +1793,13 @@
 					onclick={cancelDelete}
 					class="flex-1 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-text)] transition-colors hover:bg-[var(--color-bg-secondary)]"
 				>
-					Cancel
+					{$t('Cancel')}
 				</button>
 				<button
 					onclick={confirmDelete}
 					class="flex-1 rounded-lg bg-red-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-600"
 				>
-					Delete
+					{$t('Delete')}
 				</button>
 			</div>
 		</div>
@@ -1913,6 +1958,14 @@
 	.tree-row-picked:hover {
 		background: color-mix(in srgb, var(--color-accent) 22%, var(--shell-chrome, var(--color-bg-secondary)));
 		color: var(--color-text);
+	}
+
+	.pick-move {
+		width: auto;
+		max-width: 7.5rem;
+		height: 1.75rem;
+		padding: 0 0.375rem;
+		font-size: 0.75rem;
 	}
 
 	.pick-bar {

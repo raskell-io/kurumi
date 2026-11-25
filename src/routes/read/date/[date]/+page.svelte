@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatDayLong } from '$lib/dates/format';
 	import { page } from '$app/stores';
+	import { t } from '$lib/i18n';
 	import { getMemoryObjectsByDate } from '$lib/db';
 	import ReadNav from '$lib/components/ReadNav.svelte';
 	import NoteCard from '$lib/components/NoteCard.svelte';
@@ -26,11 +27,11 @@
 		const d = new Date(date + 'T00:00:00');
 		const diffDays = Math.floor((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-		if (diffDays === 0) return 'Today';
-		if (diffDays === 1) return 'Tomorrow';
-		if (diffDays === -1) return 'Yesterday';
-		if (diffDays > 1 && diffDays <= 7) return `In ${diffDays} days`;
-		if (diffDays < -1 && diffDays >= -7) return `${Math.abs(diffDays)} days ago`;
+		if (diffDays === 0) return $t('Today');
+		if (diffDays === 1) return $t('Tomorrow');
+		if (diffDays === -1) return $t('Yesterday');
+		if (diffDays > 1 && diffDays <= 7) return $t.n(diffDays, 'In {n} day', 'In {n} days');
+		if (diffDays < -1 && diffDays >= -7) return $t.n(Math.abs(diffDays), '{n} day ago', '{n} days ago');
 		return '';
 	}
 </script>
@@ -46,7 +47,7 @@
 		<div class="min-w-0">
 			<p class="eyebrow">
 				<Calendar class="h-3.5 w-3.5 text-[var(--color-ref-date)]" />
-				Date
+				{$t('Date')}
 				{#if getRelativeDate(dateStr)}
 					<span aria-hidden="true">·</span>
 					<span class="text-[var(--color-ref-date)]">{getRelativeDate(dateStr)}</span>
@@ -54,7 +55,7 @@
 			</p>
 			<h1 class="k-page-title">{formatDate(dateStr)}</h1>
 			<p class="k-page-subtitle">
-				{memories.length} note{memories.length === 1 ? '' : 's'} referencing this date
+				{$t.n(memories.length, '{n} note referencing this date', '{n} notes referencing this date')}
 			</p>
 		</div>
 	</header>
@@ -68,9 +69,9 @@
 	{:else}
 		<div class="k-empty">
 			<Calendar />
-			<p class="k-empty-title">Nothing on this date</p>
-			<p>Reference it as //{dateStr} in a note and it will show up here.</p>
-			<a href="/read" class="k-btn mt-2">All notes</a>
+			<p class="k-empty-title">{$t('Nothing on this date')}</p>
+			<p>{$t('Reference it as //{date} in a note and it will show up here.', { date: dateStr })}</p>
+			<a href="/read" class="k-btn mt-2">{$t('All notes')}</a>
 		</div>
 	{/if}
 </div>

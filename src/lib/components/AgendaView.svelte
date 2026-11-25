@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { groupDatesByPeriod, type DateWithEvents } from '$lib/db/store';
 	import EventCard from './EventCard.svelte';
+	import { t, msg } from '$lib/i18n';
 	import { Calendar, AlertCircle, Clock, CalendarDays, CalendarRange } from 'lucide-svelte';
 
 	interface Props {
@@ -20,13 +21,13 @@
 	// Group configs
 	// Icons stay faint; only Overdue (danger) and Today (accent) get color.
 	const groupConfig = {
-		overdue: { label: 'Overdue', icon: AlertCircle, tone: 'danger' },
-		today: { label: 'Today', icon: Clock, tone: 'accent' },
-		tomorrow: { label: 'Tomorrow', icon: Calendar, tone: '' },
-		thisWeek: { label: 'This week', icon: CalendarDays, tone: '' },
-		nextWeek: { label: 'Next week', icon: CalendarDays, tone: '' },
-		thisMonth: { label: 'This month', icon: CalendarRange, tone: '' },
-		later: { label: 'Later', icon: CalendarRange, tone: '' }
+		overdue: { label: msg('Overdue'), icon: AlertCircle, tone: 'danger' },
+		today: { label: msg('Today'), icon: Clock, tone: 'accent' },
+		tomorrow: { label: msg('Tomorrow'), icon: Calendar, tone: '' },
+		thisWeek: { label: msg('This week'), icon: CalendarDays, tone: '' },
+		nextWeek: { label: msg('Next week'), icon: CalendarDays, tone: '' },
+		thisMonth: { label: msg('This month'), icon: CalendarRange, tone: '' },
+		later: { label: msg('Later'), icon: CalendarRange, tone: '' }
 	};
 </script>
 
@@ -38,7 +39,7 @@
 			<section class="agenda-group">
 				<h3 class="k-section-title group-header {config.tone}">
 					<Icon class="h-3.5 w-3.5" />
-					{config.label}
+					{$t(config.label)}
 					<span class="group-count">{groupDates.length}</span>
 				</h3>
 				<ul class="group-items">
@@ -57,8 +58,8 @@
 	{#if dates.length === 0}
 		<div class="k-empty">
 			<Calendar />
-			<div class="k-empty-title">No dates yet</div>
-			<p>Type //YYYY-MM-DD in a note, or give a to-do a due date.</p>
+			<div class="k-empty-title">{$t('No dates yet')}</div>
+			<p>{$t('Type //YYYY-MM-DD in a note, or give a to-do a due date.')}</p>
 		</div>
 	{/if}
 </div>

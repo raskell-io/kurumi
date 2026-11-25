@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FIRST_STEPS, completedSteps, guides, type StepFacts } from '../guide';
+import { FIRST_STEPS, GUIDES, completedSteps, type StepFacts } from '../guide';
 
 const note = (over: Partial<StepFacts['notes'][number]> = {}): StepFacts['notes'][number] => ({
 	type: 'note',
@@ -54,16 +54,15 @@ describe('first steps', () => {
 describe('guides', () => {
 	it('each has steps, a button and a full guide that exists', async () => {
 		const { existsSync } = await import('node:fs');
-		const list = guides('⌘');
-		expect(new Set(list.map((g) => g.id)).size).toBe(list.length);
-		for (const guide of list) {
+		expect(new Set(GUIDES.map((g) => g.id)).size).toBe(GUIDES.length);
+		for (const guide of GUIDES) {
 			expect(guide.steps.length).toBeGreaterThan(1);
 			expect(guide.actions.length).toBeGreaterThan(0);
 			expect(existsSync(`docs/${guide.doc}`), `docs/${guide.doc}`).toBe(true);
 		}
 	});
 
-	it('names shortcuts the way this keyboard does', () => {
-		expect(guides('Ctrl+')[0].steps[0]).toContain('Ctrl+N');
+	it('leaves the shortcut modifier to be filled in where the step is shown', () => {
+		expect(GUIDES[0].steps[0]).toContain('{mod}N');
 	});
 });

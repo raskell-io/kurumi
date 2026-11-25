@@ -12,6 +12,7 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 import type { Node as PMNode } from '@milkdown/kit/prose/model';
 import { Selection, TextSelection, NodeSelection } from '@milkdown/kit/prose/state';
 import { canJoin, findWrapping, liftTarget } from '@milkdown/kit/prose/transform';
+import { msg } from '$lib/i18n';
 
 export type BlockKind =
 	| 'paragraph'
@@ -25,15 +26,15 @@ export type BlockKind =
 	| 'code';
 
 export const BLOCK_KINDS: { kind: BlockKind; label: string }[] = [
-	{ kind: 'paragraph', label: 'Text' },
-	{ kind: 'h1', label: 'Heading 1' },
-	{ kind: 'h2', label: 'Heading 2' },
-	{ kind: 'h3', label: 'Heading 3' },
-	{ kind: 'bullet', label: 'Bulleted list' },
-	{ kind: 'ordered', label: 'Numbered list' },
-	{ kind: 'task', label: 'To-do list' },
-	{ kind: 'quote', label: 'Quote' },
-	{ kind: 'code', label: 'Code' }
+	{ kind: 'paragraph', label: msg('Text') },
+	{ kind: 'h1', label: msg('Heading 1') },
+	{ kind: 'h2', label: msg('Heading 2') },
+	{ kind: 'h3', label: msg('Heading 3') },
+	{ kind: 'bullet', label: msg('Bulleted list') },
+	{ kind: 'ordered', label: msg('Numbered list') },
+	{ kind: 'task', label: msg('To-do list') },
+	{ kind: 'quote', label: msg('Quote') },
+	{ kind: 'code', label: msg('Code') }
 ];
 
 // The editor's markdown parser, registered per view by Editor.svelte, so

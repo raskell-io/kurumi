@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { importShared } from '$lib/incoming';
+import { t, msg } from '$lib/i18n';
 	import { takeAll, type SharedPayload } from '$lib/pwa';
 	import {
 		memoryObjects,
@@ -68,6 +69,7 @@
 		LifeBuoy
 	} from 'lucide-svelte';
 	import FirstSteps from '$lib/components/FirstSteps.svelte';
+	import StorageNotice from '$lib/components/StorageNotice.svelte';
 	import { isSyncConfigured } from '$lib/sync';
 	import { deviceDialog } from '$lib/sync/devices';
 	import {
@@ -182,7 +184,7 @@
 	// Checkboxes in notes are to-dos themselves (note-tasks.ts) unless that's off on this device.
 	const noteTasksAreTodos = noteTasksEnabled();
 	let noteTasks = $derived(noteTasksAreTodos ? [] : openNoteTasks($memoryObjects));
-	let noteTitles = $derived(new Map($memoryObjects.map((m) => [m.id, m.title || 'Untitled'])));
+	let noteTitles = $derived(new Map($memoryObjects.map((m) => [m.id, m.title || $t('Untitled')])));
 	// Show up to 5 action items (7 when note tasks are among them) and fill the card to 7 rows with note tasks.
 	let shownItems = $derived(openItems.slice(0, noteTasksAreTodos ? 7 : 5));
 	let shownNoteTasks = $derived(noteTasks.slice(0, Math.max(0, 7 - shownItems.length)));
@@ -190,9 +192,9 @@
 	let moreTasks = $derived(noteTasks.length - shownNoteTasks.length);
 	let todoSummary = $derived(
 		[
-			overdueCount && `${overdueCount} overdue`,
-			dueTodayCount && `${dueTodayCount} due today`,
-			inProgressCount && `${inProgressCount} in progress`
+			overdueCount && $t('{n} overdue', { n: overdueCount }),
+			dueTodayCount && $t('{n} due today', { n: dueTodayCount }),
+			inProgressCount && $t('{n} in progress', { n: inProgressCount })
 		]
 			.filter(Boolean)
 			.join(' · ')
@@ -204,7 +206,7 @@
 		const previous = item.status;
 		if (item.recurrence !== 'none') completeRecurring(item.id);
 		else updateActionItemStatus(item.id, 'done');
-		pushUndo({ label: `Completed “${item.text}”`, undo: () => updateActionItemStatus(item.id, previous) });
+		pushUndo({ label: $t('Completed “{text}”', { text: item.text }), undo: () => updateActionItemStatus(item.id, previous) });
 	}
 
 	function completeNoteTask(task: NoteTask) {
@@ -215,7 +217,7 @@
 		if (after === null) return;
 		updateMemoryObject(memory.id, { bodyMarkdown: after });
 		pushUndo({
-			label: `Checked “${task.text}”`,
+			label: $t('Checked “{text}”', { text: task.text }),
 			undo: () => updateMemoryObject(memory.id, { bodyMarkdown: before })
 		});
 	}
@@ -238,7 +240,7 @@
 			const id = await generateDailyDigest();
 			if (id) goto(`/memory/${id}`);
 		} catch (err) {
-			askError = err instanceof Error ? err.message : 'Digest generation failed';
+			askError = err instanceof Error ? err.message : $t('Digest generation failed');
 		} finally {
 			generatingDigest = false;
 		}
@@ -311,7 +313,7 @@
 			recorderHandle = await startPushToTalk();
 			recording = true;
 		} catch (err) {
-			askError = err instanceof Error ? err.message : 'Microphone unavailable';
+			askError = err instanceof Error ? err.message : $t('Microphone unavailable');
 		}
 	}
 
@@ -323,13 +325,13 @@
 			const blob = await recorderHandle.stop();
 			recorderHandle = null;
 			const provider = inferenceRouter.findProvider((c) => c.supportsTranscribe);
-			if (!provider) throw new Error('No transcription provider configured');
+			if (!provider) throw new Error($t('No transcription provider configured'));
 			const result = await provider.transcribe({
 				audio: blob,
 				mimeType: blob.type || 'audio/webm'
 			});
 			if (!result.ok || !result.value) {
-				throw new Error(result.error || 'Transcription failed');
+				throw new Error(result.error || $t('Transcription failed'));
 			}
 			question = result.value.text.trim();
 			transcribing = false;
@@ -337,7 +339,7 @@
 				await handleAsk();
 			}
 		} catch (err) {
-			askError = err instanceof Error ? err.message : 'Voice capture failed';
+			askError = err instanceof Error ? err.message : $t('Voice capture failed');
 			transcribing = false;
 			recorderHandle = null;
 		}
@@ -429,7 +431,7 @@
 				askError = result.error;
 			}
 		} catch (err) {
-			askError = err instanceof Error ? err.message : 'Failed to ask Kurumi';
+			askError = err instanceof Error ? err.message : $t('Failed to ask Kurumi');
 		} finally {
 			asking = false;
 		}
@@ -480,7 +482,7 @@
 			const n = parseInt(numStr, 10);
 			const memory = candidates[n - 1];
 			if (!memory) return match;
-			const title = escapeAttr(memory.title || 'Untitled');
+			const title = escapeAttr(memory.title || $t('Untitled'));
 			return `<sup><a href="/memory/${memory.id}" class="ask-citation" title="${title}">[${n}]</a></sup>`;
 		});
 	}
@@ -488,18 +490,18 @@
 	const modKey = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
 	const tips = [
-		{ icon: '[[', text: 'Link notes by typing [[ and a title' },
-		{ icon: '#', text: 'Add #tags and @people as you write' },
-		{ icon: '/', text: 'Type / in a note for blocks and commands' },
-		{ icon: `${modKey}K`, text: 'Search and jump anywhere' }
+		{ icon: '[[', text: msg('Link notes by typing [[ and a title') },
+		{ icon: '#', text: msg('Add #tags and @people as you write') },
+		{ icon: '/', text: msg('Type / in a note for blocks and commands') },
+		{ icon: `${modKey}K`, text: msg('Search and jump anywhere') }
 	];
 
 	const greeting = (() => {
 		const hour = new Date().getHours();
-		if (hour < 5) return 'Good evening';
-		if (hour < 12) return 'Good morning';
-		if (hour < 18) return 'Good afternoon';
-		return 'Good evening';
+		if (hour < 5) return msg('Good evening');
+		if (hour < 12) return msg('Good morning');
+		if (hour < 18) return msg('Good afternoon');
+		return msg('Good evening');
 	})();
 	const todayLabel = formatDayLong(new Date());
 </script>
@@ -509,35 +511,35 @@
 		<!-- Empty-vault welcome state -->
 		<div class="flex flex-col items-center pt-[8vh] text-center">
 			<img src="/icon-512.avif" alt="" class="mb-6 h-16 w-16 rounded-2xl" />
-			<h1 class="mb-2 text-2xl font-semibold tracking-tight text-[var(--color-text)] md:text-3xl">Welcome to Kurumi</h1>
-			<p class="mb-8 text-[var(--color-text-muted)]">A quiet place to offload a thought — and find it again.</p>
+			<h1 class="mb-2 text-2xl font-semibold tracking-tight text-[var(--color-text)] md:text-3xl">{$t('Welcome to Kurumi')}</h1>
+			<p class="mb-8 text-[var(--color-text-muted)]">{$t('A quiet place to offload a thought — and find it again.')}</p>
 
 			<button type="button" onclick={handleNewNote} class="k-btn k-btn-primary">
 				<Plus class="h-4 w-4" />
-				Create your first note
+				{$t('Create your first note')}
 				<span class="desktop-only ml-1 text-xs opacity-70">{modKey}N</span>
 			</button>
 			<button type="button" onclick={exploreExample} class="k-btn k-btn-ghost mt-3">
 				<Compass class="h-4 w-4" />
-				Or explore an example first
+				{$t('Or explore an example first')}
 			</button>
 			{#if !isSyncConfigured()}
 				<button type="button" onclick={() => deviceDialog.set('connect')} class="k-btn k-btn-ghost mt-1">
 					<Smartphone class="h-4 w-4" />
-					Already use Kurumi? Connect this device
+					{$t('Already use Kurumi? Connect this device')}
 				</button>
 			{/if}
 
 			<a href="/help" class="k-btn k-btn-ghost mt-1 no-underline">
 				<LifeBuoy class="h-4 w-4" />
-				New here? The two-minute guide
+				{$t('New here? The two-minute guide')}
 			</a>
 
 			<ul class="mx-auto mt-12 w-full max-w-sm divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] text-left">
 				{#each tips as tip}
 					<li class="flex items-center gap-3 px-4 py-3">
 						<span class="k-kbd min-w-8 justify-center !text-xs !text-[var(--color-text-muted)]">{tip.icon}</span>
-						<span class="text-sm text-[var(--color-text-muted)]">{tip.text}</span>
+						<span class="text-sm text-[var(--color-text-muted)]">{$t(tip.text)}</span>
 					</li>
 				{/each}
 			</ul>
@@ -545,11 +547,11 @@
 	{:else}
 		<header class="mb-8">
 			<p class="text-sm text-[var(--color-text-faint)]">{todayLabel}</p>
-			<h1 class="mt-1 text-2xl font-semibold tracking-tight text-[var(--color-text)] md:text-[1.75rem]">{greeting}</h1>
+			<h1 class="mt-1 text-2xl font-semibold tracking-tight text-[var(--color-text)] md:text-[1.75rem]">{$t(greeting)}</h1>
 		</header>
 
 		<!-- Capture: quick thought, new note, voice, meeting, today -->
-		<section class="capture mb-6" class:hidden={!$currentVaultCaps.createNotes} aria-label="Capture">
+		<section class="capture mb-6" class:hidden={!$currentVaultCaps.createNotes} aria-label={$t('Capture')}>
 			<div class="capture-box">
 				<input
 					bind:value={captureText}
@@ -561,37 +563,40 @@
 					}}
 					type="text"
 					class="capture-input"
-					placeholder="Capture a thought…"
-					aria-label="Capture a thought"
+					placeholder={$t('Capture a thought…')}
+					aria-label={$t('Capture a thought')}
 				/>
 				{#if captureText.trim()}
-					<span class="hidden shrink-0 text-xs text-[var(--color-text-faint)] sm:inline">↵ save · {modKey}↵ open</span>
+					<span class="hidden shrink-0 text-xs text-[var(--color-text-faint)] sm:inline">{$t('↵ save · {key}↵ open', { key: modKey })}</span>
 				{/if}
 			</div>
 			{#if captured}
 				<p class="mt-2 flex items-center gap-2 text-xs text-[var(--color-text-muted)]" role="status">
-					<span class="k-badge k-badge-success">Saved</span>
+					<span class="k-badge k-badge-success">{$t('Saved')}</span>
 					<span class="truncate">{captured.title}</span>
-					<a href="/memory/{captured.id}" class="shrink-0 text-[var(--color-accent)]">Open</a>
+					<a href="/memory/{captured.id}" class="shrink-0 text-[var(--color-accent)]">{$t('Open')}</a>
 				</p>
 			{/if}
 			<div class="capture-actions">
 				<button type="button" onclick={handleNewNote} class="capture-primary">
 					<Plus class="h-5 w-5" />
-					<span class="flex-1 text-left">New note</span>
+					<span class="flex-1 text-left">{$t('New note')}</span>
 					<span class="desktop-only text-xs opacity-70">{modKey}N</span>
 				</button>
 				<button type="button" onclick={() => triggerVoiceCapture.set(true)} class="capture-secondary">
-					<Mic class="h-4 w-4" /> Voice memo
+					<Mic class="h-4 w-4" /> {$t('Voice memo')}
 				</button>
 				<button type="button" onclick={() => triggerMeetingCapture.set(true)} class="capture-secondary">
-					<Users class="h-4 w-4" /> Meeting
+					<Users class="h-4 w-4" /> {$t('Meeting')}
 				</button>
 				<a href="/daily" class="capture-secondary">
-					<CalendarDays class="h-4 w-4" /> Today's note
+					<CalendarDays class="h-4 w-4" /> {$t("Today's note")}
 				</a>
 			</div>
 		</section>
+
+		<!-- These notes exist only here, where they are easily erased: say so -->
+		<div class="mb-6 empty:hidden"><StorageNotice /></div>
 
 		<!-- Newcomers: what to try, until it's done or put away -->
 		<div class="mb-6"><FirstSteps dismissible /></div>
@@ -602,13 +607,13 @@
 				<div class="mb-1 flex items-center justify-between gap-3">
 					<h2 id="todo-title" class="!m-0 flex items-center gap-2 text-sm font-semibold text-[var(--color-text)]">
 						<ListTodo class="h-4 w-4 text-[var(--color-accent)]" />
-						To-dos
+						{$t('To-dos')}
 						<span class="rounded-full bg-[var(--color-bg)] px-2 text-xs font-normal tabular-nums text-[var(--color-text-muted)]">
 							{openItems.length + noteTasks.length}
 						</span>
 					</h2>
 					<a href="/actions" class="inline-flex shrink-0 items-center text-xs text-[var(--color-text-muted)] hover:text-[var(--color-accent)]">
-						All to-dos →
+						{$t('All to-dos →')}
 					</a>
 				</div>
 				{#if todoSummary}
@@ -619,16 +624,16 @@
 				<ul class="space-y-0.5">
 					{#each shownItems as item (item.id)}
 						<li class="todo-row">
-							<DoneToggle class="todo-check" onclick={() => completeItem(item)} label="Mark “{item.text}” done" />
+							<DoneToggle class="todo-check" onclick={() => completeItem(item)} label={$t('Mark “{text}” done', { text: item.text })} />
 							<span class="min-w-0 flex-1 truncate text-[var(--color-text)]">{item.text}</span>
 							{#if item.id.startsWith('nt-') && item.memoryObjectId && noteTitles.has(item.memoryObjectId)}
 								{@const noteTitle = noteTitles.get(item.memoryObjectId)}
-								<a href="/memory/{item.memoryObjectId}" class="todo-source" title="Open “{noteTitle}”">
+								<a href="/memory/{item.memoryObjectId}" class="todo-source" title={$t('Open “{title}”', { title: noteTitle ?? '' })}>
 									<NotebookText class="h-3 w-3" /><span class="truncate">{noteTitle}</span>
 								</a>
 							{/if}
 							{#if item.status === 'in_progress'}
-								<span class="shrink-0 text-xs text-[var(--color-accent)]">In progress</span>
+								<span class="shrink-0 text-xs text-[var(--color-accent)]">{$t('In progress')}</span>
 							{/if}
 							{#if item.dueDate}
 								<DueChip date={item.dueDate} {today} />
@@ -637,9 +642,9 @@
 					{/each}
 					{#each shownNoteTasks as task (task.memoryId + ':' + task.line)}
 						<li class="todo-row">
-							<DoneToggle class="todo-check" onclick={() => completeNoteTask(task)} label="Check “{task.text}”" />
+							<DoneToggle class="todo-check" onclick={() => completeNoteTask(task)} label={$t('Check “{text}”', { text: task.text })} />
 							<span class="min-w-0 flex-1 truncate text-[var(--color-text)]">{task.text}</span>
-							<a href="/memory/{task.memoryId}" class="todo-source" title="Open “{task.noteTitle}”">
+							<a href="/memory/{task.memoryId}" class="todo-source" title={$t('Open “{title}”', { title: task.noteTitle })}>
 								<NotebookText class="h-3 w-3" /><span class="truncate">{task.noteTitle}</span>
 							</a>
 						</li>
@@ -647,9 +652,9 @@
 				</ul>
 				{#if moreItems > 0 || moreTasks > 0}
 					<p class="mt-2 text-xs text-[var(--color-text-faint)]">
-						{#if moreItems > 0}<a href="/actions" class="hover:text-[var(--color-accent)]">{moreItems} more {moreItems === 1 ? 'to-do' : 'to-dos'}</a>{/if}
+						{#if moreItems > 0}<a href="/actions" class="hover:text-[var(--color-accent)]">{$t.n(moreItems, '{n} more to-do', '{n} more to-dos')}</a>{/if}
 						{#if moreItems > 0 && moreTasks > 0} · {/if}
-						{#if moreTasks > 0}{moreTasks} more in your notes{/if}
+						{#if moreTasks > 0}{$t('{n} more in your notes', { n: moreTasks })}{/if}
 					</p>
 				{/if}
 			</section>
@@ -659,10 +664,10 @@
 		{#if waitingCount > 0 || openQuestionCount > 0 || nextMeeting}
 			<div class="work-strip mb-6">
 				{#if waitingCount > 0}
-					<a href="/actions?filter=waiting"><UserRoundCheck class="h-3.5 w-3.5" /> Waiting for · {waitingCount}</a>
+					<a href="/actions?filter=waiting"><UserRoundCheck class="h-3.5 w-3.5" /> {$t('Waiting for · {n}', { n: waitingCount })}</a>
 				{/if}
 				{#if openQuestionCount > 0}
-					<a href="/questions"><HelpCircle class="h-3.5 w-3.5" /> Open questions · {openQuestionCount}</a>
+					<a href="/questions"><HelpCircle class="h-3.5 w-3.5" /> {$t('Open questions · {n}', { n: openQuestionCount })}</a>
 				{/if}
 				{#if nextMeeting}
 					{@const due = dueInfo(nextMeeting.date, true, today)}
@@ -680,10 +685,9 @@
 			>
 				<Bell class="h-4 w-4 text-[var(--color-warn)]" />
 				<span class="flex-1">
-					{pendingProposalsCount} suggested reminder{pendingProposalsCount === 1 ? '' : 's'}
-					to review
+					{$t.n(pendingProposalsCount, '{n} suggested reminder to review', '{n} suggested reminders to review')}
 				</span>
-				<span class="text-xs text-[var(--color-text-muted)]">Review →</span>
+				<span class="text-xs text-[var(--color-text-muted)]">{$t('Review →')}</span>
 			</a>
 		{/if}
 
@@ -710,10 +714,10 @@
 					>
 						{#if generatingDigest}
 							<div class="h-4 w-4 animate-spin rounded-full border-2 border-[var(--color-accent)] border-t-transparent"></div>
-							Generating daily digest...
+							{$t('Generating daily digest...')}
 						{:else}
 							<Sparkles class="h-4 w-4" />
-							Generate daily digest
+							{$t('Generate daily digest')}
 						{/if}
 					</button>
 				{/if}
@@ -725,7 +729,7 @@
 			<div class="mb-3 flex items-center justify-between gap-2">
 				<div class="flex items-center gap-2">
 					<Sparkles class="h-4 w-4 text-[var(--color-accent)]" />
-					<h2 class="text-sm font-semibold text-[var(--color-text)]">Ask Kurumi</h2>
+					<h2 class="text-sm font-semibold text-[var(--color-text)]">{$t('Ask Kurumi')}</h2>
 				</div>
 				<div class="flex items-center gap-1.5">
 					{#if aiAvailable}
@@ -733,10 +737,10 @@
 							type="button"
 							onclick={() => (showRealtimePanel = true)}
 							class="voice-toggle flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-2.5 py-1 text-xs text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
-							title="Open realtime voice session"
+							title={$t('Open realtime voice session')}
 						>
 							<Radio class="h-3.5 w-3.5" />
-							Realtime
+							{$t('Realtime')}
 						</button>
 					{/if}
 					{#if aiAvailable && (ttsAvailable || transcribeAvailable)}
@@ -745,10 +749,10 @@
 							onclick={handleVoiceToggle}
 							class="voice-toggle flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors"
 							class:voice-toggle-on={voiceMode}
-							title={voiceMode ? 'Disable voice mode' : 'Enable voice mode (push-to-talk + spoken answers)'}
+							title={voiceMode ? $t('Disable voice mode') : $t('Enable voice mode (push-to-talk + spoken answers)')}
 						>
 							<Mic class="h-3.5 w-3.5" />
-							Voice {voiceMode ? 'on' : 'off'}
+							{voiceMode ? $t('Voice on') : $t('Voice off')}
 						</button>
 					{/if}
 				</div>
@@ -767,12 +771,12 @@
 						bind:value={question}
 						onkeydown={handleAskKeydown}
 						placeholder={recording
-							? 'Listening…'
+							? $t('Listening…')
 							: transcribing
-							? 'Transcribing…'
+							? $t('Transcribing…')
 							: turns.length > 0
-							? 'Follow up on this conversation…'
-							: 'Ask anything · try tag:work or person:alice'}
+							? $t('Follow up on this conversation…')
+							: $t('Ask anything · try tag:work or person:alice')}
 						disabled={asking || recording || transcribing}
 						class="ask-input w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3.5 pr-24 text-[0.9375rem] text-[var(--color-text)] placeholder-[var(--color-text-faint)] shadow-[var(--shadow-sm)] outline-none disabled:opacity-50"
 					/>
@@ -791,8 +795,8 @@
 								class:animate-pulse={recording}
 								class:bg-[var(--color-border)]={!recording}
 								class:text-[var(--color-text)]={!recording}
-								aria-label={recording ? 'Release to send' : 'Hold to talk'}
-								title="Hold to talk"
+								aria-label={recording ? $t('Release to send') : $t('Hold to talk')}
+								title={$t('Hold to talk')}
 							>
 								<Mic class="h-4 w-4" />
 							</button>
@@ -801,7 +805,7 @@
 							type="submit"
 							disabled={!question.trim() || asking || recording || transcribing}
 							class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-accent)] text-[var(--color-on-accent)] transition-all hover:bg-[var(--color-accent-hover)] disabled:bg-transparent disabled:text-[var(--color-text-faint)]"
-							aria-label="Ask"
+							aria-label={$t('Ask')}
 						>
 							{#if asking}
 								<div class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
@@ -814,7 +818,7 @@
 
 				{#if hasActiveFilters}
 					<div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-						<span class="text-[var(--color-text-muted)]">Filters:</span>
+						<span class="text-[var(--color-text-muted)]">{$t('Filters:')}</span>
 						{#each parsedQuestion.filters.tag as tag}
 							<span class="filter-chip">#{tag}</span>
 						{/each}
@@ -842,7 +846,7 @@
 				{#if asking}
 					<div class="mt-4 flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-4 text-sm text-[var(--color-text-muted)]">
 						<div class="h-4 w-4 animate-spin rounded-full border-2 border-[var(--color-accent)] border-t-transparent"></div>
-						Searching your notes and thinking…
+						{$t('Searching your notes and thinking…')}
 					</div>
 				{/if}
 
@@ -860,7 +864,7 @@
 								<!-- Question bubble -->
 								<div class="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-4 py-3 text-sm text-[var(--color-text)]">
 									<div class="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-										You asked
+										{$t('You asked')}
 									</div>
 									{turn.question}
 								</div>
@@ -874,7 +878,7 @@
 									</div>
 									<div class="mt-3 flex items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
 										<span>
-											{turn.result.candidates.length} notes searched · {turn.result.citations.length} cited
+											{$t.n(turn.result.candidates.length, '{n} note searched · {cited} cited', '{n} notes searched · {cited} cited', { cited: turn.result.citations.length })}
 										</span>
 										{#if ttsAvailable}
 											{#if speaking && idx === turns.length - 1}
@@ -882,10 +886,10 @@
 													type="button"
 													onclick={handleStopSpeaking}
 													class="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 hover:bg-[var(--color-bg-secondary)]"
-													title="Stop playback"
+													title={$t('Stop playback')}
 												>
 													<VolumeX class="h-3 w-3" />
-													Stop
+													{$t('Stop')}
 												</button>
 											{:else}
 												<button
@@ -893,10 +897,10 @@
 													onclick={() => handleSpeak(turn.result.answer)}
 													disabled={speaking}
 													class="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 hover:bg-[var(--color-bg-secondary)] disabled:opacity-50"
-													title="Speak answer"
+													title={$t('Speak answer')}
 												>
 													<Volume2 class="h-3 w-3" />
-													Speak
+													{$t('Speak')}
 												</button>
 											{/if}
 										{/if}
@@ -907,7 +911,7 @@
 								{#if turn.result.citations.length > 0}
 									<div>
 										<p class="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-											Sources
+											{$t('Sources')}
 										</p>
 										<div class="space-y-2">
 											{#each turn.result.citations as memory (memory.id)}
@@ -916,7 +920,7 @@
 													class="block rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-3 transition-colors hover:border-[var(--color-accent)]"
 												>
 													<div class="font-medium text-[var(--color-text)]">
-														{memory.title || 'Untitled'}
+														{memory.title || $t('Untitled')}
 													</div>
 													<div class="mt-1 truncate text-sm text-[var(--color-text-muted)]">
 														{memoryPreview(
@@ -938,7 +942,7 @@
 								class="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-3 py-1.5 text-xs text-[var(--color-text-muted)] hover:bg-[var(--color-hover)] hover:text-[var(--color-text)]"
 							>
 								<RotateCcw class="h-3 w-3" />
-								Clear conversation
+								{$t('Clear conversation')}
 							</button>
 						</div>
 					</div>
@@ -948,19 +952,19 @@
 				     the one that keeps everything on this device first. -->
 				<div class="ask-intro">
 					<p class="text-sm text-[var(--color-text)]">
-						Ask a question in your own words and get an answer from your notes, with links to the notes it used.
+						{$t('Ask a question in your own words and get an answer from your notes, with links to the notes it used.')}
 					</p>
 					<p class="mt-1 text-xs text-[var(--color-text-muted)]">
-						It needs an AI model: one that runs on this device, or an AI service you have an account with.
+						{$t('It needs an AI model: one that runs on this device, or an AI service you have an account with.')}
 					</p>
 					<div class="mt-3 flex flex-wrap gap-2">
 						<a href="/settings/local-ai" class="k-btn">
 							<Cpu class="h-4 w-4" />
-							Use a model on this device
+							{$t('Use a model on this device')}
 						</a>
 						<a href="/settings/ai" class="k-btn k-btn-ghost">
 							<KeyRound class="h-4 w-4" />
-							Connect an AI service
+							{$t('Connect an AI service')}
 						</a>
 					</div>
 				</div>
@@ -971,7 +975,7 @@
 		{#if recentMemories.length > 0}
 			<section>
 				<div class="mb-1 flex items-center justify-between px-2">
-					<h2 class="text-xs font-semibold text-[var(--color-text-faint)]">Recent</h2>
+					<h2 class="text-xs font-semibold text-[var(--color-text-faint)]">{$t('Recent')}</h2>
 				</div>
 				<ul>
 					{#each recentMemories as memory (memory.id)}
@@ -982,7 +986,7 @@
 							>
 								<FileText class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
 								<span class="min-w-0 flex-1 truncate text-sm text-[var(--color-text)]">
-									{memory.title || 'Untitled'}
+									{memory.title || $t('Untitled')}
 								</span>
 								<span class="flex shrink-0 items-center gap-1 text-xs tabular-nums text-[var(--color-text-faint)]">
 									{formatRelative(memory.updatedAt)}

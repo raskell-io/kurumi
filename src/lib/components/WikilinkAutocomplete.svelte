@@ -3,6 +3,7 @@
 	import { NotebookText, Heading } from 'lucide-svelte';
 	import { headingsOf } from '$lib/wikilinks';
 	import { placePopup } from '$lib/editor/datePeopleAutocomplete';
+	import { t } from '$lib/i18n';
 
 	interface Props {
 		currentFolderId: string | null;
@@ -103,7 +104,7 @@
 			return headingsOf(headingNote.bodyMarkdown)
 				.filter((h) => h.text.toLowerCase().includes(q))
 				.slice(0, 10)
-				.map((h, i) => ({ id: `${i}:${h.text}`, title: h.text, sub: `Heading ${h.level}`, value: `${title}#${h.text}`, heading: true, sameFolder: false }));
+				.map((h, i) => ({ id: `${i}:${h.text}`, title: h.text, sub: $t('Heading {level}', { level: h.level }), value: `${title}#${h.text}`, heading: true, sameFolder: false }));
 		}
 		// In a linked folder a link names a note by its key and shows its title.
 		const links = vaultLinkResolver($memoryObjects);
@@ -114,7 +115,7 @@
 		};
 		return filteredNotes.map((n) => ({
 			id: n.id,
-			title: n.title || 'Untitled',
+			title: n.title || $t('Untitled'),
 			sub: getFolderName(n.folderId),
 			value: linkTo(n),
 			heading: false,
@@ -179,10 +180,10 @@
 	bind:offsetWidth={popupWidth}
 	bind:offsetHeight={popupHeight}
 	role="listbox"
-	aria-label="Link to note"
+	aria-label={$t('Link to note')}
 >
 	<div class="header">
-		<span>{headingNote ? `Heading in ${headingNote.title || 'Untitled'}` : 'Link to note'}</span>
+		<span>{headingNote ? $t('Heading in {title}', { title: headingNote.title || $t('Untitled') }) : $t('Link to note')}</span>
 		{#if query.trim()}
 			<span class="query">· {query}</span>
 		{/if}
@@ -192,9 +193,9 @@
 		{#if items.length === 0}
 			<div class="empty">
 				{#if query.trim()}
-					<span>Press Enter to link to "{query.trim()}"</span>
+					<span>{$t('Press Enter to link to "{query}"', { query: query.trim() })}</span>
 				{:else}
-					<span>No notes found</span>
+					<span>{$t('No notes found')}</span>
 				{/if}
 			</div>
 		{:else}
@@ -224,7 +225,7 @@
 						{/if}
 					</div>
 					{#if item.sameFolder}
-						<span class="same-folder-badge">Same folder</span>
+						<span class="same-folder-badge">{$t('Same folder')}</span>
 					{/if}
 				</button>
 			{/each}
@@ -232,9 +233,9 @@
 	</div>
 
 	<div class="footer">
-		<span><kbd>↑↓</kbd> navigate</span>
-		<span><kbd>↵</kbd> link</span>
-		<span><kbd>esc</kbd> dismiss</span>
+		<span><kbd>↑↓</kbd> {$t('navigate')}</span>
+		<span><kbd>↵</kbd> {$t('link')}</span>
+		<span><kbd>esc</kbd> {$t('dismiss')}</span>
 	</div>
 </div>
 

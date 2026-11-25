@@ -19,6 +19,7 @@
 	import { CADENCE_LABELS, meetingsOf, nextMeetingDate } from '$lib/meetings';
 	import { dueInfo } from '$lib/utils/due';
 	import QuickAdd from '$lib/components/QuickAdd.svelte';
+	import { t } from '$lib/i18n';
 	import { ChevronLeft, Play, X, NotebookText, Trash2, ListChecks } from 'lucide-svelte';
 
 	const today = todayIso();
@@ -38,27 +39,27 @@
 	function remove() {
 		if (!series) return;
 		const snapshot = deleteRecord<MeetingSeries>('meetingSeries', series.id);
-		if (snapshot) pushUndo({ label: `Deleted “${snapshot.name}”`, undo: () => restoreRecord('meetingSeries', snapshot) });
+		if (snapshot) pushUndo({ label: $t('Deleted “{name}”', { name: snapshot.name }), undo: () => restoreRecord('meetingSeries', snapshot) });
 		goto('/meetings');
 	}
 </script>
 
 <svelte:head>
-	<title>{series?.name ?? 'Meeting'} - Kurumi</title>
+	<title>{series?.name ?? $t('Meeting')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<a href="/meetings" class="mb-3 inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)] no-underline hover:text-[var(--color-text)]">
-		<ChevronLeft class="h-4 w-4" /> Meetings
+		<ChevronLeft class="h-4 w-4" /> {$t('Meetings')}
 	</a>
 
 	{#if !series}
-		<div class="k-empty"><p class="k-empty-title">Meeting not found</p></div>
+		<div class="k-empty"><p class="k-empty-title">{$t('Meeting not found')}</p></div>
 	{:else}
 		<input
 			class="series-title"
 			value={series.name}
-			aria-label="Meeting name"
+			aria-label={$t('Meeting name')}
 			onchange={(e) => {
 				const v = (e.currentTarget as HTMLInputElement).value.trim();
 				if (v) updateMeetingSeries(series!.id, { name: v });
@@ -67,24 +68,24 @@
 
 		<div class="series-props">
 			<label>
-				<span>People</span>
+				<span>{$t('People')}</span>
 				<input
 					class="k-input !h-8"
 					value={series.people.join(', ')}
-					placeholder="Comma separated"
+					placeholder={$t('Comma separated')}
 					onchange={(e) => updateMeetingSeries(series!.id, { people: (e.currentTarget as HTMLInputElement).value.split(',').map((p) => p.trim()).filter(Boolean) })}
 				/>
 			</label>
 			<label>
-				<span>How often</span>
+				<span>{$t('How often')}</span>
 				<select class="k-input !h-8 !py-0" value={series.cadence} onchange={(e) => updateMeetingSeries(series!.id, { cadence: (e.currentTarget as HTMLSelectElement).value as MeetingCadence })}>
-					{#each Object.entries(CADENCE_LABELS) as [value, label] (value)}<option {value}>{label}</option>{/each}
+					{#each Object.entries(CADENCE_LABELS) as [value, label] (value)}<option {value}>{$t(label)}</option>{/each}
 				</select>
 			</label>
 			<label>
-				<span>Project</span>
+				<span>{$t('Project')}</span>
 				<select class="k-input !h-8 !py-0" value={series.projectId ?? ''} onchange={(e) => updateMeetingSeries(series!.id, { projectId: (e.currentTarget as HTMLSelectElement).value || null })}>
-					<option value="">None</option>
+					<option value="">{$t('None')}</option>
 					{#each $projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 				</select>
 			</label>
@@ -92,49 +93,51 @@
 
 		<div class="my-5 flex flex-wrap items-center gap-3">
 			{#if todaysMeeting}
-				<a href="/memory/{todaysMeeting.id}" class="k-btn k-btn-primary no-underline"><NotebookText class="h-4 w-4" /> Open today's meeting</a>
-				<button class="k-btn" onclick={start}><Play class="h-4 w-4" /> Start another</button>
+				<a href="/memory/{todaysMeeting.id}" class="k-btn k-btn-primary no-underline"><NotebookText class="h-4 w-4" /> {$t("Open today's meeting")}</a>
+				<button class="k-btn" onclick={start}><Play class="h-4 w-4" /> {$t('Start another')}</button>
 			{:else}
-				<button class="k-btn k-btn-primary" onclick={start}><Play class="h-4 w-4" /> Start meeting</button>
+				<button class="k-btn k-btn-primary" onclick={start}><Play class="h-4 w-4" /> {$t('Start meeting')}</button>
 			{/if}
 			<span class="text-sm text-[var(--color-text-muted)]">
-				{#if due}Next one {due.label === 'Today' ? 'is today' : due.tone === 'danger' ? `was due ${due.label}` : `is ${due.label}`}{:else if meetings.length === 0}Not held yet{/if}
+				{#if due}{due.label === $t('Today') ? $t('Next one is today') : due.tone === 'danger' ? $t('Next one was due {when}', { when: due.label }) : $t('Next one is {when}', { when: due.label })}{:else if meetings.length === 0}{$t('Not held yet')}{/if}
 			</span>
 		</div>
 		<p class="-mt-3 mb-4 text-xs text-[var(--color-text-faint)]">
-			Starting creates today's note with the agenda below, plus open to-dos and questions for {series.people.length ? series.people.join(', ') : 'its people'}{series.projectId ? ' and the project' : ''}.
+			{series.projectId
+				? $t("Starting creates today's note with the agenda below, plus open to-dos and questions for {who} and the project.", { who: series.people.length ? series.people.join(', ') : $t('its people') })
+				: $t("Starting creates today's note with the agenda below, plus open to-dos and questions for {who}.", { who: series.people.length ? series.people.join(', ') : $t('its people') })}
 		</p>
 
-		<h2 class="k-section-title"><ListChecks class="h-3.5 w-3.5" /> Agenda for next time <span class="font-normal tabular-nums">{openAgenda.length}</span></h2>
+		<h2 class="k-section-title"><ListChecks class="h-3.5 w-3.5" /> {$t('Agenda for next time')} <span class="font-normal tabular-nums">{openAgenda.length}</span></h2>
 		<div class="k-card p-1">
 			{#each openAgenda as item (item.id)}
 				<div class="k-row group">
 					<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-text-faint)]"></span>
 					<span class="min-w-0 flex-1">{item.text}</span>
-					<button class="k-icon-btn opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onclick={() => removeAgendaItem(series!.id, item.id)} aria-label="Remove “{item.text}”"><X class="h-3.5 w-3.5" /></button>
+					<button class="k-icon-btn opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onclick={() => removeAgendaItem(series!.id, item.id)} aria-label={$t('Remove “{text}”', { text: item.text })}><X class="h-3.5 w-3.5" /></button>
 				</div>
 			{/each}
-			<QuickAdd placeholder="Add something to discuss…" onAdd={(text) => addAgendaItem(series!.id, text)} />
+			<QuickAdd placeholder={$t('Add something to discuss…')} onAdd={(text) => addAgendaItem(series!.id, text)} />
 		</div>
 
-		<h2 class="k-section-title"><NotebookText class="h-3.5 w-3.5" /> Past meetings <span class="font-normal tabular-nums">{meetings.length}</span></h2>
+		<h2 class="k-section-title"><NotebookText class="h-3.5 w-3.5" /> {$t('Past meetings')} <span class="font-normal tabular-nums">{meetings.length}</span></h2>
 		{#if meetings.length}
 			<div class="k-card p-1">
 				{#each meetings as m (m.id)}
 					{@const discussed = series.agenda.filter((a) => a.meetingId === m.id).length}
 					<a href="/memory/{m.id}" class="k-row">
-						<span class="min-w-0 flex-1 truncate">{m.title || 'Untitled'}</span>
-						<span class="text-xs text-[var(--color-text-faint)]">{discussed} {discussed === 1 ? 'thing' : 'things'} on the agenda</span>
+						<span class="min-w-0 flex-1 truncate">{m.title || $t('Untitled')}</span>
+						<span class="text-xs text-[var(--color-text-faint)]">{$t.n(discussed, '{n} thing on the agenda', '{n} things on the agenda')}</span>
 					</a>
 				{/each}
 			</div>
 		{:else}
-			<p class="px-1 text-sm text-[var(--color-text-faint)]">None yet.</p>
+			<p class="px-1 text-sm text-[var(--color-text-faint)]">{$t('None yet.')}</p>
 		{/if}
 
 		<div class="mt-10 border-t border-[var(--color-border)] pt-4">
-			<button class="k-btn k-btn-ghost k-btn-sm !text-[var(--color-danger)]" onclick={remove}><Trash2 class="h-3.5 w-3.5" /> Delete recurring meeting</button>
-			<span class="ml-2 text-xs text-[var(--color-text-faint)]">Meeting notes are kept.</span>
+			<button class="k-btn k-btn-ghost k-btn-sm !text-[var(--color-danger)]" onclick={remove}><Trash2 class="h-3.5 w-3.5" /> {$t('Delete recurring meeting')}</button>
+			<span class="ml-2 text-xs text-[var(--color-text-faint)]">{$t('Meeting notes are kept.')}</span>
 		</div>
 	{/if}
 </div>

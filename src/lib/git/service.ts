@@ -5,6 +5,7 @@
 
 import git from 'isomorphic-git';
 import http from 'isomorphic-git/http/web';
+import { msg } from '$lib/i18n';
 import { getFs, getFsPromises, clearGitFs, ensureDir, readDirRecursive, pathExists } from './fs';
 import { CORS_PROXY, getCloneUrl, type GitProviderId } from './providers';
 import {
@@ -100,7 +101,7 @@ export async function cloneRepo(config: GitSyncConfig): Promise<void> {
 		const head = await git.resolveRef({ fs: getFs(), dir: REPO_DIR, ref: 'HEAD' });
 		setGitSyncSuccess(head);
 	} catch (error) {
-		const message = error instanceof Error ? error.message : 'Clone failed';
+		const message = error instanceof Error ? error.message : msg('Clone failed');
 		setGitSyncError(message);
 		throw error;
 	}
@@ -134,7 +135,7 @@ export async function pullChanges(config: GitSyncConfig): Promise<boolean> {
 		return result.alreadyUpToDate !== true;
 	} catch (error) {
 		// If pull fails due to merge conflict, we'll handle it
-		const message = error instanceof Error ? error.message : 'Pull failed';
+		const message = error instanceof Error ? error.message : msg('Pull failed');
 		if (!message.includes('merge')) {
 			setGitSyncError(message);
 			throw error;
@@ -164,7 +165,7 @@ export async function pushChanges(config: GitSyncConfig): Promise<void> {
 		const head = await git.resolveRef({ fs: getFs(), dir: REPO_DIR, ref: 'HEAD' });
 		setGitSyncSuccess(head);
 	} catch (error) {
-		const message = error instanceof Error ? error.message : 'Push failed';
+		const message = error instanceof Error ? error.message : msg('Push failed');
 		setGitSyncError(message);
 		throw error;
 	}
@@ -483,7 +484,7 @@ export async function testGitConnection(
 
 		return { success: true };
 	} catch (error) {
-		const message = error instanceof Error ? error.message : 'Connection failed';
+		const message = error instanceof Error ? error.message : msg('Connection failed');
 		return { success: false, error: message };
 	}
 }
@@ -567,7 +568,7 @@ export async function syncGit(
 ): Promise<void> {
 	const config = getGitSyncConfig();
 	if (!config) {
-		throw new Error('Git sync not configured');
+		throw new Error(msg('Git sync not configured'));
 	}
 
 	// Clone if needed

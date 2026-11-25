@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { projects, addProject, setMemoryInProject, type MemoryObject } from '$lib/db';
 	import { portal } from '$lib/actions/portal';
 	import { menu } from '$lib/actions/overlay';
@@ -55,11 +56,11 @@
 					<a href="/projects/{chip.project.id}">{chip.name}</a>
 				{:else}
 					<button
-						title="Not a project yet. Click to make it one."
+						title={$t('Not a project yet. Click to make it one.')}
 						onclick={() => goto(`/projects/${addProject(chip.name).id}`)}
 					>{chip.name}</button>
 				{/if}
-				<button class="chip-x" onclick={() => setMemoryInProject(memory.id, chip.name, false)} aria-label="Remove from {chip.name}">
+				<button class="chip-x" onclick={() => setMemoryInProject(memory.id, chip.name, false)} aria-label={$t('Remove from {name}', { name: chip.name })}>
 					<X class="h-3 w-3" />
 				</button>
 			</span>
@@ -68,13 +69,13 @@
 {/if}
 
 {#if picker}
-	<div use:portal use:place use:menu={{ onClose: () => (picker = null) }} class="k-menu fixed z-[151] w-64" role="dialog" aria-label="Add to project">
+	<div use:portal use:place use:menu={{ onClose: () => (picker = null) }} class="k-menu fixed z-[151] w-64" role="dialog" aria-label={$t('Add to project')}>
 		<input
 			class="k-input mb-1 !h-8"
 			bind:value={query}
 			use:autofocus
-			placeholder="Find or create a project…"
-			aria-label="Project name"
+			placeholder={$t('Find or create a project…')}
+			aria-label={$t('Project name')}
 			onkeydown={(e) => {
 				if (e.key === 'Enter') {
 					e.preventDefault();
@@ -87,9 +88,9 @@
 			<button class="k-menu-item" onclick={() => link(p.name)}><FolderKanban class="h-4 w-4" /> <span class="truncate">{p.name}</span></button>
 		{/each}
 		{#if canCreate}
-			<button class="k-menu-item" onclick={createAndLink}><Plus class="h-4 w-4" /> Create “{query.trim()}”</button>
+			<button class="k-menu-item" onclick={createAndLink}><Plus class="h-4 w-4" /> {$t('Create “{name}”', { name: query.trim() })}</button>
 		{:else if options.length === 0}
-			<p class="px-2 py-1.5 text-xs text-[var(--color-text-faint)]">Type a name to create a project.</p>
+			<p class="px-2 py-1.5 text-xs text-[var(--color-text-faint)]">{$t('Type a name to create a project.')}</p>
 		{/if}
 	</div>
 {/if}

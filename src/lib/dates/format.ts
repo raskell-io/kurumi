@@ -22,6 +22,8 @@
  * shows as the day before west of Greenwich).
  */
 
+import { dateLocale, tr } from '$lib/i18n';
+
 export type DateInput = Date | number | string;
 
 export type DateStyle = 'day' | 'day-weekday' | 'day-long' | 'month' | 'time' | 'day-time' | 'relative' | 'due';
@@ -63,7 +65,9 @@ export function daysFrom(value: DateInput, now: DateInput = new Date()): number 
 
 // Intl formatters are slow to build and used in long lists: keep them.
 const cache = new Map<string, Intl.DateTimeFormat>();
-function fmt(locale: string | undefined, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+// The language dates are written in when a call names none: the app's, once
+// the person has picked one (`dateLocale` in `$lib/i18n`); else the device's.
+function fmt(locale: string | undefined = dateLocale(), opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
 	const key = `${locale ?? ''}|${JSON.stringify(opts)}`;
 	let f = cache.get(key);
 	if (!f) {
@@ -120,7 +124,7 @@ export function formatDayTime(value: DateInput, opts: FormatOptions = {}): strin
 	const d = toDate(value);
 	if (!valid(d)) return '';
 	const days = daysFrom(d, opts.now ?? new Date());
-	const day = days === 0 ? 'Today' : days === -1 ? 'Yesterday' : formatDay(d, opts);
+	const day = days === 0 ? tr('Today') : days === -1 ? tr('Yesterday') : formatDay(d, opts);
 	return `${day}, ${formatTime(d, opts)}`;
 }
 
@@ -134,14 +138,14 @@ export function formatRelative(value: DateInput, opts: FormatOptions = {}): stri
 	if (!valid(d)) return '';
 	const now = toDate(opts.now ?? new Date());
 	const seconds = Math.floor((now.getTime() - d.getTime()) / 1000);
-	if (seconds < 60) return 'just now';
+	if (seconds < 60) return tr('just now');
 	const minutes = Math.floor(seconds / 60);
-	if (minutes < 60) return `${minutes} min ago`;
+	if (minutes < 60) return tr('{n} min ago', { n: minutes });
 	const hours = Math.floor(minutes / 60);
 	const days = -daysFrom(d, now);
-	if (hours < 24 && days === 0) return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
-	if (days <= 1) return 'yesterday';
-	if (days < 7) return `${days} days ago`;
+	if (hours < 24 && days === 0) return tr.n(hours, '{n} hour ago', '{n} hours ago');
+	if (days <= 1) return tr('yesterday');
+	if (days < 7) return tr.n(days, '{n} day ago', '{n} days ago');
 	return formatDay(d, opts);
 }
 
@@ -153,9 +157,9 @@ export function formatDue(value: DateInput, opts: FormatOptions = {}): string {
 	const d = toDate(value);
 	if (!valid(d)) return typeof value === 'string' ? value : '';
 	const days = daysFrom(d, opts.now ?? new Date());
-	if (days === 0) return 'Today';
-	if (days === 1) return 'Tomorrow';
-	if (days === -1) return 'Yesterday';
+	if (days === 0) return tr('Today');
+	if (days === 1) return tr('Tomorrow');
+	if (days === -1) return tr('Yesterday');
 	if (days > 1 && days < 7) return fmt(opts.locale, { weekday: 'short' }).format(d);
 	return formatDay(d, opts);
 }
@@ -195,7 +199,7 @@ export function formatMoment(value: DateInput, opts: FormatOptions & { seconds?:
 	const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
 	if (days === 0 || days === 1) {
 		const clock = fmt(opts.locale, { hour: 'numeric', minute: '2-digit', ...sec }).format(d);
-		const word = new Intl.RelativeTimeFormat(opts.locale, { numeric: 'auto' }).format(-days, 'day');
+		const word = new Intl.RelativeTimeFormat(opts.locale ?? dateLocale(), { numeric: 'auto' }).format(-days, 'day');
 		return `${word.charAt(0).toLocaleUpperCase()}${word.slice(1)} ${clock}`;
 	}
 	return fmt(opts.locale, {

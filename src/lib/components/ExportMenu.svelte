@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { Download, FileText, Table, Calendar as CalendarIcon, Users } from 'lucide-svelte';
 	import type { PersonWithMetadata, DateWithEvents } from '$lib/db/store';
 	import {
@@ -92,8 +93,8 @@
 		class="k-icon-btn"
 		onclick={toggleMenu}
 		disabled={itemCount === 0}
-		title="Export"
-		aria-label="Export"
+		title={$t('Export')}
+		aria-label={$t('Export')}
 		aria-haspopup="menu"
 		aria-expanded={isOpen}
 	>
@@ -102,35 +103,35 @@
 
 	{#if isOpen}
 		<div class="k-menu absolute right-0 top-full z-50 mt-1" role="menu">
-			<div class="k-menu-label">Export {itemCount} {itemCount === 1 ? 'item' : 'items'}</div>
+			<div class="k-menu-label">{$t.n(itemCount, 'Export {n} item', 'Export {n} items')}</div>
 
 			{#if type === 'people'}
 				<button class="k-menu-item" role="menuitem" onclick={() => handleExport('vcard')}>
 					<Users class="h-4 w-4 text-[var(--color-text-faint)]" />
 					<span class="flex-1">vCard (.vcf)</span>
-					<span class="text-xs text-[var(--color-text-faint)]">Contacts</span>
+					<span class="text-xs text-[var(--color-text-faint)]">{$t('Contacts')}</span>
 				</button>
 				<button class="k-menu-item" role="menuitem" onclick={() => handleExport('csv')}>
 					<Table class="h-4 w-4 text-[var(--color-text-faint)]" />
 					<span class="flex-1">CSV</span>
-					<span class="text-xs text-[var(--color-text-faint)]">Spreadsheet</span>
+					<span class="text-xs text-[var(--color-text-faint)]">{$t('Spreadsheet')}</span>
 				</button>
 			{:else if type === 'dates'}
 				<button class="k-menu-item" role="menuitem" onclick={() => handleExport('ical')}>
 					<CalendarIcon class="h-4 w-4 text-[var(--color-text-faint)]" />
 					<span class="flex-1">iCal (.ics)</span>
-					<span class="text-xs text-[var(--color-text-faint)]">Calendar</span>
+					<span class="text-xs text-[var(--color-text-faint)]">{$t('Calendar')}</span>
 				</button>
 				<button class="k-menu-item" role="menuitem" onclick={() => handleExport('csv')}>
 					<Table class="h-4 w-4 text-[var(--color-text-faint)]" />
 					<span class="flex-1">CSV</span>
-					<span class="text-xs text-[var(--color-text-faint)]">Spreadsheet</span>
+					<span class="text-xs text-[var(--color-text-faint)]">{$t('Spreadsheet')}</span>
 				</button>
 			{:else}
 				<button class="k-menu-item" role="menuitem" onclick={() => handleExport('csv')}>
 					<Table class="h-4 w-4 text-[var(--color-text-faint)]" />
 					<span class="flex-1">CSV</span>
-					<span class="text-xs text-[var(--color-text-faint)]">Spreadsheet</span>
+					<span class="text-xs text-[var(--color-text-faint)]">{$t('Spreadsheet')}</span>
 				</button>
 			{/if}
 		</div>

@@ -7,6 +7,7 @@
 	import { formatDay } from '$lib/dates/format';
 	import { autofocus } from '$lib/actions/autofocus';
 	import MetaLine from '$lib/components/ui/MetaLine.svelte';
+	import { t } from '$lib/i18n';
 	import { CalendarClock, Plus, Users } from 'lucide-svelte';
 
 	const today = todayIso();
@@ -35,40 +36,40 @@
 </script>
 
 <svelte:head>
-	<title>Meetings - Kurumi</title>
+	<title>{$t('Meetings')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">Meetings</h1>
-			<p class="k-page-subtitle">Recurring 1:1s, stand-ups and syncs, each with a running agenda for next time.</p>
+			<h1 class="k-page-title">{$t('Meetings')}</h1>
+			<p class="k-page-subtitle">{$t('Recurring 1:1s, stand-ups and syncs, each with a running agenda for next time.')}</p>
 		</div>
 		{#if !showForm}
 			<button class="k-btn k-btn-primary shrink-0" onclick={() => (creating = true)}>
 				<Plus class="h-4 w-4" />
-				New meeting
+				{$t('New meeting')}
 			</button>
 		{/if}
 	</header>
 
 	{#if showForm}
 	<form class="k-card mb-5 grid gap-2 p-3" onsubmit={create}>
-		<input class="k-input" bind:value={name} placeholder="Meeting name, e.g. 1:1 with Sam" aria-label="Meeting name" use:autofocus onkeydown={(e) => e.key === 'Escape' && $meetingSeries.length > 0 && (creating = false)} />
-		<input class="k-input" bind:value={people} placeholder="People, comma separated" aria-label="People" />
+		<input class="k-input" bind:value={name} placeholder={$t('Meeting name, e.g. 1:1 with Sam')} aria-label={$t('Meeting name')} use:autofocus onkeydown={(e) => e.key === 'Escape' && $meetingSeries.length > 0 && (creating = false)} />
+		<input class="k-input" bind:value={people} placeholder={$t('People, comma separated')} aria-label={$t('People')} />
 		<div class="flex flex-wrap items-center gap-2">
-			<select class="k-input !w-auto" bind:value={cadence} aria-label="How often">
-				{#each Object.entries(CADENCE_LABELS) as [value, label] (value)}<option {value}>{label}</option>{/each}
+			<select class="k-input !w-auto" bind:value={cadence} aria-label={$t('How often')}>
+				{#each Object.entries(CADENCE_LABELS) as [value, label] (value)}<option {value}>{$t(label)}</option>{/each}
 			</select>
-			<select class="k-input !w-auto" bind:value={projectId} aria-label="Project">
-				<option value="">No project</option>
+			<select class="k-input !w-auto" bind:value={projectId} aria-label={$t('Project')}>
+				<option value="">{$t('No project')}</option>
 				{#each $projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 			</select>
 			<span class="ml-auto flex gap-1.5">
 				{#if $meetingSeries.length > 0}
-					<button type="button" class="k-btn k-btn-ghost" onclick={() => (creating = false)}>Cancel</button>
+					<button type="button" class="k-btn k-btn-ghost" onclick={() => (creating = false)}>{$t('Cancel')}</button>
 				{/if}
-				<button class="k-btn k-btn-primary" disabled={!name.trim()}>Create</button>
+				<button class="k-btn k-btn-primary" disabled={!name.trim()}>{$t('Create')}</button>
 			</span>
 		</div>
 	</form>
@@ -77,8 +78,8 @@
 	{#if $meetingSeries.length === 0}
 		<div class="k-empty">
 			<CalendarClock />
-			<p class="k-empty-title">No recurring meetings yet</p>
-			<p>Create one above. Add things to discuss whenever they come up, then start the meeting from its page.</p>
+			<p class="k-empty-title">{$t('No recurring meetings yet')}</p>
+			<p>{$t('Create one above. Add things to discuss whenever they come up, then start the meeting from its page.')}</p>
 		</div>
 	{:else}
 		<ul class="grid gap-2">
@@ -92,13 +93,13 @@
 						<div class="flex items-center gap-2">
 							<CalendarClock class="h-4 w-4 shrink-0 text-[var(--color-accent)]" />
 							<span class="min-w-0 flex-1 truncate font-medium">{series.name}</span>
-							{#if due}<span class="k-badge" class:k-badge-danger={due.tone === 'danger'} class:k-badge-warn={due.tone === 'warn'}>Next {due.label}</span>{/if}
+							{#if due}<span class="k-badge" class:k-badge-danger={due.tone === 'danger'} class:k-badge-warn={due.tone === 'warn'}>{$t('Next {when}', { when: due.label })}</span>{/if}
 						</div>
 						<MetaLine class="mt-1 text-xs text-[var(--color-text-muted)]">
 							{#if series.people.length}<span><Users class="h-3 w-3" />{series.people.join(', ')}</span>{/if}
-							<span>{CADENCE_LABELS[series.cadence]}</span>
-							<span>{agenda} on the agenda</span>
-							{#if last}<span>Last {formatDay(last.createdAt)}</span>{/if}
+							<span>{$t(CADENCE_LABELS[series.cadence])}</span>
+							<span>{$t('{n} on the agenda', { n: agenda })}</span>
+							{#if last}<span>{$t('Last {when}', { when: formatDay(last.createdAt) })}</span>{/if}
 						</MetaLine>
 					</a>
 				</li>

@@ -9,6 +9,7 @@
 	} from '$lib/realtime';
 	import { Mic, MicOff, AlertCircle, X, Loader2 } from 'lucide-svelte';
 	import { onDestroy } from 'svelte';
+	import { t, msg } from '$lib/i18n';
 
 	interface Props {
 		onClose: () => void;
@@ -53,6 +54,13 @@
 		error: 'k-badge-danger'
 	};
 
+	const statusLabel: Record<string, string> = {
+		connecting: msg('connecting'),
+		connected: msg('connected'),
+		error: msg('error'),
+		idle: msg('idle')
+	};
+
 	// Focus Start on open so Enter begins the session
 	let startButton: HTMLButtonElement | undefined = $state();
 	$effect(() => {
@@ -90,10 +98,10 @@
 	<div class="k-dialog panel" use:dialog={{ onClose: handleClose, escape: false }} onclick={(e) => e.stopPropagation()} role="document">
 		<div class="header">
 			<div class="title">
-				<h2 id="realtime-title">Voice session</h2>
-				<span class="k-badge capitalize {statusBadge[$realtimeStatus] ?? ''}">{$realtimeStatus}</span>
+				<h2 id="realtime-title">{$t('Voice session')}</h2>
+				<span class="k-badge capitalize {statusBadge[$realtimeStatus] ?? ''}">{$t(statusLabel[$realtimeStatus] ?? $realtimeStatus)}</span>
 			</div>
-			<button type="button" class="k-icon-btn" onclick={handleClose} aria-label="Close">
+			<button type="button" class="k-icon-btn" onclick={handleClose} aria-label={$t('Close')}>
 				<X class="h-4 w-4" />
 			</button>
 		</div>
@@ -109,15 +117,14 @@
 			{#if $realtimeTurns.length === 0 && $realtimeStatus !== 'connecting'}
 				<div class="empty">
 					{#if $realtimeStatus === 'connected'}
-						<p>Listening… ask about your memories.</p>
+						<p>{$t('Listening… ask about your memories.')}</p>
 						<p class="muted">
-							Kurumi searches your vault before answering and can cite memories by title.
+							{$t('Kurumi searches your vault before answering and can cite memories by title.')}
 						</p>
 					{:else}
-						<p>Talk to Kurumi in real time.</p>
+						<p>{$t('Talk to Kurumi in real time.')}</p>
 						<p class="muted">
-							Streams audio to OpenAI's Realtime API over WebRTC. Your microphone stays on
-							while the session runs.
+							{$t("Streams audio to OpenAI's Realtime API over WebRTC. Your microphone stays on while the session runs.")}
 						</p>
 					{/if}
 				</div>
@@ -134,17 +141,17 @@
 			{#if $realtimeStatus === 'connected'}
 				<button type="button" class="k-btn k-btn-danger" onclick={handleStop}>
 					<MicOff class="h-3.5 w-3.5" />
-					End session
+					{$t('End session')}
 				</button>
 			{:else if $realtimeStatus === 'connecting' || starting}
 				<button type="button" class="k-btn" disabled>
 					<Loader2 class="h-3.5 w-3.5 animate-spin" />
-					Connecting…
+					{$t('Connecting…')}
 				</button>
 			{:else}
 				<button type="button" class="k-btn k-btn-primary" bind:this={startButton} onclick={handleStart}>
 					<Mic class="h-3.5 w-3.5" />
-					Start session
+					{$t('Start session')}
 				</button>
 			{/if}
 		</div>

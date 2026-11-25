@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
+
 	let { children } = $props();
 </script>
 
 <svelte:head>
-	<title>Kurumi - Read</title>
+	<title>{$t('Kurumi - Read')}</title>
 </svelte:head>
 
 <div class="read-layout">

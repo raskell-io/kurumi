@@ -2,6 +2,7 @@
 	import { getAllTags } from '$lib/db';
 	import { Tag, Plus } from 'lucide-svelte';
 	import { placePopup } from '$lib/editor/datePeopleAutocomplete';
+	import { t } from '$lib/i18n';
 
 	interface Props {
 		position: { x: number; y: number; top?: number };
@@ -98,10 +99,10 @@
 	bind:offsetWidth={popupWidth}
 	bind:offsetHeight={popupHeight}
 	role="listbox"
-	aria-label="Tag"
+	aria-label={$t('Tag')}
 >
 	<div class="header">
-		<span>Tag</span>
+		<span>{$t('Tag')}</span>
 		{#if query.trim()}
 			<span class="query">· #{query}</span>
 		{/if}
@@ -110,7 +111,7 @@
 	<div class="results">
 		{#if options.length === 0}
 			<div class="empty">
-				<span>No tags yet. Type to create one.</span>
+				<span>{$t('No tags yet. Type to create one.')}</span>
 			</div>
 		{:else}
 			{#each options as option, i (option.value + option.isNew)}
@@ -129,8 +130,8 @@
 				>
 					{#if option.isNew}
 						<Plus class="h-4 w-4 shrink-0 text-[var(--color-accent)]" />
-						<span class="item-name">Create #{option.value}</span>
-						<span class="new-badge">New</span>
+						<span class="item-name">{$t('Create #{name}', { name: option.value })}</span>
+						<span class="new-badge">{$t('New')}</span>
 					{:else}
 						<Tag class="h-4 w-4 shrink-0 text-[var(--color-ref-tag)]" />
 						<span class="item-name">#{option.value}</span>
@@ -142,9 +143,9 @@
 	</div>
 
 	<div class="footer">
-		<span><kbd>↑↓</kbd> navigate</span>
-		<span><kbd>↵</kbd> select</span>
-		<span><kbd>esc</kbd> dismiss</span>
+		<span><kbd>↑↓</kbd> {$t('navigate')}</span>
+		<span><kbd>↵</kbd> {$t('select')}</span>
+		<span><kbd>esc</kbd> {$t('dismiss')}</span>
 	</div>
 </div>
 

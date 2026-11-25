@@ -57,6 +57,7 @@
 	import { isAIConfigured } from '$lib/ai';
 	import { editorViewCtx, editorViewOptionsCtx, parserCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core';
 	import { readonlyPlugin, setEditorReadonly } from '$lib/editor/readonly';
+	import { t, tr } from '$lib/i18n';
 	import { showNotice } from '$lib/stores/notice';
 	import { NO_FILES } from '$lib/linked/capabilities';
 	import { handleLinkedPathClick, linkedFileUrl, linkedFilesRevision, releaseLinkedFiles } from '$lib/linked/backend';
@@ -111,7 +112,7 @@
 		content,
 		onchange,
 		onWikilinkClick,
-		placeholder = 'Start writing...',
+		placeholder,
 		currentFolderId = null,
 		noteId,
 		secondary = false,
@@ -579,7 +580,7 @@
 				ctx.set(defaultValueCtx, displayContent);
 				if (mountedReadonly) ctx.update(editorViewOptionsCtx, (options) => ({ ...options, editable: () => false }));
 				// A name for screen readers (the editable area had none).
-				ctx.update(editorViewOptionsCtx, (options) => ({ ...options, attributes: { ...(typeof options.attributes === 'object' ? options.attributes : {}), 'aria-label': 'Note text', 'aria-multiline': 'true' } }));
+				ctx.update(editorViewOptionsCtx, (options) => ({ ...options, attributes: { ...(typeof options.attributes === 'object' ? options.attributes : {}), 'aria-label': tr('Note text'), 'aria-multiline': 'true' } }));
 
 				// Listen for changes - transform code block back to frontmatter for storage
 				ctx.get(listenerCtx).markdownUpdated((_, markdown) => {
@@ -627,7 +628,7 @@
 			// clipboard plugin handles every paste.
 			.use(
 				fileDropPlugin(async (dropped, at) => {
-					if (!mountedFiles) return showNotice(NO_FILES);
+					if (!mountedFiles) return showNotice($t(NO_FILES));
 					const files = dropped;
 					// Images (converted to AVIF/WebP) inline, recordings as an
 					// audio player, anything else as an attachment link; for
@@ -712,7 +713,7 @@
 		// Listen for the /camera slash command's custom event
 		handleCameraEvent = () => {
 			if (mountedFiles) showCamera = true;
-			else showNotice(NO_FILES);
+			else showNotice($t(NO_FILES));
 		};
 		if (!secondary) window.addEventListener('kurumi-open-camera', handleCameraEvent);
 
@@ -823,7 +824,7 @@
 <svelte:window onkeydown={handleFindShortcut} />
 
 <div class="milkdown-wrapper">
-	<div bind:this={editorContainer} class="milkdown-editor" class:is-readonly={mountedReadonly} data-placeholder={placeholder} data-note-id={noteId}></div>
+	<div bind:this={editorContainer} class="milkdown-editor" class:is-readonly={mountedReadonly} data-placeholder={placeholder ?? $t('Start writing...')} data-note-id={noteId}></div>
 	{#if $vimEnabled && vimMode && editorFocused}
 		<div class="vim-badge vim-badge-{vimMode}" aria-live="polite">{vimMode.toUpperCase()}</div>
 	{/if}

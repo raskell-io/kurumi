@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatDayWithWeekday } from '$lib/dates/format';
+	import { t } from '$lib/i18n';
 	import { markdownExcerpt } from '$lib/utils/excerpt';
 	import { goto } from '$app/navigation';
 	import {
@@ -43,11 +44,11 @@
 		const date = new Date(dateStr + 'T00:00:00');
 		const diffDays = Math.floor((date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-		if (diffDays === 0) return 'Today';
-		if (diffDays === 1) return 'Tomorrow';
-		if (diffDays === -1) return 'Yesterday';
-		if (diffDays > 1 && diffDays <= 7) return `In ${diffDays} days`;
-		if (diffDays < -1 && diffDays >= -7) return `${Math.abs(diffDays)} days ago`;
+		if (diffDays === 0) return $t('Today');
+		if (diffDays === 1) return $t('Tomorrow');
+		if (diffDays === -1) return $t('Yesterday');
+		if (diffDays > 1 && diffDays <= 7) return $t.n(diffDays, 'In {n} day', 'In {n} days');
+		if (diffDays < -1 && diffDays >= -7) return $t.n(Math.abs(diffDays), '{n} day ago', '{n} days ago');
 		return '';
 	}
 
@@ -104,9 +105,9 @@
 	let rowTitle = $derived(eventTitle || meetings[0]?.name || todos[0]?.text || '');
 	let counts = $derived(
 		[
-			todos.length && `${todos.length} to-do${todos.length === 1 ? '' : 's'}`,
-			meetings.length && `${meetings.length} meeting${meetings.length === 1 ? '' : 's'}`,
-			dateInfo.mentioningMemories.length && `${dateInfo.mentioningMemories.length} note${dateInfo.mentioningMemories.length === 1 ? '' : 's'}`
+			todos.length && $t.n(todos.length, '{n} to-do', '{n} to-dos'),
+			meetings.length && $t.n(meetings.length, '{n} meeting', '{n} meetings'),
+			dateInfo.mentioningMemories.length && $t.n(dateInfo.mentioningMemories.length, '{n} note', '{n} notes')
 		]
 			.filter(Boolean)
 			.join(' · ')
@@ -148,7 +149,7 @@
 			<!-- Events Section -->
 			{#if dateInfo.events.length > 0}
 				<div class="content-section">
-					<h4 class="content-label">Events</h4>
+					<h4 class="content-label">{$t('Events')}</h4>
 					{#each dateInfo.events as event (event.id)}
 						<div class="event-detail">
 							{#if editingEventId === event.id}
@@ -157,45 +158,45 @@
 								<div class="edit-form" onkeydown={(e) => handleEditKeydown(e, event.id)}>
 									<input
 										type="text"
-										placeholder="Event title"
+										placeholder={$t('Event title')}
 										bind:value={editTitle}
 										class="k-input"
-										aria-label="Event title"
+										aria-label={$t('Event title')}
 									/>
 									<div class="edit-row">
 										<Clock class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
 										<input
 											type="text"
-											placeholder="Time (e.g., 14:00)"
+											placeholder={$t('Time (e.g., 14:00)')}
 											bind:value={editTime}
 											class="k-input"
-											aria-label="Time"
+											aria-label={$t('Time')}
 										/>
 									</div>
 									<div class="edit-row">
 										<MapPin class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
 										<input
 											type="text"
-											placeholder="Location"
+											placeholder={$t('Location')}
 											bind:value={editLocation}
 											class="k-input"
-											aria-label="Location"
+											aria-label={$t('Location')}
 										/>
 									</div>
 									<div class="edit-actions">
-										<button class="k-btn k-btn-sm k-btn-primary" onclick={() => saveEdits(event.id)}>Save</button>
-										<button class="k-btn k-btn-sm k-btn-ghost" onclick={cancelEditing}>Cancel</button>
+										<button class="k-btn k-btn-sm k-btn-primary" onclick={() => saveEdits(event.id)}>{$t('Save')}</button>
+										<button class="k-btn k-btn-sm k-btn-ghost" onclick={cancelEditing}>{$t('Cancel')}</button>
 									</div>
 								</div>
 							{:else}
 								<!-- View Mode -->
 								<div class="event-header">
-									<span class="event-detail-title">{event.title || 'Untitled event'}</span>
+									<span class="event-detail-title">{event.title || $t('Untitled event')}</span>
 									<button
 										class="k-icon-btn"
 										onclick={() => startEditing(event)}
-										aria-label="Edit event"
-										title="Edit event"
+										aria-label={$t('Edit event')}
+										title={$t('Edit event')}
 									>
 										<Pencil class="h-3.5 w-3.5" />
 									</button>
@@ -228,17 +229,17 @@
 				</div>
 			{:else}
 				<div class="content-section no-events">
-					<span>No events for this date</span>
+					<span>{$t('No events for this date')}</span>
 					<button class="k-btn k-btn-sm" onclick={createEventHandler}>
 						<Plus class="h-3.5 w-3.5" />
-						Add event
+						{$t('Add event')}
 					</button>
 				</div>
 			{/if}
 
 			{#if todos.length > 0}
 				<div class="content-section">
-					<h4 class="content-label">To-dos due</h4>
+					<h4 class="content-label">{$t('To-dos due')}</h4>
 					<ul class="notes-list">
 						{#each todos as todo (todo.id)}
 							<li>
@@ -257,7 +258,7 @@
 
 			{#if meetings.length > 0}
 				<div class="content-section">
-					<h4 class="content-label">Meetings</h4>
+					<h4 class="content-label">{$t('Meetings')}</h4>
 					<ul class="notes-list">
 						{#each meetings as series (series.id)}
 							<li>
@@ -265,7 +266,7 @@
 									<CalendarClock class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
 									<div class="note-info">
 										<span class="note-title">{series.name}</span>
-										<span class="note-preview">Next one expected · {series.agenda.filter((a) => !a.meetingId).length} on the agenda</span>
+										<span class="note-preview">{$t('Next one expected · {n} on the agenda', { n: series.agenda.filter((a) => !a.meetingId).length })}</span>
 									</div>
 								</a>
 							</li>
@@ -277,14 +278,14 @@
 			<!-- Notes Section -->
 			{#if dateInfo.mentioningMemories.length > 0}
 				<div class="content-section">
-					<h4 class="content-label">Related notes</h4>
+					<h4 class="content-label">{$t('Related notes')}</h4>
 					<ul class="notes-list">
 						{#each dateInfo.mentioningMemories as memory (memory.id)}
 							<li>
 								<button class="k-row note-item" onclick={() => openNote(memory.id)}>
 									<NotebookText class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
 									<div class="note-info">
-										<span class="note-title">{memory.title || 'Untitled'}</span>
+										<span class="note-title">{memory.title || $t('Untitled')}</span>
 										{#if markdownExcerpt(memory.bodyMarkdown, 100)}
 											<span class="note-preview">{markdownExcerpt(memory.bodyMarkdown, 100)}</span>
 										{/if}

@@ -4,6 +4,7 @@
 	import { processAndStoreImage } from '$lib/utils/image';
 	import { X, SwitchCamera, Loader2 } from 'lucide-svelte';
 	import { onDestroy } from 'svelte';
+	import { t } from '$lib/i18n';
 
 	interface Props {
 		/** Called with the markdown image string after capture + conversion. */
@@ -49,7 +50,7 @@
 			}
 			capturing = true;
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Camera access denied';
+			error = err instanceof Error ? err.message : $t('Camera access denied');
 			capturing = false;
 		}
 	}
@@ -76,13 +77,13 @@
 			canvas.width = videoRef.videoWidth;
 			canvas.height = videoRef.videoHeight;
 			const ctx = canvas.getContext('2d');
-			if (!ctx) throw new Error('Canvas context unavailable');
+			if (!ctx) throw new Error($t('Canvas context unavailable'));
 			ctx.drawImage(videoRef, 0, 0);
 
 			const blob = await new Promise<Blob | null>((resolve) =>
 				canvas.toBlob(resolve, 'image/jpeg', 0.95)
 			);
-			if (!blob) throw new Error('Snapshot failed');
+			if (!blob) throw new Error($t('Snapshot failed'));
 
 			const now = new Date();
 			const timestamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
@@ -90,7 +91,7 @@
 			stopStream();
 			onCapture(result.markdown);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Capture failed';
+			error = err instanceof Error ? err.message : $t('Capture failed');
 		} finally {
 			processing = false;
 		}
@@ -108,7 +109,7 @@
 			const result = await processAndStoreImage(file, 'photo');
 			onCapture(result.markdown);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Processing failed';
+			error = err instanceof Error ? err.message : $t('Processing failed');
 			processing = false;
 		}
 	}
@@ -160,8 +161,8 @@
 	>
 		<div class="k-dialog camera-modal" use:dialog={{ onClose: close, escape: false }} onclick={(e) => e.stopPropagation()} role="document">
 			<div class="camera-header">
-				<h2 id="camera-title">Take a photo</h2>
-				<button type="button" class="k-icon-btn" onclick={close} aria-label="Close">
+				<h2 id="camera-title">{$t('Take a photo')}</h2>
+				<button type="button" class="k-icon-btn" onclick={close} aria-label={$t('Close')}>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
@@ -184,13 +185,13 @@
 				{#if processing}
 					<div class="processing-overlay">
 						<Loader2 class="h-5 w-5 animate-spin" />
-						<span>Converting to AVIF…</span>
+						<span>{$t('Converting to AVIF…')}</span>
 					</div>
 				{/if}
 			</div>
 
 			<div class="controls">
-				<button type="button" class="k-icon-btn" onclick={switchCamera} title="Switch camera" aria-label="Switch camera">
+				<button type="button" class="k-icon-btn" onclick={switchCamera} title={$t('Switch camera')} aria-label={$t('Switch camera')}>
 					<SwitchCamera class="h-4 w-4" />
 				</button>
 				<button
@@ -199,11 +200,11 @@
 					class="shutter-btn"
 					onclick={takeSnapshot}
 					disabled={!capturing || processing}
-					aria-label="Take photo"
+					aria-label={$t('Take photo')}
 				>
 					<span class="shutter-inner"></span>
 				</button>
-				<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={close}>Cancel</button>
+				<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={close}>{$t('Cancel')}</button>
 			</div>
 		</div>
 	</div>
@@ -213,10 +214,10 @@
 		<div class="k-dialog processing-card">
 			{#if error}
 				<span class="text-[var(--color-danger)]">{error}</span>
-				<button type="button" class="k-btn" onclick={close}>Close</button>
+				<button type="button" class="k-btn" onclick={close}>{$t('Close')}</button>
 			{:else}
 				<Loader2 class="h-5 w-5 animate-spin text-[var(--color-accent)]" />
-				<span>Converting to AVIF…</span>
+				<span>{$t('Converting to AVIF…')}</span>
 			{/if}
 		</div>
 	</div>

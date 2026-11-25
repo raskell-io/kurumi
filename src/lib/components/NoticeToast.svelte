@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { notice } from '$lib/stores/notice';
 	import { fadeOut } from '$lib/motion';
 	import { X } from 'lucide-svelte';
@@ -15,7 +16,7 @@
 {#if $notice}
 	<div class="notice-toast" role="status" aria-live="polite" out:fadeOut>
 		<span class="label">{$notice.text}</span>
-		<button class="close-btn" onclick={() => notice.set(null)} aria-label="Dismiss">
+		<button class="close-btn" onclick={() => notice.set(null)} aria-label={$t('Dismiss')}>
 			<X class="h-3.5 w-3.5" />
 		</button>
 	</div>

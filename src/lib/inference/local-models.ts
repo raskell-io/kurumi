@@ -11,6 +11,7 @@
  */
 
 import { writable, get, type Writable } from 'svelte/store';
+import { tr } from '$lib/i18n';
 
 // --- Public types -----------------------------------------------------------
 
@@ -99,7 +100,7 @@ function getEmbedWorker(): Worker {
 		// The worker itself failed (e.g. couldn't load): fail pending calls
 		// and start a fresh worker next time.
 		event.preventDefault();
-		for (const call of workerCalls.values()) call.reject(new Error(event.message || 'Embedding worker failed'));
+		for (const call of workerCalls.values()) call.reject(new Error(event.message || tr('Embedding worker failed')));
 		workerCalls.clear();
 		worker.terminate();
 		if (embedWorker === worker) embedWorker = null;
@@ -180,7 +181,7 @@ export async function loadPipeline(
 			setStatus(key, { state: 'ready' });
 			return instance;
 		} catch (err) {
-			const message = err instanceof Error ? err.message : 'Failed to load model';
+			const message = err instanceof Error ? err.message : tr('Failed to load model');
 			setStatus(key, { state: 'error', error: message });
 			throw err;
 		} finally {

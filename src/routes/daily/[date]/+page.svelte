@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
@@ -17,5 +18,5 @@
 </script>
 
 <div class="k-page">
-	<p class="text-sm text-[var(--color-text-faint)]">Opening daily note…</p>
+	<p class="text-sm text-[var(--color-text-faint)]">{$t('Opening daily note…')}</p>
 </div>

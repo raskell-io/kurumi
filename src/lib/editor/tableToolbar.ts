@@ -34,6 +34,7 @@ import {
 	type Alignment,
 	type Grid
 } from './tableGrid';
+import { msg, tr } from '$lib/i18n';
 
 const key = new PluginKey('kurumi-table-toolbar');
 
@@ -221,28 +222,28 @@ interface ButtonSpec {
 }
 
 const QUICK: (ButtonSpec | 'sep')[] = [
-	{ action: 'row-above', label: 'Insert row above', icon: BetweenHorizontalStart as never },
-	{ action: 'row-below', label: 'Insert row below', icon: BetweenHorizontalEnd as never },
-	{ action: 'col-left', label: 'Insert column left', icon: BetweenVerticalStart as never },
-	{ action: 'col-right', label: 'Insert column right', icon: BetweenVerticalEnd as never },
+	{ action: 'row-above', label: msg('Insert row above'), icon: BetweenHorizontalStart as never },
+	{ action: 'row-below', label: msg('Insert row below'), icon: BetweenHorizontalEnd as never },
+	{ action: 'col-left', label: msg('Insert column left'), icon: BetweenVerticalStart as never },
+	{ action: 'col-right', label: msg('Insert column right'), icon: BetweenVerticalEnd as never },
 	'sep',
-	{ action: 'align-left', label: 'Align column left', icon: TextAlignStart as never },
-	{ action: 'align-center', label: 'Center column', icon: TextAlignCenter as never },
-	{ action: 'align-right', label: 'Align column right', icon: TextAlignEnd as never },
+	{ action: 'align-left', label: msg('Align column left'), icon: TextAlignStart as never },
+	{ action: 'align-center', label: msg('Center column'), icon: TextAlignCenter as never },
+	{ action: 'align-right', label: msg('Align column right'), icon: TextAlignEnd as never },
 	'sep',
-	{ action: 'sort-asc', label: 'Sort by this column, A → Z', icon: ArrowUpNarrowWide as never },
-	{ action: 'sort-desc', label: 'Sort by this column, Z → A', icon: ArrowDownWideNarrow as never }
+	{ action: 'sort-asc', label: msg('Sort by this column, A → Z'), icon: ArrowUpNarrowWide as never },
+	{ action: 'sort-desc', label: msg('Sort by this column, Z → A'), icon: ArrowDownWideNarrow as never }
 ];
 
 const MENU: ({ action: TableAction; label: string; danger?: boolean } | 'sep')[] = [
-	{ action: 'row-up', label: 'Move row up' },
-	{ action: 'row-down', label: 'Move row down' },
-	{ action: 'col-move-left', label: 'Move column left' },
-	{ action: 'col-move-right', label: 'Move column right' },
+	{ action: 'row-up', label: msg('Move row up') },
+	{ action: 'row-down', label: msg('Move row down') },
+	{ action: 'col-move-left', label: msg('Move column left') },
+	{ action: 'col-move-right', label: msg('Move column right') },
 	'sep',
-	{ action: 'row-delete', label: 'Delete row', danger: true },
-	{ action: 'col-delete', label: 'Delete column', danger: true },
-	{ action: 'table-delete', label: 'Delete table', danger: true }
+	{ action: 'row-delete', label: msg('Delete row'), danger: true },
+	{ action: 'col-delete', label: msg('Delete column'), danger: true },
+	{ action: 'table-delete', label: msg('Delete table'), danger: true }
 ];
 
 class TableToolbar {
@@ -256,7 +257,7 @@ class TableToolbar {
 		this.bar = document.createElement('div');
 		this.bar.className = 'kurumi-table-toolbar';
 		this.bar.setAttribute('role', 'toolbar');
-		this.bar.setAttribute('aria-label', 'Table');
+		this.bar.setAttribute('aria-label', tr('Table'));
 		this.bar.hidden = true;
 		// Keep the editor's selection while clicking the bar.
 		this.bar.addEventListener('mousedown', (event) => event.preventDefault());
@@ -267,9 +268,9 @@ class TableToolbar {
 				this.bar.appendChild(sep);
 				continue;
 			}
-			this.bar.appendChild(this.button(spec.action, spec.label, spec.icon));
+			this.bar.appendChild(this.button(spec.action, tr(spec.label), spec.icon));
 		}
-		const more = this.button(null, 'More table actions', Ellipsis as never);
+		const more = this.button(null, tr('More table actions'), Ellipsis as never);
 		more.addEventListener('click', () => this.toggleMenu(more));
 		this.bar.appendChild(more);
 		document.body.appendChild(this.bar);
@@ -312,7 +313,7 @@ class TableToolbar {
 			button.type = 'button';
 			button.className = `k-menu-item${item.danger ? ' danger' : ''}`;
 			button.setAttribute('role', 'menuitem');
-			button.textContent = item.label;
+			button.textContent = tr(item.label);
 			button.dataset.action = item.action;
 			button.disabled = !canRun(at, item.action);
 			button.addEventListener('click', () => {

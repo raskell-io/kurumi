@@ -1,3 +1,4 @@
+import { tr } from '$lib/i18n';
 import { addMemoryObject, addFolder, addCanvas, updateMemoryObject, batchUpdates } from '$lib/db';
 import { parseCanvas, serializeCanvas } from '$lib/canvas';
 
@@ -32,7 +33,7 @@ export async function importObsidianVault(): Promise<ObsidianImportResult> {
 			foldersCreated: 0,
 			notesCreated: 0,
 			skipped: [],
-			error: 'Your browser does not support folder selection. Please use Chrome, Edge, or another Chromium-based browser.'
+			error: tr('Your browser does not support folder selection. Please use Chrome, Edge, or another Chromium-based browser.')
 		};
 	}
 
@@ -117,7 +118,7 @@ export async function importObsidianVault(): Promise<ObsidianImportResult> {
 				foldersCreated: 0,
 				notesCreated: 0,
 				skipped: [],
-				error: 'Import canceled'
+				error: tr('Import canceled')
 			};
 		}
 
@@ -126,7 +127,7 @@ export async function importObsidianVault(): Promise<ObsidianImportResult> {
 			foldersCreated: 0,
 			notesCreated: 0,
 			skipped: [],
-			error: error instanceof Error ? error.message : 'Unknown error occurred'
+			error: error instanceof Error ? error.message : tr('Unknown error occurred')
 		};
 	}
 }
@@ -152,7 +153,7 @@ async function readDirectory(
 		if (entry.kind === 'directory') {
 			// Skip hidden folders and Obsidian config
 			if (entry.name.startsWith('.')) {
-				skipped.push(`${entryPath}/ (hidden folder)`);
+				skipped.push(tr('{path}/ (hidden folder)', { path: entryPath }));
 				continue;
 			}
 
@@ -168,13 +169,13 @@ async function readDirectory(
 		} else if (entry.kind === 'file') {
 			// Only import markdown files and canvases
 			if (!/\.(md|canvas)$/i.test(entry.name)) {
-				skipped.push(`${entryPath} (not markdown)`);
+				skipped.push(tr('{path} (not markdown)', { path: entryPath }));
 				continue;
 			}
 
 			// Skip hidden files
 			if (entry.name.startsWith('.')) {
-				skipped.push(`${entryPath} (hidden file)`);
+				skipped.push(tr('{path} (hidden file)', { path: entryPath }));
 				continue;
 			}
 
@@ -189,7 +190,7 @@ async function readDirectory(
 					content
 				});
 			} catch (error) {
-				skipped.push(`${entryPath} (read error)`);
+				skipped.push(tr('{path} (read error)', { path: entryPath }));
 			}
 		}
 	}

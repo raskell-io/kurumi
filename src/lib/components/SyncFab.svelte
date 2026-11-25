@@ -10,6 +10,8 @@
 	import { RefreshCw, CheckCircle, AlertCircle, Cloud, CloudOff } from 'lucide-svelte';
 	import { syncIndicator, sync, syncNeedsNetwork } from '$lib/sync';
 	import { online } from '$lib/pwa';
+	import { t } from '$lib/i18n';
+	import { formatRelative } from '$lib/dates/format';
 
 	let {
 		visible = false,
@@ -20,6 +22,24 @@
 	let offline = $derived(!$online && syncNeedsNetwork());
 	let status = $derived(offline ? 'offline' : $syncIndicator.status);
 	let syncing = $derived(status === 'syncing');
+
+	// "Synced just now", in words, for a few seconds after each sync, then
+	// back to the dot. Pointing at the dot says how long ago the last one was.
+	let justSynced = $state(false);
+	let now = $state(Date.now());
+	let lastSeen: number | null = null;
+	$effect(() => {
+		const at = $syncIndicator.lastSyncedAt;
+		if ($syncIndicator.status !== 'success' || !at || at === lastSeen) return;
+		const first = lastSeen === null;
+		lastSeen = at;
+		now = Date.now();
+		// Not for the time remembered from an earlier visit, only for a sync that just happened.
+		if (first && Date.now() - at > 5000) return;
+		justSynced = true;
+		const timer = setTimeout(() => (justSynced = false), 4000);
+		return () => clearTimeout(timer);
+	});
 
 	function handleClick() {
 		if (status === 'conflict') {
@@ -34,27 +54,25 @@
 	function label(): string {
 		switch (status) {
 			case 'offline':
-				return 'Offline · syncs when back online';
+				return $t('Offline · syncs when back online');
 			case 'syncing':
-				return 'Syncing…';
+				return $t('Syncing…');
 			case 'success':
-				return 'Synced';
+				return $syncIndicator.lastSyncedAt ? $t('Synced {when}', { when: formatRelative($syncIndicator.lastSyncedAt, { now }) }) : $t('Synced');
 			case 'error':
-				return $syncIndicator.error || 'Sync failed';
+				return ($syncIndicator.error ? $t($syncIndicator.error) : $t('Sync failed'));
 			case 'conflict':
-				return `${$syncIndicator.conflictCount} conflict${
-					$syncIndicator.conflictCount === 1 ? '' : 's'
-				}`;
+				return $t.n($syncIndicator.conflictCount, '{n} conflict', '{n} conflicts');
 			default:
-				return 'Sync now';
+				return $t('Sync now');
 		}
 	}
 
 	function tooltip(): string {
-		if (offline) return 'Offline. Changes are saved here and sync when you are back online';
-		if (status === 'conflict') return 'Resolve sync conflicts';
-		if (status === 'error') return `${$syncIndicator.error || 'Sync failed'} — click to retry`;
-		return 'Force sync now';
+		if (offline) return $t('Offline. Changes are saved here and sync when you are back online');
+		if (status === 'conflict') return $t('Resolve sync conflicts');
+		if (status === 'error') return $t('{error} — click to retry', { error: ($syncIndicator.error ? $t($syncIndicator.error) : $t('Sync failed')) });
+		return $t('Force sync now');
 	}
 </script>
 
@@ -67,8 +85,10 @@
 		disabled={syncing || offline}
 		title={tooltip()}
 		aria-label={tooltip()}
+		onpointerenter={() => (now = Date.now())}
+		onfocus={() => (now = Date.now())}
 		class="sync-fab"
-		class:expanded={syncing || offline || status === 'error' || status === 'conflict'}
+		class:expanded={syncing || offline || status === 'error' || status === 'conflict' || justSynced}
 		class:is-error={status === 'error'}
 		class:is-conflict={status === 'conflict'}
 	>

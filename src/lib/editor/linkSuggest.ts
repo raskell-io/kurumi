@@ -10,6 +10,7 @@
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
+import { tr } from '$lib/i18n';
 import { get } from 'svelte/store';
 import { memoryObjects, type MemoryObject } from '$lib/db';
 import { parseWikilink } from '$lib/wikilinks';
@@ -101,7 +102,7 @@ function compute(state: EditorState, noteId: string | undefined): DecorationSet 
 				Decoration.inline(
 					pos + suggestion.from,
 					pos + suggestion.to,
-					{ class: 'kurumi-link-suggestion', title: `Link to “${suggestion.title}”?` },
+					{ class: 'kurumi-link-suggestion', title: tr('Link to “{title}”?', { title: suggestion.title }) },
 					{ id: suggestion.id, title: suggestion.title } satisfies Spec
 				)
 			);
@@ -126,16 +127,16 @@ function openPopover(view: EditorView, from: number, to: number, spec: Spec, not
 	const box = document.createElement('div');
 	box.className = 'k-menu kurumi-link-suggest-menu';
 	box.setAttribute('role', 'dialog');
-	box.setAttribute('aria-label', 'Link suggestion');
+	box.setAttribute('aria-label', tr('Link suggestion'));
 	box.addEventListener('mousedown', (event) => event.preventDefault());
 	const label = document.createElement('div');
 	label.className = 'k-menu-label';
-	label.textContent = 'Mentions another note';
+	label.textContent = tr('Mentions another note');
 	const link = document.createElement('button');
 	link.type = 'button';
 	link.className = 'k-menu-item';
 	link.dataset.action = 'link';
-	link.textContent = `Link to “${spec.title}”`;
+	link.textContent = tr('Link to “{title}”', { title: spec.title });
 	link.addEventListener('click', () => {
 		closePopover();
 		const text = view.state.doc.textBetween(from, to);
@@ -146,7 +147,7 @@ function openPopover(view: EditorView, from: number, to: number, spec: Spec, not
 	skip.type = 'button';
 	skip.className = 'k-menu-item';
 	skip.dataset.action = 'dismiss';
-	skip.textContent = 'Dismiss';
+	skip.textContent = tr('Dismiss');
 	skip.addEventListener('click', () => {
 		closePopover();
 		if (noteId) dismiss(noteId, spec.id);

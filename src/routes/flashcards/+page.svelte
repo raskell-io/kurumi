@@ -8,6 +8,7 @@
 		type Flashcard
 	} from '$lib/db';
 	import { tick } from 'svelte';
+	import { t, msg } from '$lib/i18n';
 	import { BookOpen, Plus, Trash2, Check, X, Brain } from 'lucide-svelte';
 
 	// Cards due today or earlier
@@ -53,10 +54,10 @@
 	}
 
 	const grades = [
-		{ quality: 0, label: 'Again', key: '1', tone: 'again' },
-		{ quality: 3, label: 'Hard', key: '2', tone: 'hard' },
-		{ quality: 4, label: 'Good', key: '3', tone: 'good' },
-		{ quality: 5, label: 'Easy', key: '4', tone: 'easy' }
+		{ quality: 0, label: msg('Again'), key: '1', tone: 'again' },
+		{ quality: 3, label: msg('Hard'), key: '2', tone: 'hard' },
+		{ quality: 4, label: msg('Good'), key: '3', tone: 'good' },
+		{ quality: 5, label: msg('Easy'), key: '4', tone: 'easy' }
 	] as const;
 
 	// Review shortcuts: Space/Enter reveal, 1-4 grade, Escape exits.
@@ -125,14 +126,14 @@
 
 	// Hard delete with no undo path, so this keeps a confirm.
 	function handleDelete(card: Flashcard) {
-		if (confirm(`Delete flashcard?\n"${card.question.slice(0, 60)}"`)) {
+		if (confirm($t('Delete flashcard?\n"{question}"', { question: card.question.slice(0, 60) }))) {
 			deleteFlashcard(card.id);
 		}
 	}
 </script>
 
 <svelte:head>
-	<title>Flashcards - Kurumi</title>
+	<title>{$t('Flashcards')} - Kurumi</title>
 </svelte:head>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -142,12 +143,12 @@
 	<div class="k-page flex min-h-full flex-col">
 		<div class="mb-4 flex items-center gap-3">
 			<span class="text-xs font-medium tabular-nums text-[var(--color-text-muted)]">
-				{currentIndex + 1} of {reviewQueue.length}
+				{$t('{current} of {total}', { current: currentIndex + 1, total: reviewQueue.length })}
 			</span>
 			<div
 				class="h-1 flex-1 overflow-hidden rounded-full bg-[var(--color-hover)]"
 				role="progressbar"
-				aria-label="Review progress"
+				aria-label={$t('Review progress')}
 				aria-valuemin={0}
 				aria-valuemax={reviewQueue.length}
 				aria-valuenow={currentIndex}
@@ -159,7 +160,7 @@
 			</div>
 			<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => (reviewing = false)}>
 				<X class="h-3.5 w-3.5" />
-				Exit
+				{$t('Exit')}
 				<kbd class="k-kbd hidden sm:inline-flex">Esc</kbd>
 			</button>
 		</div>
@@ -168,10 +169,10 @@
 			type="button"
 			class="study-card k-card"
 			onclick={flipCard}
-			aria-label={showAnswer ? 'Show question' : 'Reveal answer'}
+			aria-label={showAnswer ? $t('Show question') : $t('Reveal answer')}
 		>
 			<span class="text-xs font-medium text-[var(--color-text-faint)]">
-				{showAnswer ? 'Answer' : 'Question'}
+				{showAnswer ? $t('Answer') : $t('Question')}
 			</span>
 			{#if showAnswer}
 				<span class="study-question">{currentCard.question}</span>
@@ -184,18 +185,18 @@
 
 		<div class="mt-6 flex min-h-[4.5rem] flex-col items-center gap-3">
 			{#if showAnswer}
-				<p class="text-sm text-[var(--color-text-muted)]">How well did you recall it?</p>
+				<p class="text-sm text-[var(--color-text-muted)]">{$t('How well did you recall it?')}</p>
 				<div class="grid w-full max-w-md grid-cols-4 gap-2">
 					{#each grades as g (g.quality)}
 						<button class="k-btn grade-btn {g.tone}" onclick={() => grade(g.quality)}>
-							{g.label}
+							{$t(g.label)}
 							<kbd class="k-kbd hidden sm:inline-flex">{g.key}</kbd>
 						</button>
 					{/each}
 				</div>
 			{:else}
 				<button class="k-btn k-btn-primary" onclick={() => (showAnswer = true)}>
-					Show answer
+					{$t('Show answer')}
 					<kbd class="k-kbd hidden !border-transparent !bg-transparent !text-current opacity-70 sm:inline-flex">Space</kbd>
 				</button>
 			{/if}
@@ -206,20 +207,20 @@
 	<div class="k-page">
 		<header class="k-page-header flex-wrap">
 			<div class="min-w-0">
-				<h1 class="k-page-title">Flashcards</h1>
+				<h1 class="k-page-title">{$t('Flashcards')}</h1>
 				<p class="k-page-subtitle">
-					{totalCards} card{totalCards === 1 ? '' : 's'} · {dueCards.length} due today
+					{$t.n(totalCards, '{n} card', '{n} cards')} · {$t('{n} due today', { n: dueCards.length })}
 				</p>
 			</div>
 			<div class="flex items-center gap-2">
 				<button class="k-btn" onclick={toggleCreate} aria-expanded={showCreate}>
 					<Plus class="h-4 w-4" />
-					Add card
+					{$t('Add card')}
 				</button>
 				{#if dueCards.length > 0}
 					<button class="k-btn k-btn-primary" onclick={startReview}>
 						<Brain class="h-4 w-4" />
-						Review {dueCards.length}
+						{$t('Review {n}', { n: dueCards.length })}
 					</button>
 				{/if}
 			</div>
@@ -232,26 +233,26 @@
 					bind:this={questionInput}
 					bind:value={newQuestion}
 					onkeydown={handleCreateKeydown}
-					placeholder="Question"
-					aria-label="Question"
+					placeholder={$t('Question')}
+					aria-label={$t('Question')}
 					class="k-input"
 				/>
 				<input
 					type="text"
 					bind:value={newAnswer}
 					onkeydown={handleCreateKeydown}
-					placeholder="Answer"
-					aria-label="Answer"
+					placeholder={$t('Answer')}
+					aria-label={$t('Answer')}
 					class="k-input"
 				/>
 				<div class="flex justify-end gap-2 pt-1">
-					<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => (showCreate = false)}>Cancel</button>
+					<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => (showCreate = false)}>{$t('Cancel')}</button>
 					<button
 						class="k-btn k-btn-primary k-btn-sm"
 						onclick={submitCreate}
 						disabled={!newQuestion.trim() || !newAnswer.trim()}
 					>
-						Create
+						{$t('Create')}
 					</button>
 				</div>
 			</div>
@@ -260,26 +261,25 @@
 		{#if totalCards === 0 && !showCreate}
 			<div class="k-empty">
 				<BookOpen />
-				<p class="k-empty-title">No flashcards yet</p>
+				<p class="k-empty-title">{$t('No flashcards yet')}</p>
 				<p class="max-w-sm">
-					Add Q: and A: lines to any note and extract them with the Bell button,
-					or create a card by hand.
+					{$t('Add Q: and A: lines to any note and extract them with the Bell button, or create a card by hand.')}
 				</p>
 				<button class="k-btn mt-2" onclick={toggleCreate}>
 					<Plus class="h-4 w-4" />
-					Add card
+					{$t('Add card')}
 				</button>
 			</div>
 		{:else if totalCards > 0 && dueCards.length === 0}
 			<div class="mb-2 flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-bg-secondary)] px-3 py-2.5 text-sm text-[var(--color-text-muted)]">
 				<Check class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
-				All caught up — nothing due for review.
+				{$t('All caught up — nothing due for review.')}
 			</div>
 		{/if}
 
 		{#if totalCards > 0}
 			<section>
-				<h2 class="k-section-title">All cards</h2>
+				<h2 class="k-section-title">{$t('All cards')}</h2>
 				<ul>
 					{#each $flashcards as card (card.id)}
 						{@const due = card.nextReview <= todayIso()}
@@ -289,15 +289,15 @@
 								<p class="truncate text-xs text-[var(--color-text-faint)]">{card.answer}</p>
 							</div>
 							{#if due}
-								<span class="k-badge k-badge-accent mt-0.5">Due</span>
+								<span class="k-badge k-badge-accent mt-0.5">{$t('Due')}</span>
 							{:else}
 								<span class="mt-0.5 text-xs tabular-nums text-[var(--color-text-faint)]">{card.nextReview}</span>
 							{/if}
 							<button
 								class="k-icon-btn row-action hover:!text-[var(--color-danger)]"
 								onclick={() => handleDelete(card)}
-								aria-label="Delete card"
-								title="Delete"
+								aria-label={$t('Delete card')}
+								title={$t('Delete')}
 							>
 								<Trash2 class="h-4 w-4" />
 							</button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, msg } from '$lib/i18n';
 	/**
 	 * The one "not here" page: an unknown address, a note or project that no
 	 * longer exists. The empty-state look, with a way on: Home and Search.
@@ -11,16 +12,16 @@
 		detail?: string;
 	}
 
-	let { title = 'Page not found', detail = 'This address doesn’t lead anywhere in Kurumi. It may be an old link.' }: Props = $props();
+	let { title = msg('Page not found'), detail = msg('This address doesn’t lead anywhere in Kurumi. It may be an old link.') }: Props = $props();
 </script>
 
 <div class="k-empty not-found" role="status">
 	<FileQuestion aria-hidden="true" />
-	<h1 class="k-empty-title">{title}</h1>
-	<p>{detail}</p>
+	<h1 class="k-empty-title">{$t(title)}</h1>
+	<p>{$t(detail)}</p>
 	<div class="mt-3 flex flex-wrap justify-center gap-2">
-		<a href="/" class="k-btn k-btn-primary no-underline"><Home class="h-4 w-4" /> Home</a>
-		<button type="button" class="k-btn" onclick={() => triggerSearch.set(true)}><Search class="h-4 w-4" /> Search</button>
+		<a href="/" class="k-btn k-btn-primary no-underline"><Home class="h-4 w-4" /> {$t('Home')}</a>
+		<button type="button" class="k-btn" onclick={() => triggerSearch.set(true)}><Search class="h-4 w-4" /> {$t('Search')}</button>
 	</div>
 </div>
 

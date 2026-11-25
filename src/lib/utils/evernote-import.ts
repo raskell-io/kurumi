@@ -26,6 +26,7 @@
  */
 
 import { addMemoryObject, batchUpdates } from '$lib/db';
+import { tr } from '$lib/i18n';
 
 export interface EvernoteImportResult {
 	success: boolean;
@@ -46,7 +47,7 @@ export async function importEvernoteEnex(file: File): Promise<EvernoteImportResu
 				success: false,
 				notesCreated: 0,
 				skipped: [],
-				error: 'Not valid XML: ' + parseError.textContent?.slice(0, 100)
+				error: tr('Not valid XML: {detail}', { detail: String(parseError.textContent?.slice(0, 100)) })
 			};
 		}
 
@@ -56,7 +57,7 @@ export async function importEvernoteEnex(file: File): Promise<EvernoteImportResu
 				success: false,
 				notesCreated: 0,
 				skipped: [],
-				error: 'No <note> elements found in the ENEX file'
+				error: tr('No <note> elements found in the ENEX file')
 			};
 		}
 
@@ -117,7 +118,7 @@ export async function importEvernoteEnex(file: File): Promise<EvernoteImportResu
 			success: false,
 			notesCreated: 0,
 			skipped: [],
-			error: err instanceof Error ? err.message : 'Import failed'
+			error: err instanceof Error ? err.message : tr('Import failed')
 		};
 	}
 }

@@ -37,6 +37,7 @@
 
 import { writable, type Writable } from 'svelte/store';
 import { retrieveMemoryContext, buildContextBlocks } from './ask';
+import { tr } from '$lib/i18n';
 
 // The GA Realtime API (the beta interface and preview models are on their way out).
 export const REALTIME_MODEL = 'gpt-realtime';
@@ -124,7 +125,7 @@ export function interpretRealtimeEvent(event: Record<string, unknown>): Realtime
 		}
 		case 'error': {
 			const error = event.error as { message?: string } | undefined;
-			return { kind: 'error', message: error?.message ?? 'Realtime error' };
+			return { kind: 'error', message: error?.message ?? tr('Realtime error') };
 		}
 		default:
 			return null;
@@ -140,11 +141,11 @@ async function mintClientSecret(apiKey: string): Promise<string> {
 	});
 	if (!response.ok) {
 		const text = await response.text().catch(() => '');
-		throw new Error(`Realtime session setup failed (${response.status}): ${text || 'no body'}`);
+		throw new Error(tr('Realtime session setup failed ({status}): {body}', { status: response.status, body: text || tr('no body') }));
 	}
 	const data = (await response.json()) as { value?: string; client_secret?: { value?: string } };
 	const secret = data.value ?? data.client_secret?.value;
-	if (!secret) throw new Error('Realtime session setup returned no client secret');
+	if (!secret) throw new Error(tr('Realtime session setup returned no client secret'));
 	return secret;
 }
 
@@ -232,9 +233,9 @@ export class RealtimeSession {
 	async start(): Promise<void> {
 		const apiKey = getApiKey();
 		if (!apiKey) {
-			realtimeError.set('OpenAI API key not configured');
+			realtimeError.set(tr('OpenAI API key not configured'));
 			realtimeStatus.set('error');
-			throw new Error('OpenAI API key not configured');
+			throw new Error(tr('OpenAI API key not configured'));
 		}
 
 		realtimeError.set(null);
@@ -289,7 +290,7 @@ export class RealtimeSession {
 			if (!response.ok) {
 				const text = await response.text().catch(() => '');
 				throw new Error(
-					`Realtime SDP exchange failed (${response.status}): ${text || 'no body'}`
+					tr('Realtime SDP exchange failed ({status}): {body}', { status: response.status, body: text || tr('no body') })
 				);
 			}
 
@@ -298,7 +299,7 @@ export class RealtimeSession {
 
 			realtimeStatus.set('connected');
 		} catch (err) {
-			const message = err instanceof Error ? err.message : 'Realtime connection failed';
+			const message = err instanceof Error ? err.message : tr('Realtime connection failed');
 			realtimeError.set(message);
 			realtimeStatus.set('error');
 			this.cleanup();

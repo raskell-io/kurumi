@@ -4,6 +4,7 @@
 	 * $lib/graph-walk): the start in the middle, what it connects to around
 	 * it, the next step further out next to the node it came through.
 	 */
+	import { t } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import type { GraphEdge, GraphNode, GraphNodeKind } from '$lib/graph-walk';
 
@@ -61,7 +62,7 @@
 	const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 </script>
 
-<figure class="graph-fragment" aria-label="Notes and links the assistant followed">
+<figure class="graph-fragment" aria-label={$t('Notes and links the assistant followed')}>
 	<svg viewBox="0 0 {W} {H}" role="img">
 		{#each edges as e (e.from + e.to)}
 			{@const a = layout.get(e.from)}

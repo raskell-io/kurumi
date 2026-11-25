@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { stashEdit } from '$lib/unsaved';
 	import { goto } from '$app/navigation';
 	import { untrack } from 'svelte';
@@ -78,7 +79,7 @@
 	function handleWikilink(linkTitle: string) {
 		const target = vaultLinkResolver($memoryObjects).resolve(linkTitle);
 		if (!target && !$currentVaultCaps.createNotes) {
-			showNotice(NO_NEW_NOTES);
+			showNotice($t(NO_NEW_NOTES));
 			return;
 		}
 		openInSplit(target ? target.id : addMemoryObject(linkTitle, '').id);
@@ -112,18 +113,18 @@
 	});
 </script>
 
-<section class="split-pane" aria-label="Split view">
+<section class="split-pane" aria-label={$t('Split view')}>
 	<header class="split-header">
 		{#if memory}
 			<NoteIcon icon={memory.icon} class="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
-			<span class="min-w-0 flex-1 truncate text-[0.8125rem] text-[var(--color-text)]">{memory.title || 'Untitled'}</span>
+			<span class="min-w-0 flex-1 truncate text-[0.8125rem] text-[var(--color-text)]">{memory.title || $t('Untitled')}</span>
 		{:else}
 			<span class="flex-1"></span>
 		{/if}
-		<button class="k-icon-btn" onclick={openInMain} title="Open in main pane" aria-label="Open in main pane">
+		<button class="k-icon-btn" onclick={openInMain} title={$t('Open in main pane')} aria-label={$t('Open in main pane')}>
 			<ArrowUpLeft class="h-4 w-4" />
 		</button>
-		<button class="k-icon-btn" onclick={() => { flush(); closeSplit(); }} title="Close split" aria-label="Close split view">
+		<button class="k-icon-btn" onclick={() => { flush(); closeSplit(); }} title={$t('Close split')} aria-label={$t('Close split view')}>
 			<X class="h-4 w-4" />
 		</button>
 	</header>
@@ -143,9 +144,9 @@
 					e.preventDefault();
 					(e.currentTarget.parentElement?.querySelector('.ProseMirror') as HTMLElement | null)?.focus();
 				}}
-				placeholder="Untitled"
+				placeholder={$t('Untitled')}
 				disabled={readOnly}
-				aria-label="Split note title"
+				aria-label={$t('Split note title')}
 				class="split-title k-autogrow"
 				style="font-family: var(--font-editor);"
 			></textarea>
@@ -164,7 +165,7 @@
 			{/key}
 		</div>
 	{:else}
-		<p class="p-6 text-sm text-[var(--color-text-muted)]">This note was deleted.</p>
+		<p class="p-6 text-sm text-[var(--color-text-muted)]">{$t('This note was deleted.')}</p>
 	{/if}
 </section>
 

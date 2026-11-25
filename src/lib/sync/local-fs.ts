@@ -14,6 +14,7 @@
  * Chrome/Edge only (File System Access API).
  */
 
+import { msg } from '$lib/i18n';
 import { get, set, del } from 'idb-keyval';
 import {
 	notesToMarkdownFiles,
@@ -205,7 +206,7 @@ async function getHandle(): Promise<FileSystemDirectoryHandle | null> {
 
 export async function localFSPull(): Promise<Uint8Array | null> {
 	const dir = await getHandle();
-	if (!dir) throw new Error('Local folder not configured');
+	if (!dir) throw new Error(msg('Local folder not configured'));
 	try {
 		const fileHandle = await dir.getFileHandle(FILENAME);
 		const file = await fileHandle.getFile();
@@ -247,7 +248,7 @@ export async function localFSRemoveIncoming(name: string): Promise<void> {
 
 export async function localFSPush(data: Uint8Array): Promise<void> {
 	const dir = await getHandle();
-	if (!dir) throw new Error('Local folder not configured');
+	if (!dir) throw new Error(msg('Local folder not configured'));
 	await writeFile(dir, FILENAME, data.buffer as ArrayBuffer);
 }
 
@@ -391,7 +392,7 @@ async function archiveFile(dir: FileSystemDirectoryHandle, filename: string, lab
 	const textual = /\.(md|markdown|json)$/i.test(filename);
 	const tag = textual ? hashText(new TextDecoder().decode(bytes)) : `${file.size}`;
 	const root = await getHandle();
-	if (!root) throw new Error('Local folder not available');
+	if (!root) throw new Error(msg('Local folder not available'));
 	const archive = await getOrCreateDir(root, [METADATA_DIR, ARCHIVE_DIR]);
 	const name = `${tag}-${label.replace(/[\\/]/g, '__')}`;
 	const present = await archive.getFileHandle(name).then(() => true, () => false);
@@ -512,7 +513,7 @@ export async function localFSPushMarkdown(
 	session: WriteSession
 ): Promise<void> {
 	const dir = await getHandle();
-	if (!dir) throw new Error('Local folder not configured');
+	if (!dir) throw new Error(msg('Local folder not configured'));
 	// Switching back from the all-vaults layout: clear its vault folders.
 	await pruneAllVaultsLayout(dir, new Set(), session);
 	await writeClaudeInstructions(dir);
@@ -538,7 +539,7 @@ export interface VaultMirror {
  */
 export async function localFSPushAllVaults(mirrors: VaultMirror[], session: WriteSession): Promise<void> {
 	const dir = await getHandle();
-	if (!dir) throw new Error('Local folder not configured');
+	if (!dir) throw new Error(msg('Local folder not configured'));
 
 	// Switching from the single-vault layout: remove the root-level notes
 	// and their index (blobs stay; they're harmless and may be shared).
@@ -802,7 +803,7 @@ export interface DiskTree {
 // decide which side is newer.
 export async function localFSReadTree(): Promise<DiskTree> {
 	const dir = await getHandle();
-	if (!dir) throw new Error('Local folder not configured');
+	if (!dir) throw new Error(msg('Local folder not configured'));
 	const tree: DiskTree = { files: [], emptyDirs: [] };
 	await walkTree(dir, '', tree);
 	return tree;
@@ -985,7 +986,7 @@ export async function localFSTest(): Promise<{ success: boolean; error?: string;
 	let dir: FileSystemDirectoryHandle | null = null;
 	try {
 		dir = await getHandle();
-		if (!dir) return { success: false, error: 'No folder selected' };
+		if (!dir) return { success: false, error: msg('No folder selected') };
 		// Verify write access by creating and reading back a probe file —
 		// listing only proves read access, but the user wants to know Kurumi
 		// can actually write content here before syncing.
@@ -997,13 +998,13 @@ export async function localFSTest(): Promise<{ success: boolean; error?: string;
 		await writable.close();
 		const readBack = await (await fileHandle.getFile()).text();
 		if (readBack !== 'ok') {
-			return { success: false, error: 'Wrote a test file but read back unexpected content' };
+			return { success: false, error: msg('Wrote a test file but read back unexpected content') };
 		}
 		return { success: true, folder: dir.name };
 	} catch (err) {
 		return {
 			success: false,
-			error: err instanceof Error ? err.message : 'Access denied'
+			error: err instanceof Error ? err.message : msg('Access denied')
 		};
 	} finally {
 		// Clean up the probe file regardless of outcome.

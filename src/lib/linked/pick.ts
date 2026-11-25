@@ -5,6 +5,7 @@
  * files); linking it would set two writers with opposite rules on it.
  */
 
+import { msg } from '$lib/i18n';
 import { invoke } from '$lib/desktop/invoke';
 import { readFrontmatterFields, splitFrontmatter } from './frontmatter';
 import type { NoteFile, OpenedFolder } from './types';
@@ -14,7 +15,7 @@ export interface PickedFolder {
 	name: string;
 }
 
-export const SYNC_FOLDER_REFUSAL = 'This is a Kurumi sync folder; use Settings → Sync → Local instead.';
+export const SYNC_FOLDER_REFUSAL = msg('This is a Kurumi sync folder; use Settings → Sync → Local instead.');
 
 const join = (dir: string, name: string) => {
 	const sep = dir.includes('\\') && !dir.includes('/') ? '\\' : '/';

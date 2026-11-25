@@ -15,6 +15,7 @@
 	import { formatDay, formatMonth } from '$lib/dates/format';
 	import { autofocus } from '$lib/actions/autofocus';
 	import MetaLine from '$lib/components/ui/MetaLine.svelte';
+	import { t } from '$lib/i18n';
 	import { Gavel, Pencil, Plus, Trash2, Search } from 'lucide-svelte';
 
 	// The decision log: what was decided, when, by whom, and where.
@@ -49,7 +50,7 @@
 	let projectOf = (rec: { projectId: string | null; memoryId: string | null }) =>
 		rec.projectId ? $projects.find((p) => p.id === rec.projectId) : $projects.find((p) => recordInProject(rec, p));
 
-	let noteTitle = (id: string | null) => (id ? $memoryObjects.find((m) => m.id === id)?.title || 'Untitled' : undefined);
+	let noteTitle = (id: string | null) => (id ? $memoryObjects.find((m) => m.id === id)?.title || $t('Untitled') : undefined);
 
 	// New decision form
 	let text = $state('');
@@ -86,43 +87,43 @@
 
 	function remove(d: Decision) {
 		const snapshot = deleteRecord<Decision>('decisions', d.id);
-		if (snapshot) pushUndo({ label: 'Deleted decision', undo: () => restoreRecord('decisions', snapshot) });
+		if (snapshot) pushUndo({ label: $t('Deleted decision'), undo: () => restoreRecord('decisions', snapshot) });
 	}
 </script>
 
 <svelte:head>
-	<title>Decisions - Kurumi</title>
+	<title>{$t('Decisions')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">Decisions</h1>
-			<p class="k-page-subtitle">What was decided, when and why. Meetings add theirs here automatically.</p>
+			<h1 class="k-page-title">{$t('Decisions')}</h1>
+			<p class="k-page-subtitle">{$t('What was decided, when and why. Meetings add theirs here automatically.')}</p>
 		</div>
 		{#if !showForm}
 			<button class="k-btn k-btn-primary shrink-0" onclick={() => (creating = true)}>
 				<Plus class="h-4 w-4" />
-				New decision
+				{$t('New decision')}
 			</button>
 		{/if}
 	</header>
 
 	{#if showForm}
 	<form class="k-card mb-5 grid gap-2 p-3" onsubmit={log}>
-		<input class="k-input" bind:value={text} placeholder="What was decided?" aria-label="Decision" use:autofocus onkeydown={(e) => e.key === 'Escape' && $decisions.length > 0 && (creating = false)} />
-		<input class="k-input" bind:value={rationale} placeholder="Why? (optional)" aria-label="Rationale" />
+		<input class="k-input" bind:value={text} placeholder={$t('What was decided?')} aria-label={$t('Decision')} use:autofocus onkeydown={(e) => e.key === 'Escape' && $decisions.length > 0 && (creating = false)} />
+		<input class="k-input" bind:value={rationale} placeholder={$t('Why? (optional)')} aria-label={$t('Rationale')} />
 		<div class="flex flex-wrap items-center gap-2">
-			<input type="date" class="k-input !w-auto" bind:value={decidedOn} aria-label="Decided on" />
-			<select class="k-input !w-auto" bind:value={newProject} aria-label="Project">
-				<option value="">No project</option>
+			<input type="date" class="k-input !w-auto" bind:value={decidedOn} aria-label={$t('Decided on')} />
+			<select class="k-input !w-auto" bind:value={newProject} aria-label={$t('Project')}>
+				<option value="">{$t('No project')}</option>
 				{#each $projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 			</select>
 			<span class="ml-auto flex gap-1.5">
 				{#if $decisions.length > 0}
-					<button type="button" class="k-btn k-btn-ghost" onclick={() => (creating = false)}>Cancel</button>
+					<button type="button" class="k-btn k-btn-ghost" onclick={() => (creating = false)}>{$t('Cancel')}</button>
 				{/if}
-				<button class="k-btn k-btn-primary" disabled={!text.trim()}>Log decision</button>
+				<button class="k-btn k-btn-primary" disabled={!text.trim()}>{$t('Log decision')}</button>
 			</span>
 		</div>
 	</form>
@@ -132,11 +133,11 @@
 		<div class="mb-2 flex flex-wrap items-center gap-2">
 			<label class="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-[var(--color-border)] px-2.5">
 				<Search class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
-				<input class="search" bind:value={query} placeholder="Search decisions" aria-label="Search decisions" />
+				<input class="search" bind:value={query} placeholder={$t('Search decisions')} aria-label={$t('Search decisions')} />
 			</label>
 			{#if $projects.length}
-				<select class="k-input !h-8 !w-auto !py-0" bind:value={projectFilter} aria-label="Filter by project">
-					<option value="">All projects</option>
+				<select class="k-input !h-8 !w-auto !py-0" bind:value={projectFilter} aria-label={$t('Filter by project')}>
+					<option value="">{$t('All projects')}</option>
 					{#each $projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 				</select>
 			{/if}
@@ -152,11 +153,11 @@
 					<div class="min-w-0 flex-1">
 						{#if editing === d.id}
 							<form class="grid gap-1.5" onsubmit={(e) => { e.preventDefault(); saveEdit(d.id); }}>
-								<input class="k-input !h-8" bind:value={editText} aria-label="Decision" />
-								<input class="k-input !h-8" bind:value={editRationale} placeholder="Why?" aria-label="Rationale" />
+								<input class="k-input !h-8" bind:value={editText} aria-label={$t('Decision')} />
+								<input class="k-input !h-8" bind:value={editRationale} placeholder={$t('Why?')} aria-label={$t('Rationale')} />
 								<div class="flex gap-1.5">
-									<button class="k-btn k-btn-primary">Save</button>
-									<button type="button" class="k-btn k-btn-ghost" onclick={() => (editing = null)}>Cancel</button>
+									<button class="k-btn k-btn-primary">{$t('Save')}</button>
+									<button type="button" class="k-btn k-btn-ghost" onclick={() => (editing = null)}>{$t('Cancel')}</button>
 								</div>
 							</form>
 						{:else}
@@ -166,14 +167,14 @@
 								<span>{formatDay(d.decidedOn)}</span>
 								{#if d.decidedBy.length}<span>{d.decidedBy.join(', ')}</span>{/if}
 								{#if projectOf(d)}<a href="/projects/{projectOf(d)!.id}">{projectOf(d)!.name}</a>{/if}
-								{#if noteTitle(d.memoryId)}<a href="/memory/{d.memoryId}">from {noteTitle(d.memoryId)}</a>{/if}
+								{#if noteTitle(d.memoryId)}<a href="/memory/{d.memoryId}">{$t('from {title}', { title: noteTitle(d.memoryId) ?? '' })}</a>{/if}
 							</MetaLine>
 						{/if}
 					</div>
 					{#if editing !== d.id}
 						<span class="row-actions flex gap-0.5">
-							<button class="k-icon-btn" onclick={() => startEdit(d)} aria-label="Edit decision"><Pencil class="h-3.5 w-3.5" /></button>
-							<button class="k-icon-btn danger" onclick={() => remove(d)} aria-label="Delete decision"><Trash2 class="h-3.5 w-3.5" /></button>
+							<button class="k-icon-btn" onclick={() => startEdit(d)} aria-label={$t('Edit decision')}><Pencil class="h-3.5 w-3.5" /></button>
+							<button class="k-icon-btn danger" onclick={() => remove(d)} aria-label={$t('Delete decision')}><Trash2 class="h-3.5 w-3.5" /></button>
 						</span>
 					{/if}
 				</li>
@@ -183,11 +184,11 @@
 		{#if $decisions.length === 0}
 			<div class="k-empty">
 				<Gavel />
-				<p class="k-empty-title">No decisions yet</p>
-				<p>Log one above, or record a meeting: its decisions land here.</p>
+				<p class="k-empty-title">{$t('No decisions yet')}</p>
+				<p>{$t('Log one above, or record a meeting: its decisions land here.')}</p>
 			</div>
 		{:else}
-			<div class="k-empty"><p class="k-empty-title">No matches</p></div>
+			<div class="k-empty"><p class="k-empty-title">{$t('No matches')}</p></div>
 		{/if}
 	{/each}
 </div>

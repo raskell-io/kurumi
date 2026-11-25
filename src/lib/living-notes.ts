@@ -19,6 +19,7 @@ import { get } from 'svelte/store';
 import { getMemoryObject, memoryObjects, setLivingNote, updateMemoryObject, type LivingConfig, type MemoryObject } from '$lib/db';
 import { inferenceRouter, PROVIDER_CONFIGS } from '$lib/inference';
 import { search } from '$lib/search';
+import { tr } from '$lib/i18n';
 
 export const MIN_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const MAX_SOURCES = 20;
@@ -109,10 +110,10 @@ export type RewriteResult = { ok: true; changed: boolean; sources: number } | { 
 /** Rewrite a living note from its sources now. */
 export async function rewriteLivingNote(id: string): Promise<RewriteResult> {
 	const note = getMemoryObject(id);
-	if (!note?.living) return { ok: false, error: 'Not a living note' };
+	if (!note?.living) return { ok: false, error: tr('Not a living note') };
 	const sources = sourcesOf(note);
 	const signature = sourceSignature(sources);
-	if (!sources.length) return { ok: false, error: `No notes match “${note.living.query}” yet` };
+	if (!sources.length) return { ok: false, error: tr('No notes match “{query}” yet', { query: note.living.query }) };
 
 	const since = note.living.updatedAt ?? 0;
 	const context = [
@@ -130,24 +131,24 @@ export async function rewriteLivingNote(id: string): Promise<RewriteResult> {
 		'Cite the memories each point rests on with [n]. Do not cite [1]. Up to about 400 words. No title heading.'
 	].join(' ');
 
-	let lastError = 'No AI provider configured';
+	let lastError = tr('No AI provider configured');
 	for (const provider of remoteProviders()) {
 		try {
 			const result = await provider.answerWithContext({ question, context });
 			if (!result.ok || !result.value?.answer) {
-				lastError = result.ok ? 'Empty answer' : (result.error ?? 'Failed');
+				lastError = result.ok ? tr('Empty answer') : (result.error ?? tr('Failed'));
 				continue;
 			}
 			const titles = [null, ...sources.map((s) => s.title || null)];
 			const body = citeAsLinks(result.value.answer.trim(), titles).trim() + '\n';
 			const current = getMemoryObject(id);
-			if (!current?.living) return { ok: false, error: 'No longer a living note' };
+			if (!current?.living) return { ok: false, error: tr('No longer a living note') };
 			const changed = body !== current.bodyMarkdown;
 			if (changed) updateMemoryObject(id, { bodyMarkdown: body });
 			setLivingNote(id, { ...current.living, signature, updatedAt: Date.now(), sources: sources.map((s) => s.id) });
 			return { ok: true, changed, sources: sources.length };
 		} catch (err) {
-			lastError = err instanceof Error ? err.message : 'Failed';
+			lastError = err instanceof Error ? err.message : tr('Failed');
 		}
 	}
 	return { ok: false, error: lastError };

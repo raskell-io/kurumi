@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	/**
 	 * A relation property's value: links to the related notes, and a picker
 	 * (the target database's rows, or any note) to add or remove them.
@@ -26,7 +27,7 @@
 
 	let matches = $derived(
 		candidates
-			.filter((m) => (m.title || 'Untitled').toLowerCase().includes(query.trim().toLowerCase()))
+			.filter((m) => (m.title || $t('Untitled')).toLowerCase().includes(query.trim().toLowerCase()))
 			.sort((a, b) => Number(value.includes(b.id)) - Number(value.includes(a.id)) || (a.title || '').localeCompare(b.title || ''))
 			.slice(0, 30)
 	);
@@ -50,22 +51,22 @@
 	{#each value as id (id)}
 		{@const m = byId.get(id)}
 		{#if m}
-			<a href="/memory/{m.id}" class="rv-chip" title="Open {m.title || 'Untitled'}">
+			<a href="/memory/{m.id}" class="rv-chip" title={$t('Open {title}', { title: m.title || $t('Untitled') })}>
 				<NoteIcon icon={m.icon} class="h-3 w-3 shrink-0" />
-				<span class="truncate">{m.title || 'Untitled'}</span>
+				<span class="truncate">{m.title || $t('Untitled')}</span>
 			</a>
 		{/if}
 	{/each}
 	{#if !readonly}
-		<button type="button" class="rv-add" bind:this={trigger} onclick={() => (open = !open)} aria-label="Edit {prop.label}" title="Link notes">
-			{#if value.length === 0}<span class="rv-empty">Add</span>{:else}<Plus class="h-3 w-3" />{/if}
+		<button type="button" class="rv-add" bind:this={trigger} onclick={() => (open = !open)} aria-label={$t('Edit {label}', { label: prop.label })} title={$t('Link notes')}>
+			{#if value.length === 0}<span class="rv-empty">{$t('Add')}</span>{:else}<Plus class="h-3 w-3" />{/if}
 		</button>
 	{/if}
 </div>
 
 {#if open && trigger}
-	<Popover anchor={trigger} onClose={() => (open = false)} width="17rem" label="{prop.label}: link notes">
-		<input class="k-input !h-8 !text-[0.8125rem]" placeholder="Find a note" bind:value={query} use:focus
+	<Popover anchor={trigger} onClose={() => (open = false)} width="17rem" label={$t('{label}: link notes', { label: prop.label })}>
+		<input class="k-input !h-8 !text-[0.8125rem]" placeholder={$t('Find a note')} bind:value={query} use:focus
 			onkeydown={(e) => {
 				if (e.key === 'Enter') {
 					e.preventDefault();
@@ -77,15 +78,15 @@
 		<div class="mt-1 max-h-64 overflow-y-auto">
 			{#each matches as m (m.id)}
 				<button type="button" class="k-menu-item justify-between" onclick={() => toggle(m.id)}>
-					<span class="flex min-w-0 items-center gap-1.5"><NoteIcon icon={m.icon} class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" /><span class="truncate">{m.title || 'Untitled'}</span></span>
+					<span class="flex min-w-0 items-center gap-1.5"><NoteIcon icon={m.icon} class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" /><span class="truncate">{m.title || $t('Untitled')}</span></span>
 					{#if value.includes(m.id)}<Check class="h-3.5 w-3.5 shrink-0 text-[var(--color-accent)]" />{/if}
 				</button>
 			{/each}
 			{#if query.trim() && onCreate && !matches.some((m) => (m.title || '').toLowerCase() === query.trim().toLowerCase())}
-				<button type="button" class="k-menu-item" onclick={create}><Plus class="h-3.5 w-3.5" />New “{query.trim()}”</button>
+				<button type="button" class="k-menu-item" onclick={create}><Plus class="h-3.5 w-3.5" />{$t('New “{title}”', { title: query.trim() })}</button>
 			{/if}
 			{#if matches.length === 0 && !query.trim()}
-				<p class="k-menu-label">No notes to link yet.</p>
+				<p class="k-menu-label">{$t('No notes to link yet.')}</p>
 			{/if}
 		</div>
 	</Popover>

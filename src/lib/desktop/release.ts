@@ -1,3 +1,4 @@
+import { msg } from '$lib/i18n';
 /**
  * The desktop app's downloads: the latest GitHub release (desktop.yml
  * attaches the installers to it), which file fits this computer, and
@@ -26,9 +27,9 @@ export interface DesktopRelease {
 }
 
 const PLATFORMS: { os: DesktopOS; label: string; note: string; match: RegExp }[] = [
-	{ os: 'mac', label: 'macOS', note: 'Apple Silicon and Intel · .dmg', match: /universal\.dmg$/ },
-	{ os: 'windows', label: 'Windows', note: '64-bit installer · .exe', match: /x64-setup\.exe$/ },
-	{ os: 'linux', label: 'Linux', note: 'AppImage, runs on most distributions', match: /\.AppImage$/ }
+	{ os: 'mac', label: 'macOS', note: msg('Apple Silicon and Intel · .dmg'), match: /universal\.dmg$/ },
+	{ os: 'windows', label: 'Windows', note: msg('64-bit installer · .exe'), match: /x64-setup\.exe$/ },
+	{ os: 'linux', label: 'Linux', note: msg('AppImage, runs on most distributions'), match: /\.AppImage$/ }
 ];
 
 /** Links to the release page, for before (or without) the lookup. */

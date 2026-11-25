@@ -18,6 +18,7 @@
  */
 
 import JSZip from 'jszip';
+import { tr } from '$lib/i18n';
 import { addFolder, addMemoryObject, addDatabaseView, batchUpdates, setMemoryCustomProp } from '$lib/db';
 import type { PropertyDefinition } from '$lib/db/types';
 import { storeBlob } from '$lib/db/blob-store';
@@ -177,7 +178,7 @@ export async function importNotionExport(zipFile: File | Blob): Promise<NotionIm
 		const entries = await readEntries(await JSZip.loadAsync(zipFile));
 		const pages = entries.filter((e) => /\.md$/i.test(e.path));
 		if (pages.length === 0) {
-			return { ...result, error: 'No pages found. Export from Notion as "Markdown & CSV".' };
+			return { ...result, error: tr('No pages found. Export from Notion as "Markdown & CSV".') };
 		}
 		const byPath = new Map(entries.map((e) => [e.path, e]));
 		const dirOf = (path: string) => path.split('/').slice(0, -1).join('/');
@@ -263,6 +264,6 @@ export async function importNotionExport(zipFile: File | Blob): Promise<NotionIm
 		result.success = true;
 		return result;
 	} catch (err) {
-		return { ...result, error: err instanceof Error ? err.message : 'Could not read the export' };
+		return { ...result, error: err instanceof Error ? err.message : tr('Could not read the export') };
 	}
 }

@@ -15,6 +15,7 @@
 	} from '$lib/db';
 	import { portal } from '$lib/actions/portal';
 	import { autofocus } from '$lib/actions/autofocus';
+	import { t, msg } from '$lib/i18n';
 
 	// From a note's ⋯ menu: log a decision, add an open question, or put
 	// something on a recurring meeting's agenda, linked back to the note.
@@ -22,9 +23,9 @@
 	let { memory, kind, onDone }: { memory: MemoryObject; kind: RecordKind; onDone: (message: string | null) => void } = $props();
 
 	const TITLES: Record<RecordKind, string> = {
-		decision: 'Log a decision',
-		question: 'Add an open question',
-		agenda: 'Add to a meeting agenda'
+		decision: msg('Log a decision'),
+		question: msg('Add an open question'),
+		agenda: msg('Add to a meeting agenda')
 	};
 
 	// Agenda items default to a link back to the note.
@@ -51,13 +52,13 @@
 		if (!value) return;
 		if (kind === 'decision') {
 			addDecision({ text: value, rationale: extra.trim(), memoryId: memory.id, decidedBy: [...(memory.participants ?? [])] });
-			onDone('Logged in Decisions');
+			onDone($t('Logged in Decisions'));
 		} else if (kind === 'question') {
 			addQuestion({ text: value, assignee: extra.trim() || null, memoryId: memory.id });
-			onDone('Added to Questions');
+			onDone($t('Added to Questions'));
 		} else if (seriesId) {
 			addAgendaItem(seriesId, value);
-			onDone(`On the agenda for ${$meetingSeries.find((s) => s.id === seriesId)?.name}`);
+			onDone($t('On the agenda for {name}', { name: $meetingSeries.find((s) => s.id === seriesId)?.name ?? '' }));
 		}
 	}
 </script>
@@ -70,17 +71,19 @@
 		use:dialog={{ onClose: () => onDone(null) }}
 		onsubmit={save}
 		onclick={(e) => e.stopPropagation()}
-		aria-label={TITLES[kind]}
+		aria-label={$t(TITLES[kind])}
 	>
-		<h2 class="text-base font-semibold text-[var(--color-text)]">{TITLES[kind]}</h2>
+		<h2 class="text-base font-semibold text-[var(--color-text)]">{$t(TITLES[kind])}</h2>
 
 		{#if kind === 'agenda' && $meetingSeries.length === 0}
-			<p class="text-sm text-[var(--color-text-muted)]">
-				No recurring meetings yet. <a href="/meetings" onclick={() => onDone(null)}>Create one</a> first.
+			<!-- One sentence, so it can be translated whole; following its link closes the dialog. -->
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+			<p class="text-sm text-[var(--color-text-muted)]" onclick={(e) => (e.target as HTMLElement).closest('a') && onDone(null)}>
+				{@html $t.html('No recurring meetings yet. <a href="/meetings">Create one</a> first.')}
 			</p>
 		{:else}
 			{#if kind === 'agenda'}
-				<select class="k-input" bind:value={seriesId} aria-label="Meeting">
+				<select class="k-input" bind:value={seriesId} aria-label={$t('Meeting')}>
 					{#each seriesOptions as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
 				</select>
 			{/if}
@@ -88,24 +91,24 @@
 				class="k-input"
 				bind:value={text}
 				use:autofocus={{ select: true }}
-				placeholder={kind === 'decision' ? 'What was decided?' : kind === 'question' ? 'What needs answering?' : 'What to discuss'}
-				aria-label={kind === 'decision' ? 'Decision' : kind === 'question' ? 'Question' : 'Agenda item'}
+				placeholder={kind === 'decision' ? $t('What was decided?') : kind === 'question' ? $t('What needs answering?') : $t('What to discuss')}
+				aria-label={kind === 'decision' ? $t('Decision') : kind === 'question' ? $t('Question') : $t('Agenda item')}
 			/>
 			{#if kind !== 'agenda'}
 				<input
 					class="k-input"
 					bind:value={extra}
-					placeholder={kind === 'decision' ? 'Why? (optional)' : 'Who should answer? (optional)'}
-					aria-label={kind === 'decision' ? 'Rationale' : 'Who should answer'}
+					placeholder={kind === 'decision' ? $t('Why? (optional)') : $t('Who should answer? (optional)')}
+					aria-label={kind === 'decision' ? $t('Rationale') : $t('Who should answer')}
 				/>
 			{/if}
-			<p class="text-xs text-[var(--color-text-faint)]">Linked to “{memory.title || 'Untitled'}”.</p>
+			<p class="text-xs text-[var(--color-text-faint)]">{$t('Linked to “{title}”.', { title: memory.title || $t('Untitled') })}</p>
 		{/if}
 
 		<div class="flex justify-end gap-2">
-			<button type="button" class="k-btn k-btn-ghost" onclick={() => onDone(null)}>Cancel</button>
+			<button type="button" class="k-btn k-btn-ghost" onclick={() => onDone(null)}>{$t('Cancel')}</button>
 			{#if !(kind === 'agenda' && $meetingSeries.length === 0)}
-				<button class="k-btn k-btn-primary" disabled={!text.trim()}>{kind === 'agenda' ? 'Add' : 'Save'}</button>
+				<button class="k-btn k-btn-primary" disabled={!text.trim()}>{kind === 'agenda' ? $t('Add') : $t('Save')}</button>
 			{/if}
 		</div>
 	</form>

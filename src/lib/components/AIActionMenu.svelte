@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Sparkles, FileText, Minimize2, Languages, Loader2, X } from 'lucide-svelte';
+	import { t, msg } from '$lib/i18n';
 	import { runAction, isAIConfigured, type AIAction } from '$lib/ai';
 
 	interface Props {
@@ -17,20 +18,20 @@
 	let showLanguageSelect = $state(false);
 
 	const languages = [
-		'English',
-		'Spanish',
-		'French',
-		'German',
-		'Italian',
-		'Portuguese',
-		'Japanese',
-		'Chinese',
-		'Korean'
+		msg('English'),
+		msg('Spanish'),
+		msg('French'),
+		msg('German'),
+		msg('Italian'),
+		msg('Portuguese'),
+		msg('Japanese'),
+		msg('Chinese'),
+		msg('Korean')
 	];
 
 	async function handleAction(action: AIAction, language?: string) {
 		if (!isAIConfigured()) {
-			error = 'AI not configured. Go to Settings to add your API key.';
+			error = $t('AI not configured. Go to Settings to add your API key.');
 			return;
 		}
 
@@ -46,7 +47,7 @@
 		if (result.success && result.text) {
 			onResult(result.text);
 		} else {
-			error = result.error || 'Failed to process text';
+			error = result.error || $t('Failed to process text');
 		}
 	}
 
@@ -60,11 +61,11 @@
 	}
 
 	const loadingLabels: Record<string, string> = {
-		improve: 'Improving…',
-		expand: 'Expanding…',
-		summarize: 'Summarizing…',
-		simplify: 'Simplifying…',
-		translate: 'Translating…'
+		improve: msg('Improving…'),
+		expand: msg('Expanding…'),
+		summarize: msg('Summarizing…'),
+		simplify: msg('Simplifying…'),
+		translate: msg('Translating…')
 	};
 
 	// The editor passes the top of the selection. Sit the toolbar just
@@ -95,39 +96,39 @@
 	class="ai-action-menu"
 	{style}
 	role="toolbar"
-	aria-label="AI actions"
+	aria-label={$t('AI actions')}
 	tabindex="-1"
 	onmousedown={(e) => e.preventDefault()}
 >
 	{#if error}
 		<div class="status error" role="alert">
 			<span>{error}</span>
-			<button type="button" onclick={() => (error = null)} class="k-icon-btn !h-6 !w-6" aria-label="Dismiss">
+			<button type="button" onclick={() => (error = null)} class="k-icon-btn !h-6 !w-6" aria-label={$t('Dismiss')}>
 				<X class="h-3.5 w-3.5" />
 			</button>
 		</div>
 	{:else if isLoading}
 		<div class="status">
 			<Loader2 class="h-3.5 w-3.5 animate-spin text-[var(--color-accent)]" />
-			<span>{(currentAction && loadingLabels[currentAction]) || 'Processing…'}</span>
+			<span>{currentAction && loadingLabels[currentAction] ? $t(loadingLabels[currentAction]) : $t('Processing…')}</span>
 		</div>
 	{:else}
 		<div class="action-buttons">
 			<span class="lead" aria-hidden="true"><Sparkles class="h-3.5 w-3.5" /></span>
-			<button type="button" onclick={() => handleAction('improve')} class="action-btn" title="Improve clarity and grammar">
-				Improve
+			<button type="button" onclick={() => handleAction('improve')} class="action-btn" title={$t('Improve clarity and grammar')}>
+				{$t('Improve')}
 			</button>
-			<button type="button" onclick={() => handleAction('expand')} class="action-btn" title="Add more detail">
+			<button type="button" onclick={() => handleAction('expand')} class="action-btn" title={$t('Add more detail')}>
 				<FileText class="h-3.5 w-3.5" />
-				Expand
+				{$t('Expand')}
 			</button>
-			<button type="button" onclick={() => handleAction('summarize')} class="action-btn" title="Condense to key points">
+			<button type="button" onclick={() => handleAction('summarize')} class="action-btn" title={$t('Condense to key points')}>
 				<Minimize2 class="h-3.5 w-3.5" />
-				Summarize
+				{$t('Summarize')}
 			</button>
-			<button type="button" onclick={() => handleAction('simplify')} class="action-btn" title="Make easier to understand">
+			<button type="button" onclick={() => handleAction('simplify')} class="action-btn" title={$t('Make easier to understand')}>
 				<FileText class="h-3.5 w-3.5" />
-				Simplify
+				{$t('Simplify')}
 			</button>
 			<div class="translate-wrapper">
 				<button
@@ -135,16 +136,16 @@
 					onclick={handleTranslateClick}
 					class="action-btn"
 					class:active={showLanguageSelect}
-					title="Translate to another language"
+					title={$t('Translate to another language')}
 					aria-expanded={showLanguageSelect}
 				>
 					<Languages class="h-3.5 w-3.5" />
-					Translate
+					{$t('Translate')}
 				</button>
 
 				{#if showLanguageSelect}
 					<div class="language-dropdown k-menu" role="menu">
-						<div class="k-menu-label">Translate to</div>
+						<div class="k-menu-label">{$t('Translate to')}</div>
 						{#each languages as language}
 							<button
 								type="button"
@@ -152,7 +153,7 @@
 								onclick={() => handleLanguageSelect(language)}
 								class="k-menu-item"
 							>
-								{language}
+								{$t(language)}
 							</button>
 						{/each}
 					</div>

@@ -18,10 +18,11 @@
 
 import { getOpenLinkedVaultId } from '$lib/linked/backend';
 import { get } from 'svelte/store';
+import { tr, msg } from '$lib/i18n';
 import { putGeneratedNote, recordWorkflowRun, todayIso, workflows, type Workflow, type WorkflowSchedule } from '$lib/db';
 
 const DAY = 86_400_000;
-export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const WEEKDAYS = [msg('Sunday'), msg('Monday'), msg('Tuesday'), msg('Wednesday'), msg('Thursday'), msg('Friday'), msg('Saturday')];
 
 function atTime(date: Date, time: string): Date {
 	const [h, m] = time.split(':').map(Number);
@@ -62,13 +63,13 @@ export function isDue(w: Pick<Workflow, 'enabled' | 'schedule' | 'lastRunAt' | '
 export function scheduleLabel(schedule: WorkflowSchedule): string {
 	switch (schedule.kind) {
 		case 'manual':
-			return 'When you run it';
+			return tr('When you run it');
 		case 'daily':
-			return `Every day at ${schedule.time}`;
+			return tr('Every day at {time}', { time: schedule.time });
 		case 'weekly':
-			return `Every ${WEEKDAYS[schedule.weekday ?? 1]} at ${schedule.time}`;
+			return tr('Every {weekday} at {time}', { weekday: tr(WEEKDAYS[schedule.weekday ?? 1]), time: schedule.time });
 		case 'monthly':
-			return `Monthly on the ${ordinal(schedule.day ?? 1)} at ${schedule.time}`;
+			return tr('Monthly on the {day} at {time}', { day: ordinal(schedule.day ?? 1), time: schedule.time });
 	}
 }
 
@@ -137,12 +138,12 @@ export async function runWorkflow(w: Workflow): Promise<{ ok: boolean; noteId: s
 		}
 		const plain = answer.replace(/^#+\s*/gm, '').replace(/[*_>`]|\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim();
 		recordWorkflowRun(w.id, { at, status: 'ok', noteId, summary: plain.slice(0, 160), tools });
-		if (w.notify) void notify(w.name, plain.slice(0, 140) || 'Done', noteId);
+		if (w.notify) void notify(w.name, plain.slice(0, 140) || tr('Done'), noteId);
 		return { ok: true, noteId };
 	} catch (err) {
 		const error = err instanceof Error ? err.message : 'Failed';
 		recordWorkflowRun(w.id, { at, status: 'error', noteId: null, summary: error, tools: [] });
-		if (w.notify) void notify(`${w.name} failed`, error, null);
+		if (w.notify) void notify(tr('{name} failed', { name: w.name }), error, null);
 		return { ok: false, noteId: null, error };
 	} finally {
 		running.delete(w.id);

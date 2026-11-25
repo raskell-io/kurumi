@@ -13,6 +13,7 @@ import { getAzureBlobConfig, saveAzureBlobConfig } from './azure-blob';
 import { isLockMessage } from './crypto';
 import { getSyncMethod, setSyncMethod, isSyncConfigured, sync } from './service';
 import { PUBLIC_APP_URL, pairingLink, samePairing, type Pairing } from './pairing';
+import { addServerDevice, describeThisDevice, listServerDevices, nameThisDevice } from './server-devices';
 
 /** Which dialog is open (DeviceDialog.svelte, mounted by the layout). */
 export const deviceDialog = writable<null | 'add' | 'connect'>(null);
@@ -108,8 +109,45 @@ export interface ConnectResult {
 
 /** Set this device up from a pairing and run the first sync. */
 export async function connectDevice(pairing: Pairing): Promise<ConnectResult> {
+	// A device with notes of its own is about to be merged with another's:
+	// keep a copy of how it was, to go back to (Settings → Data → Snapshots).
+	if (get(allMemoryObjects).length > 0) {
+		await import('$lib/db/snapshots').then((m) => m.takeSnapshot('before-pairing')).catch((err) => console.warn('No snapshot before pairing:', err));
+	}
 	applyPairing(pairing);
-	return firstSync();
+	const result = await firstSync();
+	// Say what this device is, for the server's list of devices.
+	if (result.success && pairing.method === 'r2') void nameThisDevice(describeThisDevice(navigator.userAgent, isInstalled()));
+	return result;
+}
+
+// A token made for a device that hasn't joined yet: shown again instead of
+// making another each time the dialog opens.
+let unclaimed: { id: string; token: string; url: string } | null = null;
+
+/**
+ * A link for one more device. With a Kurumi server it carries a token of
+ * that device's own, so it can be removed later without touching this
+ * one; a server from before that (or any other method) gets this
+ * device's own setup, as it always did.
+ */
+export async function linkForNewDevice(): Promise<string | null> {
+	const own = pairingForThisDevice();
+	if (!own) return null;
+	if (own.method === 'r2') {
+		if (unclaimed?.url === own.url) {
+			const known = await listServerDevices();
+			if (known?.devices.some((d) => d.id === unclaimed!.id && d.name === 'New device')) {
+				return pairingLink({ method: 'r2', url: own.url, token: unclaimed.token }, appOrigin());
+			}
+		}
+		const added = await addServerDevice('New device');
+		if (added) {
+			unclaimed = { ...added, url: own.url };
+			return pairingLink({ method: 'r2', url: own.url, token: added.token }, appOrigin());
+		}
+	}
+	return pairingLink(own, appOrigin());
 }
 
 /** The first sync after pairing or after entering the passphrase. */

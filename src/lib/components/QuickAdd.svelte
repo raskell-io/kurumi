@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { Plus } from 'lucide-svelte';
 
 	// A one-line "type and press Enter to add" input.
@@ -28,7 +29,7 @@
 	<Plus class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
 	<input bind:value={text} {placeholder} aria-label={label} class="quick-add-input" />
 	{#if text.trim()}
-		<button type="submit" class="k-btn k-btn-sm">Add</button>
+		<button type="submit" class="k-btn k-btn-sm">{$t('Add')}</button>
 	{/if}
 </form>
 

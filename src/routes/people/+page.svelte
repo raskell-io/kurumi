@@ -18,6 +18,7 @@
 	import { pushUndo } from '$lib/stores/undo';
 	import { goto } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
+	import { t } from '$lib/i18n';
 	import { Users, GitMerge, ArrowRight, Trash2, X, UserPlus } from 'lucide-svelte';
 
 	const modKey = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
@@ -44,14 +45,14 @@
 		const names = unsaved.map((p) => p.name);
 		const created = names.map((name) => addPerson(name));
 		pushUndo({
-			label: `Saved ${created.length} ${created.length === 1 ? 'person' : 'people'}`,
+			label: $t.n(created.length, 'Saved {n} person', 'Saved {n} people'),
 			undo: () => created.forEach((person) => deletePerson(person.id))
 		});
 	}
 
 	function savePerson(name: string) {
 		const person = addPerson(name);
-		pushUndo({ label: `Saved ${name}`, undo: () => deletePerson(person.id) });
+		pushUndo({ label: $t('Saved {name}', { name }), undo: () => deletePerson(person.id) });
 	}
 
 	let mergeSource = $state<Person | null>(null);
@@ -80,7 +81,7 @@
 		const snapshot = mergePeople(mergeSource.id, mergeTarget.id);
 		if (snapshot) {
 			pushUndo({
-				label: `Merged ${sourceName} → ${targetName}`,
+				label: $t('Merged {source} → {target}', { source: sourceName, target: targetName }),
 				undo: () => restoreFromPeopleMergeSnapshot(snapshot)
 			});
 		}
@@ -93,7 +94,7 @@
 		const snapshot: Person = { ...person };
 		deletePerson(person.id);
 		pushUndo({
-			label: `Deleted ${person.name}`,
+			label: $t('Deleted {name}', { name: person.name }),
 			undo: () => restorePerson(snapshot)
 		});
 	}
@@ -179,28 +180,28 @@
 </script>
 
 <svelte:head>
-	<title>People - Kurumi</title>
+	<title>{$t('People')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">People</h1>
+			<h1 class="k-page-title">{$t('People')}</h1>
 			<p class="k-page-subtitle">
 				{#if $people.length === 0}
-					{unsaved.length} {unsaved.length === 1 ? 'person' : 'people'} mentioned in your notes
+					{$t.n(unsaved.length, '{n} person mentioned in your notes', '{n} people mentioned in your notes')}
 				{:else if unsaved.length === 0}
-					{$people.length} {$people.length === 1 ? 'person' : 'people'}
+					{$t.n($people.length, '{n} person', '{n} people')}
 				{:else}
-					{$people.length} saved · {unsaved.length} more mentioned
+					{$t('{saved} saved · {more} more mentioned', { saved: $people.length, more: unsaved.length })}
 				{/if}
 			</p>
 		</div>
 		{#if $people.length > 0}
 			<KeyHints>
-				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> next, previous</span>
-				<span><kbd class="k-kbd">↵</kbd> open</span>
-				<span><kbd class="k-kbd">d</kbd> delete</span>
+				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> {$t('next, previous')}</span>
+				<span><kbd class="k-kbd">↵</kbd> {$t('open')}</span>
+				<span><kbd class="k-kbd">d</kbd> {$t('delete')}</span>
 			</KeyHints>
 		{/if}
 	</header>
@@ -209,7 +210,7 @@
 		<section class="mb-6">
 			<h2 class="k-section-title !mt-0">
 				<GitMerge class="h-3.5 w-3.5" />
-				Possible duplicates
+				{$t('Possible duplicates')}
 				<span class="k-badge">{proposals.length}</span>
 			</h2>
 			<ul class="merge-group">
@@ -219,7 +220,7 @@
 						<ArrowRight class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
 						<span class="min-w-0 flex-1 truncate font-medium">{target.name}</span>
 						<button class="k-btn k-btn-primary k-btn-sm" onclick={() => startMerge(source, target)}>
-							Merge
+							{$t('Merge')}
 						</button>
 					</li>
 				{/each}
@@ -230,13 +231,13 @@
 	{#if $people.length === 0 && unsaved.length === 0}
 		<div class="k-empty">
 			<Users />
-			<p class="k-empty-title">No people yet</p>
-			<p>Type @ and a name in any note — they'll appear here.</p>
+			<p class="k-empty-title">{$t('No people yet')}</p>
+			<p>{$t("Type @ and a name in any note — they'll appear here.")}</p>
 		</div>
 	{:else if $people.length > 0}
 		<section>
 			{#if proposals.length > 0}
-				<h2 class="k-section-title">All people</h2>
+				<h2 class="k-section-title">{$t('All people')}</h2>
 			{/if}
 			<ul>
 				{#each $people as person, i (person.id)}
@@ -250,12 +251,12 @@
 								</span>
 							{/if}
 						</a>
-						<span class="k-badge" title="{refs} reference{refs === 1 ? '' : 's'}">{refs}</span>
+						<span class="k-badge" title={$t.n(refs, '{n} reference', '{n} references')}>{refs}</span>
 						<button
 							class="k-icon-btn row-action hover:!text-[var(--color-danger)]"
 							onclick={() => handleDelete(person)}
-							aria-label="Delete {person.name}"
-							title="Delete"
+							aria-label={$t('Delete {name}', { name: person.name })}
+							title={$t('Delete')}
 						>
 							<Trash2 class="h-4 w-4" />
 						</button>
@@ -268,9 +269,9 @@
 	{#if unsaved.length > 0}
 		<section>
 			<h2 class="k-section-title" class:!mt-0={$people.length === 0 && proposals.length === 0}>
-				<span class="flex-1">Mentioned in notes</span>
+				<span class="flex-1">{$t('Mentioned in notes')}</span>
 				{#if unsaved.length > 1}
-					<button class="k-btn k-btn-ghost k-btn-sm" onclick={saveAll}>Save all</button>
+					<button class="k-btn k-btn-ghost k-btn-sm" onclick={saveAll}>{$t('Save all')}</button>
 				{/if}
 			</h2>
 			<ul>
@@ -279,10 +280,10 @@
 						<a href="/people/{encodeURIComponent(mention.name)}" class="min-w-0 flex-1 truncate">
 							{mention.name}
 						</a>
-						<span class="k-badge" title="{mention.count} mention{mention.count === 1 ? '' : 's'}">{mention.count}</span>
-						<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => savePerson(mention.name)} title="Save as a person to add details and merge duplicates">
+						<span class="k-badge" title={$t.n(mention.count, '{n} mention', '{n} mentions')}>{mention.count}</span>
+						<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => savePerson(mention.name)} title={$t('Save as a person to add details and merge duplicates')}>
 							<UserPlus class="h-3.5 w-3.5" />
-							Save
+							{$t('Save')}
 						</button>
 					</li>
 				{/each}
@@ -305,31 +306,28 @@
 			onclick={(e) => e.stopPropagation()}
 		>
 			<div class="flex items-center justify-between px-5 pt-4">
-				<h3 id="merge-title" class="text-[0.9375rem] font-semibold text-[var(--color-text)]">Merge people</h3>
-				<button class="k-icon-btn" onclick={cancelMerge} aria-label="Close">
+				<h3 id="merge-title" class="text-[0.9375rem] font-semibold text-[var(--color-text)]">{$t('Merge people')}</h3>
+				<button class="k-icon-btn" onclick={cancelMerge} aria-label={$t('Close')}>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
 			<div class="space-y-3 px-5 py-3 text-sm leading-relaxed text-[var(--color-text-muted)]">
 				<div class="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-bg-secondary)] px-3 py-2.5 text-[var(--color-text)]">
 					<span class="font-medium">{mergeSource.name}</span>
-					<span class="k-badge">{refCount(mergeSource)} refs</span>
+					<span class="k-badge">{$t('{n} refs', { n: refCount(mergeSource) })}</span>
 					<ArrowRight class="h-3.5 w-3.5 text-[var(--color-text-faint)]" />
 					<span class="font-medium">{mergeTarget.name}</span>
-					<span class="k-badge">{refCount(mergeTarget)} refs</span>
+					<span class="k-badge">{$t('{n} refs', { n: refCount(mergeTarget) })}</span>
 				</div>
 				<p>
-					Every <code>@{mergeSource.name}</code> mention becomes
-					<code>@{mergeTarget.name}</code> across notes, to-dos and
-					participant lists, and the {mergeSource.name} entry is removed.
-					You can undo this right after with {modKey}Z.
+					{@html $t.html('Every <code>@{source}</code> mention becomes <code>@{target}</code> across notes, to-dos and participant lists, and the {source} entry is removed. You can undo this right after with {modKey}Z.', { source: mergeSource.name, target: mergeTarget.name, modKey })}
 				</p>
 			</div>
 			<div class="flex justify-end gap-2 px-5 pt-1 pb-4">
-				<button class="k-btn k-btn-ghost" onclick={cancelMerge}>Cancel</button>
+				<button class="k-btn k-btn-ghost" onclick={cancelMerge}>{$t('Cancel')}</button>
 				<button class="k-btn k-btn-primary" bind:this={mergeButton} onclick={confirmMerge}>
 					<GitMerge class="h-4 w-4" />
-					Merge
+					{$t('Merge')}
 				</button>
 			</div>
 		</div>
@@ -371,7 +369,7 @@
 		}
 	}
 
-	code {
+	p :global(code) {
 		padding: 0.0625rem 0.3125rem;
 		border-radius: var(--radius-sm);
 		background: var(--color-hover);

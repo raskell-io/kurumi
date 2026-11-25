@@ -5,6 +5,7 @@
 		closeSlashMenu,
 		type SlashCommand
 	} from '$lib/editor/slashCommands';
+	import { t } from '$lib/i18n';
 	import {
 		Heading,
 		List,
@@ -101,6 +102,9 @@
 				cmd.label.toLowerCase().includes(q) ||
 				cmd.description.toLowerCase().includes(q) ||
 				cmd.category.toLowerCase().includes(q) ||
+				$t(cmd.label).toLowerCase().includes(q) ||
+				$t(cmd.description).toLowerCase().includes(q) ||
+				$t(cmd.category).toLowerCase().includes(q) ||
 				cmd.id.toLowerCase().includes(q)
 		);
 	});
@@ -187,12 +191,12 @@
 	});
 </script>
 
-<div class="slash-menu k-menu" bind:this={menuRef} {style} role="listbox" aria-label="Insert block">
+<div class="slash-menu k-menu" bind:this={menuRef} {style} role="listbox" aria-label={$t('Insert block')}>
 	{#if flatList.length === 0}
-		<div class="empty">No matching commands</div>
+		<div class="empty">{$t('No matching commands')}</div>
 	{:else}
 		{#each groups as group}
-			<div class="k-menu-label">{group.category}</div>
+			<div class="k-menu-label">{$t(group.category)}</div>
 			{#each group.commands as cmd}
 				{@const globalIndex = flatList.indexOf(cmd)}
 				{@const Icon = idIconMap[cmd.id] ?? iconMap[cmd.icon]}
@@ -212,8 +216,8 @@
 						{/if}
 					</span>
 					<span class="cmd-body">
-						<span class="cmd-label">{cmd.label}</span>
-						<span class="cmd-desc">{cmd.description}</span>
+						<span class="cmd-label">{$t(cmd.label)}</span>
+						<span class="cmd-desc">{$t(cmd.description)}</span>
 					</span>
 					{#if shortcutHints[cmd.id]}
 						<span class="cmd-hint">{shortcutHints[cmd.id]}</span>

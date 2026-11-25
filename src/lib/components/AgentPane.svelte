@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { autofocus } from '$lib/actions/autofocus';
 	import { onMount, tick } from 'svelte';
+	import { t, msg as mark } from '$lib/i18n';
 	import {
 		createAgentSession,
 		sendAgentMessage,
@@ -255,7 +256,7 @@
 				return getAllPeople()
 					.filter((p) => !q || p.name.toLowerCase().includes(q))
 					.slice(0, 8)
-					.map((p) => ({ label: p.name, detail: `${p.count} mention${p.count === 1 ? '' : 's'}` }));
+					.map((p) => ({ label: p.name, detail: $t.n(p.count, '{n} mention', '{n} mentions') }));
 			case 'tag':
 				return getAllTags()
 					.filter((t) => !q || t.tag.toLowerCase().includes(q))
@@ -264,8 +265,8 @@
 			case 'date': {
 				const today = new Date();
 				const dates = [
-					{ label: new Date().toISOString().slice(0, 10), detail: 'Today' },
-					{ label: new Date(today.getTime() + 86400000).toISOString().slice(0, 10), detail: 'Tomorrow' },
+					{ label: new Date().toISOString().slice(0, 10), detail: $t('Today') },
+					{ label: new Date(today.getTime() + 86400000).toISOString().slice(0, 10), detail: $t('Tomorrow') },
 				];
 				if (q) {
 					return dates.filter((d) => d.label.includes(q) || (d.detail?.toLowerCase().includes(q)));
@@ -586,13 +587,13 @@
 
 	function relativeTime(ts: number): string {
 		const diff = Math.floor((Date.now() - ts) / 1000);
-		if (diff < 10) return 'just now';
-		if (diff < 60) return `${diff}s ago`;
+		if (diff < 10) return $t('just now');
+		if (diff < 60) return $t('{n}s ago', { n: diff });
 		const mins = Math.floor(diff / 60);
-		if (mins < 60) return `${mins}m ago`;
+		if (mins < 60) return $t('{n}m ago', { n: mins });
 		const hours = Math.floor(mins / 60);
-		if (hours < 24) return `${hours}h ago`;
-		return `${Math.floor(hours / 24)}d ago`;
+		if (hours < 24) return $t('{n}h ago', { n: hours });
+		return $t('{n}d ago', { n: Math.floor(hours / 24) });
 	}
 
 	// --- Search highlighting --------------------------------------------------
@@ -666,7 +667,7 @@
 	// --- Render tool result with clickable memory links -----------------------
 
 	function renderToolResult(tc: ToolCall): string {
-		if (tc.result == null) return 'No result';
+		if (tc.result == null) return $t('No result');
 		try {
 			return JSON.stringify(tc.result, null, 2);
 		} catch {
@@ -680,13 +681,13 @@
 
 		// create_memory / add_action_item / generate_daily_digest → single memoryId
 		if (result.memoryId && typeof result.memoryId === 'string') {
-			return [{ id: result.memoryId, title: String(result.title || 'Open note') }];
+			return [{ id: result.memoryId, title: String(result.title || $t('Open note')) }];
 		}
 		// search_memory → results array with memoryId + title
 		if (Array.isArray(result.results)) {
 			return result.results
 				.filter((r: Record<string, unknown>) => r && typeof r.memoryId === 'string')
-				.map((r: Record<string, unknown>) => ({ id: String(r.memoryId), title: String(r.title || 'Untitled') }));
+				.map((r: Record<string, unknown>) => ({ id: String(r.memoryId), title: String(r.title || $t('Untitled')) }));
 		}
 		return [];
 	}
@@ -1130,29 +1131,29 @@
 
 	function toolLabel(tc: ToolCall): string {
 		switch (tc.name) {
-			case 'search_memory': return `Searched: "${tc.args.query ?? ''}"`;
-			case 'create_memory': return `Created note: "${tc.args.title ?? ''}"`;
-			case 'update_memory': return `Updated note: "${tc.args.title || tc.args.memoryId || ''}"`;
-			case 'add_action_item': return `Added action: "${tc.args.text ?? ''}"`;
-			case 'list_action_items': return `Listed to-dos${tc.args.status ? ` (${tc.args.status})` : ''}`;
-			case 'add_reminder': return `Proposed reminder: "${tc.args.text ?? ''}"`;
-			case 'generate_daily_digest': return 'Generated daily digest';
-			case 'generate_weekly_review': return 'Wrote weekly review';
-			case 'remember': return `Remembered: "${tc.args.fact ?? ''}"`;
-			case 'forget': return `Forgot: "${tc.args.fact ?? ''}"`;
-			case 'recall_conversations': return 'Looked through past conversations';
-			case 'explore_graph': return `Explored the graph from "${tc.args.start ?? ''}"`;
-			case 'search_people': return `Searched people: "${tc.args.query ?? 'all'}"`;
-			case 'search_topics': return `Searched topics: "${tc.args.query ?? 'all'}"`;
+			case 'search_memory': return $t('Searched: "{query}"', { query: String(tc.args.query ?? '') });
+			case 'create_memory': return $t('Created note: "{title}"', { title: String(tc.args.title ?? '') });
+			case 'update_memory': return $t('Updated note: "{title}"', { title: String(tc.args.title || tc.args.memoryId || '') });
+			case 'add_action_item': return $t('Added action: "{text}"', { text: String(tc.args.text ?? '') });
+			case 'list_action_items': return tc.args.status ? $t('Listed to-dos ({status})', { status: String(tc.args.status) }) : $t('Listed to-dos');
+			case 'add_reminder': return $t('Proposed reminder: "{text}"', { text: String(tc.args.text ?? '') });
+			case 'generate_daily_digest': return $t('Generated daily digest');
+			case 'generate_weekly_review': return $t('Wrote weekly review');
+			case 'remember': return $t('Remembered: "{fact}"', { fact: String(tc.args.fact ?? '') });
+			case 'forget': return $t('Forgot: "{fact}"', { fact: String(tc.args.fact ?? '') });
+			case 'recall_conversations': return $t('Looked through past conversations');
+			case 'explore_graph': return $t('Explored the graph from "{start}"', { start: String(tc.args.start ?? '') });
+			case 'search_people': return $t('Searched people: "{query}"', { query: String(tc.args.query ?? 'all') });
+			case 'search_topics': return $t('Searched topics: "{query}"', { query: String(tc.args.query ?? 'all') });
 			default: return tc.name;
 		}
 	}
 
 	const STARTERS = [
-		'Draft a meeting summary',
-		'Brainstorm ideas about...',
-		'Help me outline a plan for...',
-		'Summarize what I know about...'
+		mark('Draft a meeting summary'),
+		mark('Brainstorm ideas about...'),
+		mark('Help me outline a plan for...'),
+		mark('Summarize what I know about...')
 	];
 </script>
 
@@ -1166,7 +1167,7 @@
 	ontouchend={handleTouchEnd}
 	role="dialog"
 	aria-modal={isMobile ? 'true' : undefined}
-	aria-label="Kurumi Agent chat"
+	aria-label={$t('Kurumi Agent chat')}
 >
 	<!-- Resize handle (left edge, desktop only) -->
 	{#if !isMobile}
@@ -1180,13 +1181,13 @@
 		<!-- Header -->
 		<div class="pane-header">
 			<div class="pane-title">
-				<span class="pane-name">Agent</span>
+				<span class="pane-name">{$t('Agent')}</span>
 				<button
 					type="button"
 					class="model-chip"
 					class:open={showModelPicker}
 					onclick={() => { const next = !showModelPicker; closeMenus(); showModelPicker = next; }}
-					title="Change model"
+					title={$t('Change model')}
 					aria-haspopup="menu"
 					aria-expanded={showModelPicker}
 				>
@@ -1197,9 +1198,9 @@
 			<div class="pane-actions">
 				{#if confirmingReset}
 					<div class="confirm-reset">
-						<span class="confirm-label">Start a new chat?</span>
-						<button type="button" class="k-btn k-btn-sm k-btn-ghost" onclick={cancelReset}>Cancel</button>
-						<button type="button" class="k-btn k-btn-sm k-btn-primary" onclick={handleReset}>New chat</button>
+						<span class="confirm-label">{$t('Start a new chat?')}</span>
+						<button type="button" class="k-btn k-btn-sm k-btn-ghost" onclick={cancelReset}>{$t('Cancel')}</button>
+						<button type="button" class="k-btn k-btn-sm k-btn-primary" onclick={handleReset}>{$t('New chat')}</button>
 					</div>
 				{:else}
 					<button
@@ -1207,13 +1208,13 @@
 						class="k-icon-btn"
 						class:active={showHistory}
 						onclick={() => { const next = !showHistory; closeMenus(); showHistory = next; }}
-						title="Conversation history"
-						aria-label="Conversation history"
+						title={$t('Conversation history')}
+						aria-label={$t('Conversation history')}
 						aria-expanded={showHistory}
 					>
 						<History class="h-4 w-4" />
 					</button>
-					<button type="button" class="k-icon-btn" onclick={handleReset} title="New conversation" aria-label="New conversation">
+					<button type="button" class="k-icon-btn" onclick={handleReset} title={$t('New conversation')} aria-label={$t('New conversation')}>
 						<SquarePen class="h-4 w-4" />
 					</button>
 					<button
@@ -1221,22 +1222,22 @@
 						class="k-icon-btn"
 						class:active={showMoreMenu}
 						onclick={() => { const next = !showMoreMenu; closeMenus(); showMoreMenu = next; }}
-						title="More"
-						aria-label="More options"
+						title={$t('More')}
+						aria-label={$t('More options')}
 						aria-haspopup="menu"
 						aria-expanded={showMoreMenu}
 					>
 						<MoreHorizontal class="h-4 w-4" />
 					</button>
 				{/if}
-				<button type="button" class="k-icon-btn" onclick={onClose} title="Close (Esc)" aria-label="Close agent pane">
+				<button type="button" class="k-icon-btn" onclick={onClose} title={$t('Close (Esc)')} aria-label={$t('Close agent pane')}>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
 
 			<!-- Token budget: hairline along the header's bottom edge -->
 			{#if hasMessages}
-				<div class="token-bar" title="~{estimatedTokens} tokens used ({tokenPercent}% of context)">
+				<div class="token-bar" title={$t('~{tokens} tokens used ({percent}% of context)', { tokens: estimatedTokens, percent: tokenPercent })}>
 					<div
 						class="token-fill"
 						class:warn={tokenPercent > 60}
@@ -1256,8 +1257,8 @@
 
 		<!-- Model picker -->
 		{#if showModelPicker}
-			<div class="k-menu header-menu left" role="menu" aria-label="Model">
-				<div class="k-menu-label">Model</div>
+			<div class="k-menu header-menu left" role="menu" aria-label={$t('Model')}>
+				<div class="k-menu-label">{$t('Model')}</div>
 				{#each AVAILABLE_MODELS as m (m.id)}
 					<button
 						type="button"
@@ -1266,7 +1267,7 @@
 						class="k-menu-item"
 						onclick={() => handleModelChange(m.id)}
 					>
-						<span class="flex-1">{m.label}</span>
+						<span class="flex-1">{$t(m.label)}</span>
 						{#if m.id === selectedModel}
 							<Check class="h-3.5 w-3.5 text-[var(--color-accent)]" />
 						{/if}
@@ -1277,7 +1278,7 @@
 
 		<!-- More menu -->
 		{#if showMoreMenu}
-			<div class="k-menu header-menu" role="menu" aria-label="More options">
+			<div class="k-menu header-menu" role="menu" aria-label={$t('More options')}>
 				<button
 					type="button"
 					role="menuitem"
@@ -1286,7 +1287,7 @@
 					onclick={() => { showMoreMenu = false; toggleSearch(); }}
 				>
 					<Search class="menu-icon h-4 w-4" />
-					<span class="flex-1">Search conversation</span>
+					<span class="flex-1">{$t('Search conversation')}</span>
 					<span class="k-kbd">⌘F</span>
 				</button>
 				<button
@@ -1297,7 +1298,7 @@
 					onclick={() => { showMoreMenu = false; exportConversation(); }}
 				>
 					<Download class="menu-icon h-4 w-4" />
-					<span class="flex-1">Export as markdown</span>
+					<span class="flex-1">{$t('Export as markdown')}</span>
 				</button>
 				<button
 					type="button"
@@ -1307,7 +1308,7 @@
 					onclick={() => { showMoreMenu = false; handleDistillAndSave(); }}
 				>
 					<FilePlus class="menu-icon h-4 w-4" />
-					<span class="flex-1">Save conversation as note</span>
+					<span class="flex-1">{$t('Save conversation as note')}</span>
 				</button>
 				<button
 					type="button"
@@ -1316,7 +1317,7 @@
 					onclick={() => { showMoreMenu = false; openMemoryNote(); }}
 				>
 					<Brain class="menu-icon h-4 w-4" />
-					<span class="flex-1">What Kurumi remembers</span>
+					<span class="flex-1">{$t('What Kurumi remembers')}</span>
 				</button>
 				<div class="k-menu-sep"></div>
 				<button type="button" role="menuitemcheckbox" aria-checked={soundEnabled} class="k-menu-item" onclick={toggleSound}>
@@ -1325,7 +1326,7 @@
 					{:else}
 						<VolumeX class="menu-icon h-4 w-4" />
 					{/if}
-					<span class="flex-1">Reply sound</span>
+					<span class="flex-1">{$t('Reply sound')}</span>
 					{#if soundEnabled}
 						<Check class="h-3.5 w-3.5 text-[var(--color-accent)]" />
 					{/if}
@@ -1335,10 +1336,10 @@
 
 		<!-- Conversation history -->
 		{#if showHistory}
-			<div class="k-menu header-menu history-menu" role="menu" aria-label="Recent conversations">
-				<div class="k-menu-label">Recent conversations</div>
+			<div class="k-menu header-menu history-menu" role="menu" aria-label={$t('Recent conversations')}>
+				<div class="k-menu-label">{$t('Recent conversations')}</div>
 				{#if historyIndex.length === 0}
-					<div class="history-empty">No conversations yet</div>
+					<div class="history-empty">{$t('No conversations yet')}</div>
 				{:else}
 					<div class="history-list">
 						{#each historyIndex as conv (conv.id)}
@@ -1349,20 +1350,20 @@
 										bind:value={editingTitleText}
 										onkeydown={handleTitleKeydown}
 										onblur={saveTitle}
-										aria-label="Conversation title"
+										aria-label={$t('Conversation title')}
 										use:autofocus
 									/>
 								{:else}
 									<button type="button" class="history-item-btn" onclick={() => switchConversation(conv.id)}>
 										<span class="history-item-title">{conv.title}</span>
-										<span class="history-item-meta">{conv.messageCount} msg{conv.messageCount === 1 ? '' : 's'} · {relativeTime(conv.updatedAt)}</span>
+										<span class="history-item-meta">{$t.n(conv.messageCount, '{n} msg', '{n} msgs')} · {relativeTime(conv.updatedAt)}</span>
 									</button>
 									<button
 										type="button"
 										class="history-item-action"
 										onclick={(e) => { e.stopPropagation(); startEditTitle(conv.id, conv.title); }}
-										title="Rename conversation"
-										aria-label="Rename conversation"
+										title={$t('Rename conversation')}
+										aria-label={$t('Rename conversation')}
 									>
 										<Pencil class="h-3.5 w-3.5" />
 									</button>
@@ -1371,8 +1372,8 @@
 									type="button"
 									class="history-item-action danger"
 									onclick={(e) => { e.stopPropagation(); deleteFromHistory(conv.id); }}
-									title="Delete conversation"
-									aria-label="Delete conversation"
+									title={$t('Delete conversation')}
+									aria-label={$t('Delete conversation')}
 								>
 									<Trash2 class="h-3.5 w-3.5" />
 								</button>
@@ -1391,19 +1392,19 @@
 					bind:this={searchInputEl}
 					bind:value={searchQuery}
 					type="text"
-					placeholder="Search conversation…"
-					aria-label="Search conversation"
+					placeholder={$t('Search conversation…')}
+					aria-label={$t('Search conversation')}
 					class="search-input"
 					onkeydown={(e) => { if (e.key === 'Escape') { showSearch = false; searchQuery = ''; } }}
 				/>
 				{#if searchQuery && searchQuery.length >= 2}
-					<span class="search-count">{searchMatchCount} match{searchMatchCount === 1 ? '' : 'es'}</span>
+					<span class="search-count">{$t.n(searchMatchCount, '{n} match', '{n} matches')}</span>
 				{/if}
 				<button
 					type="button"
 					class="k-icon-btn !h-6 !w-6"
 					onclick={() => { if (searchQuery) { searchQuery = ''; searchInputEl?.focus(); } else { showSearch = false; } }}
-					aria-label={searchQuery ? 'Clear search' : 'Close search'}
+					aria-label={searchQuery ? $t('Clear search') : $t('Close search')}
 				>
 					<X class="h-3.5 w-3.5" />
 				</button>
@@ -1414,11 +1415,11 @@
 		{#if savedNote}
 			<div class="saved-bar" role="status">
 				<Check class="h-3.5 w-3.5 shrink-0 text-[var(--color-accent)]" />
-				<span class="saved-text">Saved as note</span>
+				<span class="saved-text">{$t('Saved as note')}</span>
 				<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => goToNote(savedNote!.id)}>
-					Open <ExternalLink class="h-3 w-3" />
+					{$t('Open')} <ExternalLink class="h-3 w-3" />
 				</button>
-				<button type="button" class="k-icon-btn !h-6 !w-6" onclick={() => (savedNote = null)} aria-label="Dismiss">
+				<button type="button" class="k-icon-btn !h-6 !w-6" onclick={() => (savedNote = null)} aria-label={$t('Dismiss')}>
 					<X class="h-3.5 w-3.5" />
 				</button>
 			</div>
@@ -1430,14 +1431,14 @@
 				{#if session.messages.length === 0 && !session.thinking}
 					<div class="empty">
 						<Sparkles class="h-5 w-5 text-[var(--color-text-faint)]" />
-						<p class="empty-title">Ask anything, or tell me what to do</p>
+						<p class="empty-title">{$t('Ask anything, or tell me what to do')}</p>
 						<p class="hint">
-							I can search your vault, create notes, add to-dos, and propose reminders.
+							{$t('I can search your vault, create notes, add to-dos, and propose reminders.')}
 						</p>
 						<div class="starters">
 							{#each STARTERS as starter}
-								<button type="button" class="starter" onclick={() => useStarter(starter)}>
-									{starter}
+								<button type="button" class="starter" onclick={() => useStarter($t(starter))}>
+									{$t(starter)}
 								</button>
 							{/each}
 						</div>
@@ -1454,12 +1455,12 @@
 										bind:value={editText}
 										onkeydown={(e) => handleEditKeydown(e, msg.id)}
 										rows="2"
-										aria-label="Edit message"
+										aria-label={$t('Edit message')}
 										use:autofocus
 									></textarea>
 									<div class="edit-actions">
-										<button type="button" class="k-btn k-btn-sm k-btn-ghost" onclick={cancelEdit}>Cancel</button>
-										<button type="button" class="k-btn k-btn-sm k-btn-primary" onclick={() => submitEdit(msg.id)}>Re-send</button>
+										<button type="button" class="k-btn k-btn-sm k-btn-ghost" onclick={cancelEdit}>{$t('Cancel')}</button>
+										<button type="button" class="k-btn k-btn-sm k-btn-primary" onclick={() => submitEdit(msg.id)}>{$t('Re-send')}</button>
 									</div>
 								</div>
 							{:else}
@@ -1472,7 +1473,7 @@
 									{#if msg.images?.length}
 										<div class="msg-images">
 											{#each msg.images as src}
-												<img {src} alt="Attached" class="msg-image-thumb" />
+												<img {src} alt={$t('Attached')} class="msg-image-thumb" />
 											{/each}
 										</div>
 									{/if}
@@ -1484,8 +1485,8 @@
 											type="button"
 											class="msg-action-btn"
 											onclick={() => startEditMessage(msg)}
-											title="Edit & re-send"
-											aria-label="Edit and re-send"
+											title={$t('Edit & re-send')}
+											aria-label={$t('Edit and re-send')}
 										>
 											<Pencil class="h-3 w-3" />
 										</button>
@@ -1514,7 +1515,7 @@
 											{/if}
 											<span class="tool-label">{toolLabel(tc)}</span>
 											{#if tc.status === 'error'}
-												<span class="tool-status">failed</span>
+												<span class="tool-status">{$t('failed')}</span>
 											{/if}
 											{#if isExpanded}
 												<ChevronDown class="tool-chevron h-3 w-3 shrink-0" />
@@ -1562,14 +1563,14 @@
 										{/if}
 									</span>
 									<div class="msg-actions">
-										<button type="button" class="msg-action-btn" onclick={() => copyMessage(msg.id, msg.content)} title="Copy" aria-label="Copy message">
+										<button type="button" class="msg-action-btn" onclick={() => copyMessage(msg.id, msg.content)} title={$t('Copy')} aria-label={$t('Copy message')}>
 											{#if copiedMsgId === msg.id}
 												<Check class="h-3 w-3" />
 											{:else}
 												<Copy class="h-3 w-3" />
 											{/if}
 										</button>
-										<button type="button" class="msg-action-btn" onclick={() => saveMessageAsNote(msg.content)} title="Save as note" aria-label="Save as note">
+										<button type="button" class="msg-action-btn" onclick={() => saveMessageAsNote(msg.content)} title={$t('Save as note')} aria-label={$t('Save as note')}>
 											<FilePlus class="h-3 w-3" />
 										</button>
 									</div>
@@ -1595,7 +1596,7 @@
 
 			<!-- Scroll to bottom -->
 			{#if showScrollBtn}
-				<button type="button" class="scroll-btn" onclick={scrollToBottom} title="Scroll to bottom" aria-label="Scroll to bottom">
+				<button type="button" class="scroll-btn" onclick={scrollToBottom} title={$t('Scroll to bottom')} aria-label={$t('Scroll to bottom')}>
 					<ArrowDown class="h-3.5 w-3.5" />
 				</button>
 			{/if}
@@ -1607,7 +1608,7 @@
 			{#if ac && acItems.length > 0}
 				<div class="k-menu ac-popup" role="listbox">
 					<div class="k-menu-label">
-						{#if ac.kind === 'wikilink'}Notes{:else if ac.kind === 'person'}People{:else if ac.kind === 'tag'}Tags{:else}Dates{/if}
+						{#if ac.kind === 'wikilink'}{$t('Notes')}{:else if ac.kind === 'person'}{$t('People')}{:else if ac.kind === 'tag'}{$t('Tags')}{:else}{$t('Dates')}{/if}
 					</div>
 					{#each acItems as item, i}
 						<button
@@ -1634,8 +1635,8 @@
 					<div class="pending-images">
 						{#each pendingImages as src, i}
 							<div class="pending-img-wrap">
-								<img {src} alt="Pending" class="pending-img" />
-								<button type="button" class="pending-img-remove" onclick={() => removePendingImage(i)} aria-label="Remove image">
+								<img {src} alt={$t('Pending')} class="pending-img" />
+								<button type="button" class="pending-img-remove" onclick={() => removePendingImage(i)} aria-label={$t('Remove image')}>
 									<X class="h-2.5 w-2.5" />
 								</button>
 							</div>
@@ -1650,8 +1651,8 @@
 					onpaste={handlePaste}
 					ondrop={handleDrop}
 					ondragover={handleDragOver}
-					placeholder={pendingImages.length > 0 ? 'Ask about the image…' : 'Ask or instruct…'}
-					aria-label="Message the agent"
+					placeholder={pendingImages.length > 0 ? $t('Ask about the image…') : $t('Ask or instruct…')}
+					aria-label={$t('Message the agent')}
 					disabled={session.thinking || distilling}
 					class="chat-input"
 					rows="1"
@@ -1665,8 +1666,8 @@
 						onpointerdown={handleVoiceStart}
 						onpointerup={handleVoiceStop}
 						onpointerleave={() => voiceRecording && handleVoiceStop()}
-						title={voiceRecording ? 'Release to transcribe' : voiceTranscribing ? 'Transcribing…' : 'Hold to dictate'}
-						aria-label={voiceRecording ? 'Release to transcribe' : 'Hold to dictate'}
+						title={voiceRecording ? $t('Release to transcribe') : voiceTranscribing ? $t('Transcribing…') : $t('Hold to dictate')}
+						aria-label={voiceRecording ? $t('Release to transcribe') : $t('Hold to dictate')}
 					>
 						{#if voiceTranscribing}
 							<Loader2 class="h-4 w-4 animate-spin" />
@@ -1676,11 +1677,11 @@
 					</button>
 					<span class="composer-hint">
 						{#if distilling}
-							<Loader2 class="h-3 w-3 animate-spin" /> Saving conversation as note…
+							<Loader2 class="h-3 w-3 animate-spin" /> {$t('Saving conversation as note…')}
 						{:else if voiceRecording}
-							Listening — release to transcribe
+							{$t('Listening — release to transcribe')}
 						{:else if !hasSentMessage}
-							<span class="k-kbd">↵</span> send · <span class="k-kbd">⇧↵</span> newline
+							<span class="k-kbd">↵</span> {$t('send')} · <span class="k-kbd">⇧↵</span> {$t('newline')}
 						{/if}
 					</span>
 					<button
@@ -1688,8 +1689,8 @@
 						class="send-btn"
 						disabled={!input.trim() || session.thinking || distilling}
 						onclick={handleSend}
-						title="Send (Enter)"
-						aria-label="Send message"
+						title={$t('Send (Enter)')}
+						aria-label={$t('Send message')}
 					>
 						{#if session.thinking}
 							<Loader2 class="h-3.5 w-3.5 animate-spin" />

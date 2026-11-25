@@ -3,6 +3,8 @@
  * app.css (`palette-*` classes); these are for the previews.
  */
 
+import { msg } from '$lib/i18n';
+
 export interface Palette {
 	id: string;
 	label: string;
@@ -17,7 +19,7 @@ export const PALETTES: Palette[] = [
 	{ id: 'gruvbox', label: 'Gruvbox', light: ['#fbf1c7', '#3c3836', '#af3a03'], dark: ['#282828', '#ebdbb2', '#fe8019'] },
 	{ id: 'solarized', label: 'Solarized', light: ['#fdf6e3', '#475b62', '#b34213'], dark: ['#002b36', '#c4d0d0', '#e96731'] },
 	{ id: 'rose-pine', label: 'Rosé Pine', light: ['#faf4ed', '#575279', '#c2423c'], dark: ['#191724', '#e0def4', '#ebbcba'] },
-	{ id: 'plain', label: 'Plain', light: ['#ffffff', '#1f1f1f', '#be4c00'], dark: ['#161616', '#e6e6e6', '#ffb74d'] }
+	{ id: 'plain', label: msg('Plain'), light: ['#ffffff', '#1f1f1f', '#be4c00'], dark: ['#161616', '#e6e6e6', '#ffb74d'] }
 ];
 
 export const PALETTE_KEY = 'kurumi-palette';

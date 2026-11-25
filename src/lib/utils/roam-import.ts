@@ -31,6 +31,7 @@
  */
 
 import { addMemoryObject, batchUpdates } from '$lib/db';
+import { tr } from '$lib/i18n';
 
 export interface RoamImportResult {
 	success: boolean;
@@ -67,7 +68,7 @@ export async function importRoamJSON(file: File): Promise<RoamImportResult> {
 				pagesCreated: 0,
 				blockCount: 0,
 				skipped: [],
-				error: `Not valid JSON: ${err instanceof Error ? err.message : 'parse failed'}`
+				error: tr('Not valid JSON: {detail}', { detail: err instanceof Error ? err.message : tr('parse failed') })
 			};
 		}
 
@@ -77,7 +78,7 @@ export async function importRoamJSON(file: File): Promise<RoamImportResult> {
 				pagesCreated: 0,
 				blockCount: 0,
 				skipped: [],
-				error: 'Expected a top-level JSON array (Roam export format)'
+				error: tr('Expected a top-level JSON array (Roam export format)')
 			};
 		}
 
@@ -90,7 +91,7 @@ export async function importRoamJSON(file: File): Promise<RoamImportResult> {
 			for (const page of pages) {
 				const title = page.title?.trim();
 				if (!title) {
-					skipped.push('(page with no title)');
+					skipped.push(tr('(page with no title)'));
 					continue;
 				}
 
@@ -116,7 +117,7 @@ export async function importRoamJSON(file: File): Promise<RoamImportResult> {
 			pagesCreated: 0,
 			blockCount: 0,
 			skipped: [],
-			error: err instanceof Error ? err.message : 'Import failed'
+			error: err instanceof Error ? err.message : tr('Import failed')
 		};
 	}
 }

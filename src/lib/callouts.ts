@@ -10,17 +10,19 @@
  * Nothing here changes how a callout is written.
  */
 
+import { msg } from '$lib/i18n';
+
 export const CALLOUT_TYPES = ['info', 'note', 'tip', 'success', 'warning', 'danger', 'quote'] as const;
 export type CalloutType = (typeof CALLOUT_TYPES)[number];
 
 export const CALLOUT_LABELS: Record<CalloutType, string> = {
-	info: 'Info',
-	note: 'Note',
-	tip: 'Tip',
-	success: 'Success',
-	warning: 'Warning',
-	danger: 'Danger',
-	quote: 'Quote'
+	info: msg('Info'),
+	note: msg('Note'),
+	tip: msg('Tip'),
+	success: msg('Success'),
+	warning: msg('Warning'),
+	danger: msg('Danger'),
+	quote: msg('Quote')
 };
 
 /** `[!type]` at the start of a line, and the spaces after it. */

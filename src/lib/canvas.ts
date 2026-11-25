@@ -6,6 +6,8 @@
  * note's title as `Title.md` for other apps.
  */
 
+import { msg } from '$lib/i18n';
+
 export type CanvasSide = 'top' | 'right' | 'bottom' | 'left';
 export type CanvasColor = '1' | '2' | '3' | '4' | '5' | '6';
 
@@ -42,12 +44,12 @@ export interface CanvasData {
 
 /** JSON Canvas's preset colours: red, orange, yellow, green, cyan, purple. */
 export const CANVAS_COLORS: { id: CanvasColor; label: string; value: string }[] = [
-	{ id: '1', label: 'Red', value: '#e5484d' },
-	{ id: '2', label: 'Orange', value: '#f76b15' },
-	{ id: '3', label: 'Yellow', value: '#e2b100' },
-	{ id: '4', label: 'Green', value: '#30a46c' },
-	{ id: '5', label: 'Cyan', value: '#0d9fbe' },
-	{ id: '6', label: 'Purple', value: '#8e4ec6' }
+	{ id: '1', label: msg('Red'), value: '#e5484d' },
+	{ id: '2', label: msg('Orange'), value: '#f76b15' },
+	{ id: '3', label: msg('Yellow'), value: '#e2b100' },
+	{ id: '4', label: msg('Green'), value: '#30a46c' },
+	{ id: '5', label: msg('Cyan'), value: '#0d9fbe' },
+	{ id: '6', label: msg('Purple'), value: '#8e4ec6' }
 ];
 
 export function colorValue(color: string | undefined): string | null {

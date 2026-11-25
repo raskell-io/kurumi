@@ -45,14 +45,21 @@
 	import { menu } from '$lib/actions/overlay';
 	import { popOut } from '$lib/motion';
 	import { onMount } from 'svelte';
+	import { t, msg } from '$lib/i18n';
 
 	const RECURRENCE_OPTIONS: Array<{ value: Recurrence; label: string }> = [
-		{ value: 'none', label: 'One-off' },
-		{ value: 'daily', label: 'Daily' },
-		{ value: 'weekly', label: 'Weekly' },
-		{ value: 'monthly', label: 'Monthly' },
-		{ value: 'yearly', label: 'Yearly' }
+		{ value: 'none', label: msg('One-off') },
+		{ value: 'daily', label: msg('Daily') },
+		{ value: 'weekly', label: msg('Weekly') },
+		{ value: 'monthly', label: msg('Monthly') },
+		{ value: 'yearly', label: msg('Yearly') }
 	];
+	const RECURRENCE_BADGE: Record<Exclude<Recurrence, 'none'>, { text: string; title: string }> = {
+		daily: { text: msg('daily'), title: msg('Repeats daily') },
+		weekly: { text: msg('weekly'), title: msg('Repeats weekly') },
+		monthly: { text: msg('monthly'), title: msg('Repeats monthly') },
+		yearly: { text: msg('yearly'), title: msg('Repeats yearly') }
+	};
 
 	// Filter tabs. "Active" (open + in progress) is the default so the
 	// list reads as a to-do list; finished work is one click away.
@@ -60,10 +67,10 @@
 	// (see $lib/work), grouped by person.
 	type Filter = 'active' | 'waiting' | 'closed' | 'all';
 	const FILTERS: Array<{ value: Filter; label: string }> = [
-		{ value: 'active', label: 'Active' },
-		{ value: 'waiting', label: 'Waiting for' },
-		{ value: 'closed', label: 'Completed' },
-		{ value: 'all', label: 'All' }
+		{ value: 'active', label: msg('Active') },
+		{ value: 'waiting', label: msg('Waiting for') },
+		{ value: 'closed', label: msg('Completed') },
+		{ value: 'all', label: msg('All') }
 	];
 	let filter = $state<Filter>(
 		(['active', 'waiting', 'closed', 'all'] as const).find((f) => f === $page.url.searchParams.get('filter')) ?? 'active'
@@ -147,10 +154,10 @@
 			else cancelled.push(item);
 		}
 		const all: Group[] = [
-			{ key: 'open', label: 'Open', status: 'open', items: open },
-			{ key: 'in_progress', label: 'In progress', status: 'in_progress', items: inProgress },
-			{ key: 'done', label: 'Done', status: 'done', items: done },
-			{ key: 'cancelled', label: 'Canceled', status: 'cancelled', items: cancelled }
+			{ key: 'open', label: $t('Open'), status: 'open', items: open },
+			{ key: 'in_progress', label: $t('In progress'), status: 'in_progress', items: inProgress },
+			{ key: 'done', label: $t('Done'), status: 'done', items: done },
+			{ key: 'cancelled', label: $t('Canceled'), status: 'cancelled', items: cancelled }
 		];
 		if (filter === 'active') return all.slice(0, 2);
 		if (filter === 'closed') return all.slice(2);
@@ -218,7 +225,7 @@
 
 	// Look up the source memory's title for display.
 	function memoryTitle(id: string): string {
-		return $memoryObjects.find((m) => m.id === id)?.title || 'Untitled';
+		return $memoryObjects.find((m) => m.id === id)?.title || $t('Untitled');
 	}
 
 	// Human due-date label + tone. Only active items get overdue/today
@@ -242,7 +249,7 @@
 
 	function toggleDone(item: ActionItem) {
 		if (item.status === 'done') {
-			changeStatus(item, 'open', 'Reopened to-do');
+			changeStatus(item, 'open', $t('Reopened to-do'));
 		} else if (item.recurrence !== 'none') {
 			// Recurring: mark this occurrence done AND spawn the next one.
 			// Undo is best-effort — we restore the original status but
@@ -251,11 +258,11 @@
 			const previousStatus = item.status;
 			completeRecurring(item.id);
 			pushUndo({
-				label: `Completed recurring item`,
+				label: $t('Completed recurring item'),
 				undo: () => updateActionItemStatus(item.id, previousStatus)
 			});
 		} else {
-			changeStatus(item, 'done', 'Marked done');
+			changeStatus(item, 'done', $t('Marked done'));
 		}
 	}
 
@@ -268,15 +275,15 @@
 	}
 
 	function startProgress(item: ActionItem) {
-		changeStatus(item, 'in_progress', 'Marked in progress');
+		changeStatus(item, 'in_progress', $t('Marked in progress'));
 	}
 
 	function cancelItem(item: ActionItem) {
-		changeStatus(item, 'cancelled', 'Canceled to-do');
+		changeStatus(item, 'cancelled', $t('Canceled to-do'));
 	}
 
 	function reopenItem(item: ActionItem) {
-		changeStatus(item, 'open', 'Reopened to-do');
+		changeStatus(item, 'open', $t('Reopened to-do'));
 	}
 
 	function remove(item: ActionItem) {
@@ -285,7 +292,7 @@
 		const snapshot: ActionItem = { ...item };
 		deleteActionItem(item.id);
 		pushUndo({
-			label: `Deleted "${item.text.slice(0, 40)}${item.text.length > 40 ? '…' : ''}"`,
+			label: $t('Deleted "{text}"', { text: `${item.text.slice(0, 40)}${item.text.length > 40 ? '…' : ''}` }),
 			undo: () => restoreActionItem(snapshot)
 		});
 	}
@@ -300,7 +307,7 @@
 			updateActionItemStatus(target.id, 'done');
 		}
 		pushUndo({
-			label: `Marked ${targets.length} done`,
+			label: $t('Marked {n} done', { n: targets.length }),
 			undo: () => {
 				for (const s of snapshots) updateActionItemStatus(s.id, s.status);
 			}
@@ -316,7 +323,7 @@
 			updateActionItemStatus(target.id, 'cancelled');
 		}
 		pushUndo({
-			label: `Canceled ${targets.length} items`,
+			label: $t.n(targets.length, 'Canceled {n} items', 'Canceled {n} items'),
 			undo: () => {
 				for (const s of snapshots) updateActionItemStatus(s.id, s.status);
 			}
@@ -332,7 +339,7 @@
 			deleteActionItem(target.id);
 		}
 		pushUndo({
-			label: `Deleted ${targets.length} items`,
+			label: $t.n(targets.length, 'Deleted {n} items', 'Deleted {n} items'),
 			undo: () => {
 				for (const snap of snapshots) restoreActionItem(snap);
 			}
@@ -537,35 +544,35 @@
 </script>
 
 <svelte:head>
-	<title>To-dos - Kurumi</title>
+	<title>{$t('To-dos')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page" class:board-page={view === 'board'}>
 	<header class="k-page-header k-page-narrow">
 		<div class="min-w-0">
-			<h1 class="k-page-title">To-dos</h1>
+			<h1 class="k-page-title">{$t('To-dos')}</h1>
 			<p class="k-page-subtitle">
-				{totalOpen} open
-				{#if totalInProgress > 0}· {totalInProgress} in progress{/if}
-				{#if totalClosed > 0}· {totalClosed} completed{/if}
+				{$t('{n} open', { n: totalOpen })}
+				{#if totalInProgress > 0}· {$t('{n} in progress', { n: totalInProgress })}{/if}
+				{#if totalClosed > 0}· {$t('{n} completed', { n: totalClosed })}{/if}
 			</p>
 		</div>
 		<div class="flex shrink-0 items-center gap-1">
 			{#if view === 'list' && $actionItems.length > 0}
 				<KeyHints>
-					<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> next, previous</span>
-					<span><kbd class="k-kbd">Space</kbd> select</span>
-					<span><kbd class="k-kbd">x</kbd> mark done</span>
-					<span><kbd class="k-kbd">e</kbd> edit</span>
-					<span><kbd class="k-kbd">d</kbd> delete</span>
-					<span><kbd class="k-kbd">↵</kbd> open the note it came from</span>
+					<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> {$t('next, previous')}</span>
+					<span><kbd class="k-kbd">Space</kbd> {$t('select')}</span>
+					<span><kbd class="k-kbd">x</kbd> {$t('mark done')}</span>
+					<span><kbd class="k-kbd">e</kbd> {$t('edit')}</span>
+					<span><kbd class="k-kbd">d</kbd> {$t('delete')}</span>
+					<span><kbd class="k-kbd">↵</kbd> {$t('open the note it came from')}</span>
 				</KeyHints>
 			{/if}
 			<!-- While the form is open its own Cancel and Create stand in for this. -->
 			{#if !showCreate}
 				<button class="k-btn k-btn-primary" onclick={openCreate}>
 					<Plus class="h-4 w-4" />
-					New to-do
+					{$t('New to-do')}
 				</button>
 			{/if}
 		</div>
@@ -573,37 +580,37 @@
 
 	{#if $actionItems.length > 0}
 		<div class="k-page-narrow mb-4 flex flex-wrap items-center gap-2">
-			<div class="k-segmented" role="group" aria-label="Layout">
+			<div class="k-segmented" role="group" aria-label={$t('Layout')}>
 				<button class="inline-flex items-center gap-1.5" onclick={() => setView('list')} aria-pressed={view === 'list'}>
-					<List class="h-3.5 w-3.5" /> List
+					<List class="h-3.5 w-3.5" /> {$t('List')}
 				</button>
 				<button class="inline-flex items-center gap-1.5" onclick={() => setView('board')} aria-pressed={view === 'board'}>
-					<Columns3 class="h-3.5 w-3.5" /> Board
+					<Columns3 class="h-3.5 w-3.5" /> {$t('Board')}
 				</button>
 			</div>
 			{#if view === 'list'}
-				<div class="k-segmented" role="group" aria-label="Filter">
+				<div class="k-segmented" role="group" aria-label={$t('Filter')}>
 					{#each FILTERS as f (f.value)}
 						<button
 							class="inline-flex items-center gap-1.5"
 							onclick={() => setFilter(f.value)}
 							aria-pressed={filter === f.value}
 						>
-							{f.label}
+							{$t(f.label)}
 							<span class="text-xs tabular-nums text-[var(--color-text-faint)]">{filterCounts[f.value]}</span>
 						</button>
 					{/each}
 				</div>
 			{/if}
 			{#if projectOptions.length > 0}
-				<select class="k-input !h-8 !w-auto !py-0 text-sm" bind:value={projectFilter} aria-label="Filter by project">
-					<option value="">All projects</option>
+				<select class="k-input !h-8 !w-auto !py-0 text-sm" bind:value={projectFilter} aria-label={$t('Filter by project')}>
+					<option value="">{$t('All projects')}</option>
 					{#each projectOptions as project (project)}<option value={project}>{project}</option>{/each}
 				</select>
 			{/if}
 			{#if assigneeOptions.length > 0}
-				<select class="k-input !h-8 !w-auto !py-0 text-sm" bind:value={assigneeFilter} aria-label="Filter by assignee">
-					<option value="">Anyone</option>
+				<select class="k-input !h-8 !w-auto !py-0 text-sm" bind:value={assigneeFilter} aria-label={$t('Filter by assignee')}>
+					<option value="">{$t('Anyone')}</option>
 					{#each assigneeOptions as person (person)}<option value={person}>{person}</option>{/each}
 				</select>
 			{/if}
@@ -611,21 +618,21 @@
 	{/if}
 
 	{#if selectionSize > 0}
-		<div class="k-bulk-bar" role="toolbar" aria-label="Bulk actions">
+		<div class="k-bulk-bar" role="toolbar" aria-label={$t('Bulk actions')}>
 			<span class="px-2 text-xs font-medium tabular-nums text-[var(--color-text)]">
-				{selectionSize} selected
+				{$t('{n} selected', { n: selectionSize })}
 			</span>
 			<button class="k-btn k-btn-ghost k-btn-sm" onclick={bulkMarkDone}>
 				<Check class="h-3.5 w-3.5" />
-				Mark done
+				{$t('Mark done')}
 			</button>
 			<button class="k-btn k-btn-ghost k-btn-sm" onclick={bulkCancel}>
 				<CircleSlash class="h-3.5 w-3.5" />
-				Cancel
+				{$t('Cancel')}
 			</button>
 			<button class="k-btn k-btn-ghost k-btn-danger k-btn-sm" onclick={bulkDelete}>
 				<Trash2 class="h-3.5 w-3.5" />
-				Delete
+				{$t('Delete')}
 			</button>
 			<span class="ml-auto flex items-center gap-1">
 				<button
@@ -633,9 +640,9 @@
 					onclick={selectAll}
 					disabled={selectionSize === flatOrder.length}
 				>
-					Select all
+					{$t('Select all')}
 				</button>
-				<button class="k-icon-btn" onclick={clearSelection} title="Clear selection (Esc)" aria-label="Clear selection">
+				<button class="k-icon-btn" onclick={clearSelection} title={$t('Clear selection (Esc)')} aria-label={$t('Clear selection')}>
 					<X class="h-4 w-4" />
 				</button>
 			</span>
@@ -648,37 +655,37 @@
 				type="text"
 				bind:this={createInput}
 				bind:value={newText}
-				placeholder="What needs to be done?"
+				placeholder={$t('What needs to be done?')}
 				onkeydown={handleCreateKeydown}
 				class="k-input border-transparent shadow-none focus:border-transparent focus:shadow-none"
-				aria-label="To-do"
+				aria-label={$t('To-do')}
 				use:autofocus
 			/>
 			<div class="form-row create-row">
 				<input
 					type="text"
 					bind:value={newAssignee}
-					placeholder="Assignee"
+					placeholder={$t('Assignee')}
 					onkeydown={handleCreateKeydown}
 					class="k-input h-8"
-					aria-label="Assignee"
+					aria-label={$t('Assignee')}
 				/>
 				<input
 					type="date"
 					bind:value={newDueDate}
 					onkeydown={handleCreateKeydown}
 					class="k-input h-8"
-					aria-label="Due date"
+					aria-label={$t('Due date')}
 				/>
-				<select bind:value={newRecurrence} onkeydown={handleCreateKeydown} class="k-input h-8" aria-label="Repeat">
+				<select bind:value={newRecurrence} onkeydown={handleCreateKeydown} class="k-input h-8" aria-label={$t('Repeat')}>
 					{#each RECURRENCE_OPTIONS as opt (opt.value)}
-						<option value={opt.value}>{opt.label}</option>
+						<option value={opt.value}>{$t(opt.label)}</option>
 					{/each}
 				</select>
 				<span class="form-buttons">
-					<button class="k-btn k-btn-ghost" onclick={cancelCreate}>Cancel</button>
+					<button class="k-btn k-btn-ghost" onclick={cancelCreate}>{$t('Cancel')}</button>
 					<button class="k-btn k-btn-primary" onclick={submitCreate} disabled={!newText.trim()}>
-						Create
+						{$t('Create')}
 					</button>
 				</span>
 			</div>
@@ -688,11 +695,11 @@
 	{#if $actionItems.length === 0 && !showCreate}
 		<div class="k-empty">
 			<CircleCheck />
-			<p class="k-empty-title">No to-dos yet</p>
-			<p>To-dos are extracted from meetings, or you can add your own.</p>
+			<p class="k-empty-title">{$t('No to-dos yet')}</p>
+			<p>{$t('To-dos are extracted from meetings, or you can add your own.')}</p>
 			<button class="k-btn mt-2" onclick={openCreate}>
 				<Plus class="h-4 w-4" />
-				New to-do
+				{$t('New to-do')}
 			</button>
 		</div>
 	{:else if view === 'board'}
@@ -705,13 +712,13 @@
 	{:else if flatOrder.length === 0 && $actionItems.length > 0}
 		<div class="k-empty">
 			<CircleCheck />
-			<p class="k-empty-title">{filter === 'active' ? 'All caught up' : 'Nothing here'}</p>
+			<p class="k-empty-title">{filter === 'active' ? $t('All caught up') : $t('Nothing here')}</p>
 			<p>
 				{filter === 'active'
-					? 'Every to-do is done, canceled, or with someone else.'
+					? $t('Every to-do is done, canceled, or with someone else.')
 					: filter === 'waiting'
-						? 'Open items assigned to other people show up here. Set your own name in Settings → Profile.'
-						: 'Completed and canceled items will show up here.'}
+						? $t('Open items assigned to other people show up here. Set your own name in Settings → Profile.')
+						: $t('Completed and canceled items will show up here.')}
 			</p>
 		</div>
 	{:else}
@@ -736,7 +743,7 @@
 								<button
 									class="select-box"
 									onclick={() => toggleSelected(item.id)}
-									aria-label={isSelected(item.id) ? 'Deselect' : 'Select'}
+									aria-label={isSelected(item.id) ? $t('Deselect') : $t('Select')}
 									aria-pressed={isSelected(item.id)}
 								>
 									{#if isSelected(item.id)}
@@ -749,8 +756,8 @@
 									<DoneToggle
 										status={item.status}
 										onclick={() => toggleDone(item)}
-										title={item.status === 'done' ? 'Mark as open' : 'Mark as done (x)'}
-										label={item.status === 'done' ? 'Mark as open' : 'Mark as done'}
+										title={item.status === 'done' ? $t('Mark as open') : $t('Mark as done (x)')}
+										label={item.status === 'done' ? $t('Mark as open') : $t('Mark as done')}
 									/>
 								</span>
 
@@ -761,33 +768,33 @@
 											bind:value={editText}
 											onkeydown={handleEditKeydown}
 											class="k-input h-8"
-											aria-label="To-do"
+											aria-label={$t('To-do')}
 											use:autofocus
 										/>
 										<div class="form-row">
 											<input
 												type="text"
 												bind:value={editAssignee}
-												placeholder="Assignee"
+												placeholder={$t('Assignee')}
 												onkeydown={handleEditKeydown}
 												class="k-input h-8"
-												aria-label="Assignee"
+												aria-label={$t('Assignee')}
 											/>
 											<input
 												type="date"
 												bind:value={editDueDate}
 												onkeydown={handleEditKeydown}
 												class="k-input h-8"
-												aria-label="Due date"
+												aria-label={$t('Due date')}
 											/>
-											<select bind:value={editRecurrence} onkeydown={handleEditKeydown} class="k-input h-8" aria-label="Repeat">
+											<select bind:value={editRecurrence} onkeydown={handleEditKeydown} class="k-input h-8" aria-label={$t('Repeat')}>
 												{#each RECURRENCE_OPTIONS as opt (opt.value)}
-													<option value={opt.value}>{opt.label}</option>
+													<option value={opt.value}>{$t(opt.label)}</option>
 												{/each}
 											</select>
 											<span class="form-buttons">
-												<button class="k-btn k-btn-ghost" onclick={cancelEdit}>Cancel</button>
-												<button class="k-btn k-btn-primary" onclick={saveEdit}>Save</button>
+												<button class="k-btn k-btn-ghost" onclick={cancelEdit}>{$t('Cancel')}</button>
+												<button class="k-btn k-btn-primary" onclick={saveEdit}>{$t('Save')}</button>
 											</span>
 										</div>
 									</div>
@@ -811,9 +818,9 @@
 
 									<div class="badges">
 										{#if item.recurrence && item.recurrence !== 'none'}
-											<span class="k-badge capitalize" title="Repeats {item.recurrence}">
+											<span class="k-badge capitalize" title={$t(RECURRENCE_BADGE[item.recurrence].title)}>
 												<Repeat class="h-3 w-3" />
-												{item.recurrence}
+												{$t(RECURRENCE_BADGE[item.recurrence].text)}
 											</span>
 										{/if}
 										{#if item.dueDate}
@@ -822,24 +829,24 @@
 									</div>
 
 									<div class="row-actions">
-										<button class="k-icon-btn" onclick={() => startEdit(item)} title="Edit (e)" aria-label="Edit">
+										<button class="k-icon-btn" onclick={() => startEdit(item)} title={$t('Edit (e)')} aria-label={$t('Edit')}>
 											<Pencil class="h-4 w-4" />
 										</button>
 										{#if item.status === 'open'}
-											<button class="k-icon-btn" onclick={() => startProgress(item)} title="Start" aria-label="Mark in progress">
+											<button class="k-icon-btn" onclick={() => startProgress(item)} title={$t('Start')} aria-label={$t('Mark in progress')}>
 												<Play class="h-4 w-4" />
 											</button>
 										{/if}
 										{#if item.status === 'cancelled'}
-											<button class="k-icon-btn" onclick={() => reopenItem(item)} title="Reopen" aria-label="Reopen">
+											<button class="k-icon-btn" onclick={() => reopenItem(item)} title={$t('Reopen')} aria-label={$t('Reopen')}>
 												<RotateCcw class="h-4 w-4" />
 											</button>
 										{:else if item.status !== 'done'}
-											<button class="k-icon-btn" onclick={() => cancelItem(item)} title="Cancel" aria-label="Cancel">
+											<button class="k-icon-btn" onclick={() => cancelItem(item)} title={$t('Cancel')} aria-label={$t('Cancel')}>
 												<CircleSlash class="h-4 w-4" />
 											</button>
 										{/if}
-										<button class="k-icon-btn danger" onclick={() => remove(item)} title="Delete (d)" aria-label="Delete">
+										<button class="k-icon-btn danger" onclick={() => remove(item)} title={$t('Delete (d)')} aria-label={$t('Delete')}>
 											<Trash2 class="h-4 w-4" />
 										</button>
 									</div>
@@ -847,7 +854,7 @@
 										<button
 											class="k-icon-btn"
 											onclick={() => (actionsFor = actionsFor === item.id ? null : item.id)}
-											aria-label="Actions for {item.text}"
+											aria-label={$t('Actions for {name}', { name: item.text })}
 											aria-haspopup="menu"
 											aria-expanded={actionsFor === item.id}
 										>
@@ -858,24 +865,24 @@
 												class="k-menu absolute right-0 top-full z-30 mt-1 w-48"
 												style="--pop-origin: top right"
 												role="menu"
-												aria-label="To-do actions"
+												aria-label={$t('To-do actions')}
 												use:menu={{ onClose: () => (actionsFor = null) }}
 												out:popOut
 											>
-												<button class="k-menu-item" role="menuitem" onclick={() => { actionsFor = null; startEdit(item); }}><Pencil class="h-4 w-4" /> Edit</button>
+												<button class="k-menu-item" role="menuitem" onclick={() => { actionsFor = null; startEdit(item); }}><Pencil class="h-4 w-4" /> {$t('Edit')}</button>
 												{#if item.status === 'open'}
-													<button class="k-menu-item" role="menuitem" onclick={() => { actionsFor = null; startProgress(item); }}><Play class="h-4 w-4" /> Mark in progress</button>
+													<button class="k-menu-item" role="menuitem" onclick={() => { actionsFor = null; startProgress(item); }}><Play class="h-4 w-4" /> {$t('Mark in progress')}</button>
 												{/if}
 												{#if item.status === 'cancelled'}
-													<button class="k-menu-item" role="menuitem" onclick={() => { actionsFor = null; reopenItem(item); }}><RotateCcw class="h-4 w-4" /> Reopen</button>
+													<button class="k-menu-item" role="menuitem" onclick={() => { actionsFor = null; reopenItem(item); }}><RotateCcw class="h-4 w-4" /> {$t('Reopen')}</button>
 												{:else if item.status !== 'done'}
-													<button class="k-menu-item" role="menuitem" onclick={() => { actionsFor = null; cancelItem(item); }}><CircleSlash class="h-4 w-4" /> Cancel</button>
+													<button class="k-menu-item" role="menuitem" onclick={() => { actionsFor = null; cancelItem(item); }}><CircleSlash class="h-4 w-4" /> {$t('Cancel')}</button>
 												{/if}
 												<button class="k-menu-item" role="menuitem" onclick={() => { actionsFor = null; toggleSelected(item.id); }}>
-													<SquareCheck class="h-4 w-4" /> {isSelected(item.id) ? 'Deselect' : 'Select'}
+													<SquareCheck class="h-4 w-4" /> {isSelected(item.id) ? $t('Deselect') : $t('Select')}
 												</button>
 												<div class="k-menu-sep"></div>
-												<button class="k-menu-item danger" role="menuitem" onclick={() => { actionsFor = null; remove(item); }}><Trash2 class="h-4 w-4" /> Delete</button>
+												<button class="k-menu-item danger" role="menuitem" onclick={() => { actionsFor = null; remove(item); }}><Trash2 class="h-4 w-4" /> {$t('Delete')}</button>
 											</div>
 										{/if}
 									</div>

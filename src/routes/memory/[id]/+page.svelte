@@ -5,6 +5,7 @@
 	import { notePreview } from '$lib/utils/excerpt';
 	import NotFound from '$lib/components/NotFound.svelte';
 	import { page } from '$app/stores';
+	import { t } from '$lib/i18n';
 	import { goto, beforeNavigate } from '$app/navigation';
 	import {
 		updateMemoryObject,
@@ -420,20 +421,22 @@
 		try {
 			const { reminders, drafts } = await extractRemindersFromMemory(memory.id);
 			if (reminders === -1 && drafts === -1) {
-				extractionResult = 'Extraction unavailable — provider not configured';
+				extractionResult = $t('Extraction unavailable — provider not configured');
 			} else {
 				const parts: string[] = [];
 				if (reminders > 0)
-					parts.push(`${reminders} reminder${reminders === 1 ? '' : 's'}`);
-				if (drafts > 0) parts.push(`${drafts} draft${drafts === 1 ? '' : 's'}`);
+					parts.push($t.n(reminders, '{n} reminder', '{n} reminders'));
+				if (drafts > 0) parts.push($t.n(drafts, '{n} draft', '{n} drafts'));
 				if (parts.length === 0) {
-					extractionResult = 'No new proposals found';
+					extractionResult = $t('No new proposals found');
+				} else if (parts.length === 1) {
+					extractionResult = $t('{items} added for review', { items: parts[0] });
 				} else {
-					extractionResult = `${parts.join(' + ')} added for review`;
+					extractionResult = $t('{reminders} + {drafts} added for review', { reminders: parts[0], drafts: parts[1] });
 				}
 			}
 		} catch (err) {
-			extractionResult = err instanceof Error ? err.message : 'Extraction failed';
+			extractionResult = err instanceof Error ? err.message : $t('Extraction failed');
 		} finally {
 			extractingReminders = false;
 		}
@@ -858,11 +861,11 @@
 	function handleDelete() {
 		if (!memory) return;
 		const { id } = memory;
-		const name = memory.title || 'Untitled';
+		const name = memory.title || $t('Untitled');
 		showMoreMenu = false;
 		deleteMemoryObject(id);
 		pushUndo({
-			label: `Moved "${name}" to trash`,
+			label: $t('Moved "{name}" to trash', { name }),
 			undo: () => {
 				restoreMemoryObject(id);
 				goto(`/memory/${id}`);
@@ -887,7 +890,7 @@
 
 		// A link to a note that doesn't exist creates it, where notes can be created.
 		if (!target && !$currentVaultCaps.createNotes) {
-			showNotice(NO_NEW_NOTES);
+			showNotice($t(NO_NEW_NOTES));
 			return;
 		}
 
@@ -909,14 +912,14 @@
 
 	function formatEdited(timestamp: number, reference: number): string {
 		const seconds = Math.max(0, Math.round((reference - timestamp) / 1000));
-		if (seconds < 45) return 'Edited just now';
+		if (seconds < 45) return $t('Edited just now');
 		const minutes = Math.round(seconds / 60);
-		if (minutes < 60) return `Edited ${minutes}m ago`;
+		if (minutes < 60) return $t('Edited {minutes}m ago', { minutes });
 		const hours = Math.round(minutes / 60);
-		if (hours < 24) return `Edited ${hours}h ago`;
+		if (hours < 24) return $t('Edited {hours}h ago', { hours });
 		const date = new Date(timestamp);
 		const sameYear = date.getFullYear() === new Date(reference).getFullYear();
-		return `Edited ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' })}`;
+		return $t('Edited {date}', { date: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' }) });
 	}
 
 	function formatDate(timestamp: number): string {
@@ -956,7 +959,7 @@
 </script>
 
 <svelte:head>
-	<title>{memory && !isDefaultTitle(title) ? title : 'Untitled'} - Kurumi</title>
+	<title>{memory && !isDefaultTitle(title) ? title : $t('Untitled')} - Kurumi</title>
 </svelte:head>
 
 {#if memory}
@@ -970,7 +973,7 @@
 			<button
 				onclick={() => window.dispatchEvent(new Event('kurumi-open-sidebar'))}
 				class="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-hover)] md:hidden"
-				aria-label="Open sidebar"
+				aria-label={$t('Open sidebar')}
 			>
 				<Menu class="h-5 w-5" />
 			</button>
@@ -979,13 +982,13 @@
 				<button
 					onclick={() => history.back()}
 					class="-ml-1 rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-hover)] md:hidden"
-					aria-label="Back"
+					aria-label={$t('Back')}
 				>
 					<ArrowLeft class="h-5 w-5" />
 				</button>
 			{/if}
 			<span class="min-w-0 flex-1 truncate text-sm font-medium text-[var(--color-text)] md:hidden">
-				{isDefaultTitle(title) ? 'Untitled' : title}
+				{isDefaultTitle(title) ? $t('Untitled') : title}
 			</span>
 			<span class="hidden flex-1 md:block"></span>
 
@@ -1001,7 +1004,7 @@
 					href="/read/folder/{folderPath[folderPath.length - 1].id}"
 					class="note-path hidden max-w-40 truncate rounded px-1 py-0.5 text-xs text-[var(--color-text-faint)] no-underline hover:bg-[var(--color-hover)] hover:text-[var(--color-text)] md:inline"
 					title={folderPath.map((f) => f.name).join(' / ')}
-					aria-label="Folder: {folderPath.map((f) => f.name).join(' / ')}"
+					aria-label={$t('Folder: {path}', { path: folderPath.map((f) => f.name).join(' / ') })}
 				>{folderPath[folderPath.length - 1].name}</a>
 			{/if}
 
@@ -1009,9 +1012,9 @@
 				<span
 					class="k-chip shrink-0"
 					data-testid="linked-chip"
-					title={readOnly ? "This note is a file in a linked folder. Kurumi shows it and doesn't change it." : 'This note is a file in a linked folder. Edits are saved to the file.'}
+					title={readOnly ? $t("This note is a file in a linked folder. Kurumi shows it and doesn't change it.") : $t('This note is a file in a linked folder. Edits are saved to the file.')}
 				>
-					<Link2 class="h-3 w-3" /> {readOnly ? 'Linked folder · Read-only' : 'Linked folder'}
+					<Link2 class="h-3 w-3" /> {readOnly ? $t('Linked folder · Read-only') : $t('Linked folder')}
 				</span>
 			{/if}
 
@@ -1019,23 +1022,23 @@
 				<button
 					onclick={stopInlineRecording}
 					class="recording-pill inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-500 hover:bg-red-500/20"
-					title="Stop recording"
+					title={$t('Stop recording')}
 				>
 					<span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>
-					Recording {recordingType === 'meeting' ? 'meeting' : 'memo'} · Stop
+					{recordingType === 'meeting' ? $t('Recording meeting · Stop') : $t('Recording memo · Stop')}
 				</button>
 			{/if}
 
 			<!-- Always in place, empty for an empty note: the first word typed must not
 			     change the width beside the tabs (it narrowed them all). -->
 			<span class="note-words hidden shrink-0 px-1 text-xs tabular-nums text-[var(--color-text-faint)] lg:inline" aria-hidden={wordCount === 0 ? 'true' : undefined}>
-				{wordCount > 0 ? `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}` : ''}
+				{wordCount > 0 ? $t.n(wordCount, '{n} word', '{n} words') : ''}
 			</span>
-			<span class="note-edited hidden shrink-0 px-1 text-xs tabular-nums text-[var(--color-text-faint)] sm:inline" title="Last modified {formatDate(memory.updatedAt)}">
+			<span class="note-edited hidden shrink-0 px-1 text-xs tabular-nums text-[var(--color-text-faint)] sm:inline" title={$t('Last modified {date}', { date: formatDate(memory.updatedAt) })}>
 				{formatEdited(memory.updatedAt, now)}
 			</span>
 
-			<button onclick={() => triggerSearch.set(true)} class="k-icon-btn md:hidden" aria-label="Search">
+			<button onclick={() => triggerSearch.set(true)} class="k-icon-btn md:hidden" aria-label={$t('Search')}>
 				<Search class="h-4 w-4" />
 			</button>
 			{#if !linked}
@@ -1043,13 +1046,13 @@
 				onclick={() => setMemoryFavorite(memory!.id, !memory!.favoritedAt)}
 				class="k-icon-btn"
 				class:favorite-on={!!memory.favoritedAt}
-				title={memory.favoritedAt ? 'Remove from favorites' : 'Add to favorites'}
-				aria-label={memory.favoritedAt ? 'Remove from favorites' : 'Add to favorites'}
+				title={memory.favoritedAt ? $t('Remove from favorites') : $t('Add to favorites')}
+				aria-label={memory.favoritedAt ? $t('Remove from favorites') : $t('Add to favorites')}
 				aria-pressed={!!memory.favoritedAt}
 			>
 				<Star class="h-4 w-4" fill={memory.favoritedAt ? 'currentColor' : 'none'} />
 			</button>
-			<button onclick={() => (showHistory = true)} class="k-icon-btn" title="Version history" aria-label="Version history">
+			<button onclick={() => (showHistory = true)} class="k-icon-btn" title={$t('Version history')} aria-label={$t('Version history')}>
 				<History class="h-4 w-4" />
 			</button>
 			{/if}
@@ -1060,8 +1063,8 @@
 					onclick={() => { showMoreMenu = !showMoreMenu; showExport = false; }}
 					class="k-icon-btn"
 					class:bg-[var(--color-hover)]={showMoreMenu}
-					title="More actions"
-					aria-label="More actions"
+					title={$t('More actions')}
+					aria-label={$t('More actions')}
 					aria-haspopup="menu"
 					aria-expanded={showMoreMenu}
 				>
@@ -1076,51 +1079,51 @@
 						class="k-menu note-menu absolute right-0 top-full z-50 mt-1 w-60"
 						style="--pop-origin: top right"
 						role="menu"
-						aria-label="Note actions"
+						aria-label={$t('Note actions')}
 						use:menu={{ onClose: () => (showMoreMenu = false), inside: [moreMenuButton] }}
 						out:popOut
 					>
 						{#if !linked}
-						<div class="k-menu-label">Insert</div>
+						<div class="k-menu-label">{$t('Insert')}</div>
 						<button class="k-menu-item" role="menuitem" onclick={() => { showMoreMenu = false; handleImageUpload(); }}>
-							<ImagePlus class="h-4 w-4 text-[var(--color-text-muted)]" /> Image
+							<ImagePlus class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Image')}
 						</button>
 						<button class="k-menu-item" role="menuitem" onclick={() => { showMoreMenu = false; showCameraCapture = true; }}>
-							<Camera class="h-4 w-4 text-[var(--color-text-muted)]" /> Photo
+							<Camera class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Photo')}
 						</button>
 						<button class="k-menu-item" role="menuitem" disabled={isRecording} onclick={() => { showMoreMenu = false; startInlineRecording('voice'); }}>
-							<Mic class="h-4 w-4 text-[var(--color-text-muted)]" /> Voice memo
+							<Mic class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Voice memo')}
 						</button>
 						<button class="k-menu-item" role="menuitem" disabled={isRecording} onclick={() => { showMoreMenu = false; startInlineRecording('meeting'); }}>
-							<Users class="h-4 w-4 text-[var(--color-text-muted)]" /> Meeting recording
+							<Users class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Meeting recording')}
 						</button>
 						<div class="k-menu-sep"></div>
 						<button class="k-menu-item" role="menuitem" disabled={extractingReminders} onclick={() => { showMoreMenu = false; handleExtractReminders(); }}>
-							<Bell class="h-4 w-4 text-[var(--color-text-muted)]" /> Find reminders & drafts
+							<Bell class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Find reminders & drafts')}
 						</button>
 						<button class="k-menu-item" role="menuitem" onclick={() => { showMoreMenu = false; recordKind = 'decision'; }}>
-							<Gavel class="h-4 w-4 text-[var(--color-text-muted)]" /> Log a decision…
+							<Gavel class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Log a decision…')}
 						</button>
 						<button class="k-menu-item" role="menuitem" onclick={() => { showMoreMenu = false; recordKind = 'question'; }}>
-							<HelpCircle class="h-4 w-4 text-[var(--color-text-muted)]" /> Add an open question…
+							<HelpCircle class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Add an open question…')}
 						</button>
 						<button class="k-menu-item" role="menuitem" onclick={() => { showMoreMenu = false; recordKind = 'agenda'; }}>
-							<ListChecks class="h-4 w-4 text-[var(--color-text-muted)]" /> Add to a meeting agenda…
+							<ListChecks class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Add to a meeting agenda…')}
 						</button>
 						{/if}
 						{#if outlineFits}
 						<button class="k-menu-item" role="menuitemcheckbox" aria-checked={$outlineShown} onclick={() => { showMoreMenu = false; outlineShown.update((on) => !on); }}>
-							<ListTree class="h-4 w-4 text-[var(--color-text-muted)]" /> {$outlineShown ? 'Hide outline' : 'Show outline'}
+							<ListTree class="h-4 w-4 text-[var(--color-text-muted)]" /> {$outlineShown ? $t('Hide outline') : $t('Show outline')}
 						</button>
 						{/if}
 						{#if !linked || outlineFits}
 						<div class="k-menu-sep"></div>
 						{/if}
 						<button class="k-menu-item" role="menuitem" onclick={() => { if (memory) copyMemoryAsHtml(memory); showMoreMenu = false; }}>
-							<Copy class="h-4 w-4 text-[var(--color-text-muted)]" /> Copy as rich text
+							<Copy class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Copy as rich text')}
 						</button>
 						<button class="k-menu-item" role="menuitem" onclick={() => { if (memory) shareMemory(memory); showMoreMenu = false; }}>
-							<Share2 class="h-4 w-4 text-[var(--color-text-muted)]" /> Share…
+							<Share2 class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Share…')}
 						</button>
 						<!-- The four file formats behind one entry. -->
 						<button
@@ -1134,35 +1137,35 @@
 							}}
 						>
 							<Download class="h-4 w-4 text-[var(--color-text-muted)]" />
-							<span class="flex-1">Export…</span>
+							<span class="flex-1">{$t('Export…')}</span>
 							<ChevronRight class="h-3.5 w-3.5 k-chevron text-[var(--color-text-faint)] {showExport ? 'rotate-90' : ''}" />
 						</button>
 						{#if showExport}
-							<div class="note-menu-sub" role="group" aria-label="Export as">
+							<div class="note-menu-sub" role="group" aria-label={$t('Export as')}>
 								<button class="k-menu-item" role="menuitem" data-export onclick={() => handleExport('vanilla')}>
 									<FileText class="h-4 w-4 text-[var(--color-text-muted)]" /> Markdown
 								</button>
 								<button class="k-menu-item" role="menuitem" onclick={() => handleExport('hugo')}>
-									<FileCode class="h-4 w-4 text-[var(--color-text-muted)]" /> Markdown for Hugo
+									<FileCode class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Markdown for Hugo')}
 								</button>
 								<button class="k-menu-item" role="menuitem" onclick={() => handleExport('zola')}>
-									<FileCode class="h-4 w-4 text-[var(--color-text-muted)]" /> Markdown for Zola
+									<FileCode class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Markdown for Zola')}
 								</button>
 								<button class="k-menu-item" role="menuitem" onclick={() => { if (memory) publishMemoryAsHtml(memory); showMoreMenu = false; }}>
-									<FileText class="h-4 w-4 text-[var(--color-text-muted)]" /> HTML file
+									<FileText class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('HTML file')}
 								</button>
 							</div>
 						{/if}
 						{#if linked && !fileGone && isTauri()}
 						<div class="k-menu-sep"></div>
 						<button class="k-menu-item" role="menuitem" onclick={() => { showMoreMenu = false; if (memory) void revealLinkedFile(memory.id); }}>
-							<FolderOpen class="h-4 w-4 text-[var(--color-text-muted)]" /> Reveal in file manager
+							<FolderOpen class="h-4 w-4 text-[var(--color-text-muted)]" /> {$t('Reveal in file manager')}
 						</button>
 						{/if}
 						{#if !linked}
 						<div class="k-menu-sep"></div>
 						<button class="k-menu-item danger" role="menuitem" onclick={handleDelete}>
-							<Trash2 class="h-4 w-4" /> Move to trash
+							<Trash2 class="h-4 w-4" /> {$t('Move to trash')}
 						</button>
 						{/if}
 					</div>
@@ -1174,22 +1177,22 @@
 		{#if fileGone}
 			<div class="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-4 py-2 text-sm text-[var(--color-text)]" role="alert" data-testid="linked-file-gone">
 				<AlertTriangle class="h-4 w-4 shrink-0 text-[var(--color-danger)]" />
-				<span class="min-w-0 flex-1">This file was deleted outside Kurumi. What you see here is no longer saved anywhere.</span>
+				<span class="min-w-0 flex-1">{$t('This file was deleted outside Kurumi. What you see here is no longer saved anywhere.')}</span>
 				{#if !readOnly}
-					<button class="k-btn k-btn-primary k-btn-sm" onclick={saveGoneAsNewFile}>Save as new file</button>
+					<button class="k-btn k-btn-primary k-btn-sm" onclick={saveGoneAsNewFile}>{$t('Save as new file')}</button>
 				{/if}
-				<button class="k-btn k-btn-ghost k-btn-sm" onclick={discardGone}>Discard</button>
+				<button class="k-btn k-btn-ghost k-btn-sm" onclick={discardGone}>{$t('Discard')}</button>
 			</div>
 		{:else if saveIssue}
 			<!-- Nothing is written to the file until this is settled -->
 			<div class="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg-secondary)] px-4 py-2 text-sm text-[var(--color-text)]" role="alert" data-testid="linked-save-issue">
 				<AlertTriangle class="h-4 w-4 shrink-0 text-[var(--color-danger)]" />
-				<span class="min-w-0 flex-1">{saveIssue.message} Saving this note is paused.</span>
+				<span class="min-w-0 flex-1">{$t('{message} Saving this note is paused.', { message: $t(saveIssue.message) })}</span>
 				{#if saveIssue.kind === 'conflict'}
-					<button class="k-btn k-btn-primary k-btn-sm" onclick={() => (showConflict = true)}>Resolve…</button>
+					<button class="k-btn k-btn-primary k-btn-sm" onclick={() => (showConflict = true)}>{$t('Resolve…')}</button>
 				{:else}
-					<button class="k-btn k-btn-primary k-btn-sm" onclick={() => resolveLinkedIssue(memory!.id, 'mine')}>{saveIssue.kind === 'deleted' ? 'Save as new file' : 'Try again'}</button>
-					<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => resolveLinkedIssue(memory!.id, 'theirs')}>Discard my changes</button>
+					<button class="k-btn k-btn-primary k-btn-sm" onclick={() => resolveLinkedIssue(memory!.id, 'mine')}>{saveIssue.kind === 'deleted' ? $t('Save as new file') : $t('Try again')}</button>
+					<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => resolveLinkedIssue(memory!.id, 'theirs')}>{$t('Discard my changes')}</button>
 				{/if}
 			</div>
 		{/if}
@@ -1198,14 +1201,14 @@
 			<div class="animate-dropdown absolute right-4 top-12 z-30 flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] shadow-[var(--shadow-md)]" role="status">
 				{#if extractingReminders}
 					<RefreshCw class="h-3.5 w-3.5 animate-spin text-[var(--color-accent)]" />
-					Looking for reminders and drafts…
+					{$t('Looking for reminders and drafts…')}
 				{:else}
 					<Bell class="h-3.5 w-3.5 text-[var(--color-accent)]" />
 					{extractionResult}
 					<button
 						onclick={() => (extractionResult = null)}
 						class="ml-1 rounded p-0.5 text-[var(--color-text-muted)] hover:bg-[var(--color-hover)] hover:text-[var(--color-text)]"
-						aria-label="Dismiss"
+						aria-label={$t('Dismiss')}
 					><X class="h-3 w-3" /></button>
 				{/if}
 			</div>
@@ -1228,40 +1231,40 @@
 						<button
 							onclick={openIconPicker}
 							class="page-icon -ml-1 mb-2 flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-lg"
-							title="Change icon"
-							aria-label="Change icon"
+							title={$t('Change icon')}
+							aria-label={$t('Change icon')}
 						>
 							<NoteIcon icon={memory.icon} class="h-16 w-16 text-[3.5rem]" />
 						</button>
 					{/if}
 					<div class="insert-bar -ml-1.5 mb-1 flex items-center gap-0.5" class:hidden={linked}>
 						{#if !memory.icon}
-							<button onclick={openIconPicker} class="insert-btn" title="Add icon">
-								<Smile class="h-3.5 w-3.5" /> Icon
+							<button onclick={openIconPicker} class="insert-btn" title={$t('Add icon')}>
+								<Smile class="h-3.5 w-3.5" /> {$t('Icon')}
 							</button>
 						{/if}
-						<button onclick={(e) => (projectPicker = (e.currentTarget as HTMLElement).getBoundingClientRect())} class="insert-btn" title="Add to a project">
-							<FolderKanban class="h-3.5 w-3.5" /> Project
+						<button onclick={(e) => (projectPicker = (e.currentTarget as HTMLElement).getBoundingClientRect())} class="insert-btn" title={$t('Add to a project')}>
+							<FolderKanban class="h-3.5 w-3.5" /> {$t('Project')}
 						</button>
-						<button onclick={handleImageUpload} class="insert-btn" title="Insert image">
-							<ImagePlus class="h-3.5 w-3.5" /> Image
+						<button onclick={handleImageUpload} class="insert-btn" title={$t('Insert image')}>
+							<ImagePlus class="h-3.5 w-3.5" /> {$t('Image')}
 						</button>
-						<button onclick={() => (showCameraCapture = true)} class="insert-btn" title="Take photo">
-							<Camera class="h-3.5 w-3.5" /> Photo
+						<button onclick={() => (showCameraCapture = true)} class="insert-btn" title={$t('Take photo')}>
+							<Camera class="h-3.5 w-3.5" /> {$t('Photo')}
 						</button>
 						{#if !isRecording}
-							<button onclick={() => startInlineRecording('voice')} class="insert-btn" title="Record voice memo">
-								<Mic class="h-3.5 w-3.5" /> Voice
+							<button onclick={() => startInlineRecording('voice')} class="insert-btn" title={$t('Record voice memo')}>
+								<Mic class="h-3.5 w-3.5" /> {$t('Voice')}
 							</button>
-							<button onclick={() => startInlineRecording('meeting')} class="insert-btn" title="Record meeting">
-								<Users class="h-3.5 w-3.5" /> Meeting
+							<button onclick={() => startInlineRecording('meeting')} class="insert-btn" title={$t('Record meeting')}>
+								<Users class="h-3.5 w-3.5" /> {$t('Meeting')}
 							</button>
 						{/if}
-						<span class="ml-1 hidden text-xs text-[var(--color-text-faint)] md:inline">Type / in the editor for more</span>
+						<span class="ml-1 hidden text-xs text-[var(--color-text-faint)] md:inline">{$t('Type / in the editor for more')}</span>
 					</div>
 
 					<!-- Title. The page's heading for screen readers is the title as text. -->
-					<h1 class="sr-only">{isDefaultTitle(title) ? 'Untitled' : title}</h1>
+					<h1 class="sr-only">{isDefaultTitle(title) ? $t('Untitled') : title}</h1>
 					<!-- A textarea, so a long title wraps instead of being cut off; it
 					     holds one line (use:singleLine) and grows with it (use:autogrow). -->
 					<textarea
@@ -1272,17 +1275,18 @@
 						use:autogrow={title}
 						oninput={handleTitleChange}
 						onkeydown={handleTitleKeydown}
-						placeholder="Untitled"
+						placeholder={$t('Untitled')}
 						disabled={readOnly || titleLocked}
-						title={titleLocked && !readOnly ? "This note's title comes from its heading or filename: change it there" : undefined}
-						aria-label="Note title"
+						title={titleLocked && !readOnly ? $t("This note's title comes from its heading or filename: change it there") : undefined}
+						aria-label={$t('Note title')}
+						data-note-title
 						class="title-input k-autogrow mb-3 w-full bg-transparent font-bold text-[var(--color-text)] md:mb-5"
 						style="font-family: var(--font-editor);"
 					></textarea>
 					{#if linkedInfo}
 						<!-- Properties from the file: its frontmatter, shown and never changed -->
 						{#if Object.keys(linkedInfo.frontmatter).length > 0}
-							<dl class="linked-props" aria-label="Properties from the file">
+							<dl class="linked-props" aria-label={$t('Properties from the file')}>
 								{#each Object.entries(linkedInfo.frontmatter) as [field, value] (field)}
 									<dt>{field}</dt>
 									<dd>{Array.isArray(value) ? value.join(', ') : value}</dd>
@@ -1305,10 +1309,10 @@
 						{/if}
 						{#if audioUrl}
 							<audio controls src={audioUrl} class="w-full">
-								Your browser does not support audio playback.
+								{$t('Your browser does not support audio playback.')}
 							</audio>
 						{:else}
-							<span class="text-sm text-[var(--color-text-muted)]">Audio unavailable</span>
+							<span class="text-sm text-[var(--color-text-muted)]">{$t('Audio unavailable')}</span>
 						{/if}
 					</div>
 
@@ -1316,17 +1320,17 @@
 					{#if memory.processingState === 'transcribing'}
 						<div class="mb-4 flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-3 text-sm text-[var(--color-text-muted)] md:mb-6">
 							<div class="h-4 w-4 animate-spin rounded-full border-2 border-[var(--color-accent)] border-t-transparent"></div>
-							Transcribing…
+							{$t('Transcribing…')}
 						</div>
 					{:else if memory.processingState === 'summarizing'}
 						<div class="mb-4 flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-3 text-sm text-[var(--color-text-muted)] md:mb-6">
 							<div class="h-4 w-4 animate-spin rounded-full border-2 border-[var(--color-accent)] border-t-transparent"></div>
-							Summarizing…
+							{$t('Summarizing…')}
 						</div>
 					{:else if memory.processingState === 'pending' && audioUrl}
 						<div class="mb-4 flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-3 text-sm md:mb-6">
 							<div class="text-[var(--color-text-muted)]">
-								This recording hasn't been transcribed yet.
+								{$t("This recording hasn't been transcribed yet.")}
 							</div>
 							<button
 								type="button"
@@ -1335,13 +1339,13 @@
 								class="flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-1.5 text-xs text-[var(--color-text)] hover:bg-[var(--color-hover)] disabled:opacity-50"
 							>
 								<RefreshCw class="h-3 w-3 {retrying ? 'animate-spin' : ''}" />
-								Transcribe
+								{$t('Transcribe')}
 							</button>
 						</div>
 					{:else if memory.processingState === 'failed'}
 						<div class="mb-4 flex items-start justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500 md:mb-6">
 							<div>
-								Processing failed{memory.processingError ? `: ${memory.processingError}` : ''}
+								{memory.processingError ? $t('Processing failed: {error}', { error: memory.processingError }) : $t('Processing failed')}
 							</div>
 							<button
 								type="button"
@@ -1350,7 +1354,7 @@
 								class="flex shrink-0 items-center gap-2 rounded-lg border border-red-500/30 bg-[var(--color-bg)] px-3 py-1.5 text-xs text-[var(--color-text)] hover:bg-red-500/10 disabled:opacity-50"
 							>
 								<RefreshCw class="h-3 w-3 {retrying ? 'animate-spin' : ''}" />
-								Retry
+								{$t('Retry')}
 							</button>
 						</div>
 					{/if}
@@ -1359,7 +1363,7 @@
 					{#if memory.summaryShort}
 						<div class="mb-4 rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent)]/5 p-3 text-sm text-[var(--color-text)] md:mb-6">
 							<div class="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-accent)]">
-								Summary
+								{$t('Summary')}
 							</div>
 							<div class="whitespace-pre-wrap">{memory.summaryShort}</div>
 						</div>
@@ -1396,10 +1400,10 @@
 								<div class="mb-2 flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
 									<span class="flex items-center gap-2">
 										<CheckSquare class="h-3 w-3" />
-										To-dos
+										{$t('To-dos')}
 									</span>
 									<a href="/actions" class="text-[var(--color-accent)] hover:underline normal-case tracking-normal">
-										View dashboard →
+										{$t('View dashboard →')}
 									</a>
 								</div>
 								<ul class="space-y-1 text-sm text-[var(--color-text)]">
@@ -1425,7 +1429,7 @@
 							<div class="mb-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-3 md:mb-6">
 								<div class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
 									<Lightbulb class="h-3 w-3" />
-									Decisions
+									{$t('Decisions')}
 								</div>
 								<ul class="space-y-1 text-sm text-[var(--color-text)]">
 									{#each memory.decisions as decision}
@@ -1442,7 +1446,7 @@
 							<div class="mb-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-3 md:mb-6">
 								<div class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
 									<HelpCircle class="h-3 w-3" />
-									Open questions
+									{$t('Open questions')}
 								</div>
 								<ul class="space-y-1 text-sm text-[var(--color-text)]">
 									{#each extras.unresolvedQuestions as q}
@@ -1459,7 +1463,7 @@
 							<div class="mb-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-3 md:mb-6">
 								<div class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
 									<ArrowRight class="h-3 w-3" />
-									Follow-ups
+									{$t('Follow-ups')}
 								</div>
 								<ul class="space-y-1 text-sm text-[var(--color-text)]">
 									{#each extras.followUpSuggestions as f}
@@ -1477,7 +1481,7 @@
 					{#if memory.transcript}
 						<details class="mb-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-secondary)] md:mb-6">
 							<summary class="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-								Transcript
+								{$t('Transcript')}
 							</summary>
 							<div class="whitespace-pre-wrap px-3 pb-3 text-sm text-[var(--color-text)]">
 								{memory.transcript}
@@ -1502,16 +1506,16 @@
 					<div class="duplicate-hint" role="status">
 						<Copy class="h-4 w-4 shrink-0 text-[var(--color-accent)]" />
 						<span class="min-w-0 flex-1">
-							This looks a lot like
-							<a href="/memory/{other.id}" class="font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">“{other.title || 'Untitled'}”</a>
-							<span class="text-[var(--color-text-faint)]">({Math.round(possibleDuplicate.score * 100)}% similar)</span>
+							{$t('This looks a lot like')}
+							<a href="/memory/{other.id}" class="font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">“{other.title || $t('Untitled')}”</a>
+							<span class="text-[var(--color-text-faint)]">{$t('({percent}% similar)', { percent: Math.round(possibleDuplicate.score * 100) })}</span>
 						</span>
-						<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => openInSplit(other.id)}>Compare</button>
+						<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => openInSplit(other.id)}>{$t('Compare')}</button>
 						<button
 							type="button"
 							class="k-btn k-btn-ghost k-btn-sm"
-							aria-label="Dismiss"
-							title="Not a duplicate"
+							aria-label={$t('Dismiss')}
+							title={$t('Not a duplicate')}
 							onclick={() => memory && dismissDuplicate(memory.id, other.id)}
 						>
 							<X class="h-3.5 w-3.5" />
@@ -1545,8 +1549,8 @@
 						placeholder={readOnly
 							? ''
 							: shouldShowChooser
-							? 'Start typing, or pick a template…'
-							: 'Start writing… Type [[ to link a note, / for commands'}
+							? $t('Start typing, or pick a template…')
+							: $t('Start writing… Type [[ to link a note, / for commands')}
 						currentFolderId={memory.folderId}
 					/>
 				{/key}
@@ -1559,14 +1563,14 @@
 							<details class="link-section" open>
 								<summary>
 									<ChevronRight class="chev h-3.5 w-3.5" />
-									Linked from
+									{$t('Linked from')}
 									<span class="count">{backlinks.length}</span>
 								</summary>
 								<div class="pb-2">
 									{#each backlinks as backlink (backlink.id)}
 										<a href="/memory/{backlink.id}" class="link-row">
 											<FileText class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
-											<span class="shrink-0 font-medium text-[var(--color-text)]">{backlink.title || 'Untitled'}</span>
+											<span class="shrink-0 font-medium text-[var(--color-text)]">{backlink.title || $t('Untitled')}</span>
 											<span class="min-w-0 truncate text-[var(--color-text-faint)]">{notePreview(backlink, 120)}</span>
 										</a>
 									{/each}
@@ -1579,7 +1583,7 @@
 							<details class="link-section">
 								<summary>
 									<ChevronRight class="chev h-3.5 w-3.5" />
-									Unlinked mentions
+									{$t('Unlinked mentions')}
 									<span class="count">{unlinkedMentions.length}</span>
 								</summary>
 								<div class="pb-2">
@@ -1587,17 +1591,17 @@
 										<div class="link-row group/mention">
 											<FileText class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
 											<a href="/memory/{mention.id}" class="flex min-w-0 flex-1 items-center gap-2">
-												<span class="shrink-0 font-medium text-[var(--color-text)]">{mention.title || 'Untitled'}</span>
+												<span class="shrink-0 font-medium text-[var(--color-text)]">{mention.title || $t('Untitled')}</span>
 												<span class="min-w-0 truncate text-[var(--color-text-faint)]">{notePreview(mention, 120)}</span>
 											</a>
 											<button
 												hidden={readOnly}
 												onclick={() => handleLinkMention(mention.id)}
 												class="flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs text-[var(--color-text-muted)] opacity-0 hover:bg-[var(--color-active)] hover:text-[var(--color-text)] focus:opacity-100 group-hover/mention:opacity-100"
-												title="Insert a [[wikilink]] to this note"
+												title={$t('Insert a [[wikilink]] to this note')}
 											>
 												<Link2 class="h-3 w-3" />
-												Link
+												{$t('Link')}
 											</button>
 										</div>
 									{/each}
@@ -1610,14 +1614,14 @@
 							<details class="link-section" open>
 								<summary>
 									<ChevronRight class="chev h-3.5 w-3.5" />
-									Related
+									{$t('Related')}
 									<span class="count">{relatedNotes.length}</span>
 								</summary>
 								<div class="pb-2">
 									{#each relatedNotes as { memory: related } (related.id)}
 										<a href="/memory/{related.id}" class="link-row">
 											<Sparkles class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
-											<span class="shrink-0 font-medium text-[var(--color-text)]">{related.title || 'Untitled'}</span>
+											<span class="shrink-0 font-medium text-[var(--color-text)]">{related.title || $t('Untitled')}</span>
 											<span class="min-w-0 flex-1 truncate text-[var(--color-text-faint)]">{notePreview(related, 120)}</span>
 										</a>
 									{/each}
@@ -1636,7 +1640,7 @@
 	<LinkPreview
 		container={scrollArea}
 		onOpen={handleWikilinkClick}
-		onOpenSide={(t) => handleWikilinkClick(t, { altKey: true })}
+		onOpenSide={(linkTitle) => handleWikilinkClick(linkTitle, { altKey: true })}
 	/>
 
 	{#if recordKind && memory}
@@ -1686,11 +1690,11 @@
 		/>
 	{/if}
 {:else}
-	<NotFound title="Note not found" detail="It may have been deleted, or it is in another vault." />
+	<NotFound title={$t('Note not found')} detail={$t('It may have been deleted, or it is in another vault.')} />
 {/if}
 
 {#if showConflict && memory && saveIssue?.kind === 'conflict'}
-	<LinkedConflictDialog noteId={memory.id} title={memory.title || 'Untitled'} issue={saveIssue} onclose={() => (showConflict = false)} />
+	<LinkedConflictDialog noteId={memory.id} title={memory.title || $t('Untitled')} issue={saveIssue} onclose={() => (showConflict = false)} />
 {/if}
 
 <style>

@@ -15,10 +15,12 @@
  * Pure, so it can be tested on its own.
  */
 
+import { msg } from '$lib/i18n';
+
 export type PluginPermission = 'read' | 'write';
 export const PERMISSIONS: Record<PluginPermission, string> = {
-	read: 'Read your notes',
-	write: 'Create and change notes'
+	read: msg('Read your notes'),
+	write: msg('Create and change notes')
 };
 
 export interface PluginManifest {
@@ -46,17 +48,17 @@ export class PluginFormatError extends Error {}
 /** Read the manifest from a plugin file; throws PluginFormatError with a readable reason. */
 export function parsePlugin(code: string): PluginManifest {
 	const header = code.match(HEADER);
-	if (!header) throw new PluginFormatError('Not a Kurumi plugin: the file must start with /* kurumi-plugin {…} */');
+	if (!header) throw new PluginFormatError(msg('Not a Kurumi plugin: the file must start with /* kurumi-plugin {…} */'));
 	let raw: Record<string, unknown>;
 	try {
 		raw = JSON.parse(header[1]);
 	} catch {
-		throw new PluginFormatError('The plugin manifest is not valid JSON');
+		throw new PluginFormatError(msg('The plugin manifest is not valid JSON'));
 	}
 	const id = String(raw.id ?? '');
-	if (!ID.test(id)) throw new PluginFormatError('The plugin id must be 2–49 lowercase letters, digits or dashes');
+	if (!ID.test(id)) throw new PluginFormatError(msg('The plugin id must be 2–49 lowercase letters, digits or dashes'));
 	const name = String(raw.name ?? '').trim();
-	if (!name) throw new PluginFormatError('The plugin needs a name');
+	if (!name) throw new PluginFormatError(msg('The plugin needs a name'));
 	const permissions = Array.isArray(raw.permissions) ? raw.permissions.map(String) : [];
 	const unknown = permissions.filter((p) => !(p in PERMISSIONS));
 	if (unknown.length) throw new PluginFormatError(`Unknown permission: ${unknown.join(', ')}`);

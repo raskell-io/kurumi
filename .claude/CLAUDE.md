@@ -466,6 +466,47 @@ OpenAI to MMS when the API key is missing.
 - Voice toggle on home page for hands-free mode
 - Inline speak button on every answer
 
+### Languages (`src/lib/i18n/`, docs/translations.md)
+- English is written in the code; `locales/<code>.json` (de, fr, es, ja,
+  ko, zh) map the English text to theirs, loaded when chosen (Settings →
+  Appearance, per device, default: the device's language). **Every text a
+  person reads goes through `$t('…')` (Svelte), `tr('…')` (modules, at the
+  time it's needed) or `msg('…')` (constants, translated where shown).**
+  Whole sentences with `{placeholders}`, counts through `.n`, inline
+  markup through `.html` + `{@html}`. Never translate what is stored
+  (titles, default names), compared in code (`isLockMessage`, status
+  ids), written to files, or sent to models
+- The catalog is read off the source (`i18n/extract.ts`); `npm test`
+  fails when a language lacks a text, keeps a stale one, or lost a
+  placeholder or tag. `npm run i18n` (`scripts/i18n.mjs`): `todo <code>`,
+  `merge <code> <file>`, `prune`. A change of English wording needs its
+  six translations in the same commit
+- Changing the language reloads the page: some text is made once
+- Browser tests run in English and select by English `aria-label`s; app
+  code must not (use a `data-` attribute)
+
+### Safety net
+- Snapshots (`db/snapshots.ts`, Settings → Data): a daily copy of the
+  document in IndexedDB (7 kept, fewer for large vaults), plus manual
+  ones and one before pairing a device that has notes. Restore is
+  `restoreMissingRecords`: records the copy has and the document lacks
+  come back; nothing existing changes, so it is safe with sync
+- `storage-risk.ts` + `StorageNotice.svelte`: the home page warns when
+  notes exist only in a browser tab without sync
+- `diagnostics.ts` + `ReportProblem.svelte`: version, browser, sync state
+  and recent errors (scrubbed of addresses and long values), copied or
+  opened as an issue; nothing is sent by the app
+- `hooks.client.ts` runs before the app and may import only modules that
+  import nothing of the app (`recent-errors.ts`, `desktop`). Importing the
+  database or sync there made a cycle with SvelteKit's start-up that the
+  dev server tolerates and the production build does not (blank page,
+  "reading 'init'"). `npm run test:pwa` is the check: run it after
+  touching start-up code
+- Sync server devices (`/devices` in worker/src/index.ts,
+  `sync/server-devices.ts`, `DeviceList.svelte`): each added device gets
+  its own token; one can be removed. Older servers answer 404 and the
+  app falls back to sharing this device's token
+
 ### First-time guidance
 - `$lib/guide.ts` (plain data, unit tested): the six **First steps** and
   the how-tos on `/help` ("Guide": sidebar footer, ⌘K *Help*, welcome

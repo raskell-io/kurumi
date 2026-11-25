@@ -137,8 +137,8 @@ export async function isConnected(dataDir) {
 	const stored = await fileBucket(dataDir).get(TOKENS_KEY);
 	if (!stored) return false;
 	try {
-		const hashes = JSON.parse(await stored.text()).hashes;
-		return Array.isArray(hashes) && hashes.length > 0;
+		const tokens = JSON.parse(await stored.text());
+		return (Array.isArray(tokens.hashes) && tokens.hashes.length > 0) || (Array.isArray(tokens.devices) && tokens.devices.length > 0);
 	} catch {
 		return false;
 	}

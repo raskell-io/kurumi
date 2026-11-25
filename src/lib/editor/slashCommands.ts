@@ -24,6 +24,7 @@ import { addFolder, getMemoryObject, openFolderAsDatabase } from '$lib/db';
 import { isLinkedNoteId } from '$lib/linked/backend';
 import { NO_FILES, NOT_IN_LINKED } from '$lib/linked/capabilities';
 import { showNotice } from '$lib/stores/notice';
+import { msg, tr } from '$lib/i18n';
 import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
 import type { EditorView } from '@milkdown/kit/prose/view';
@@ -42,7 +43,7 @@ function refusedInLinkedNote(view: EditorView, from: number, to: number, message
 	if (!isLinkedNoteId(view.dom.closest<HTMLElement>('[data-note-id]')?.dataset.noteId)) return false;
 	view.dispatch(view.state.tr.delete(from, to));
 	view.focus();
-	showNotice(message);
+	showNotice(tr(message));
 	return true;
 }
 
@@ -237,116 +238,116 @@ export const builtInSlashCommands: SlashCommand[] = [
 	// --- Basic blocks -------------------------------------------------------
 	{
 		id: 'heading1',
-		label: 'Heading 1',
-		description: 'Large heading',
+		label: msg('Heading 1'),
+		description: msg('Large heading'),
 		icon: 'heading',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => convertBlock(view, from, to, 'h1')
 	},
 	{
 		id: 'heading2',
-		label: 'Heading 2',
-		description: 'Medium heading',
+		label: msg('Heading 2'),
+		description: msg('Medium heading'),
 		icon: 'heading',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => convertBlock(view, from, to, 'h2')
 	},
 	{
 		id: 'heading3',
-		label: 'Heading 3',
-		description: 'Small heading',
+		label: msg('Heading 3'),
+		description: msg('Small heading'),
 		icon: 'heading',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => convertBlock(view, from, to, 'h3')
 	},
 	{
 		id: 'bullet-list',
-		label: 'Bullet list',
-		description: 'Unordered list item',
+		label: msg('Bullet list'),
+		description: msg('Unordered list item'),
 		icon: 'list',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => convertBlock(view, from, to, 'bullet')
 	},
 	{
 		id: 'numbered-list',
-		label: 'Numbered list',
-		description: 'Ordered list item',
+		label: msg('Numbered list'),
+		description: msg('Ordered list item'),
 		icon: 'list-ordered',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => convertBlock(view, from, to, 'ordered')
 	},
 	{
 		id: 'checkbox',
-		label: 'Checkbox',
-		description: 'To-do item',
+		label: msg('Checkbox'),
+		description: msg('To-do item'),
 		icon: 'check-square',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => convertBlock(view, from, to, 'task')
 	},
 	{
 		id: 'quote',
-		label: 'Quote',
-		description: 'Block quote',
+		label: msg('Quote'),
+		description: msg('Block quote'),
 		icon: 'quote',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => convertBlock(view, from, to, 'quote')
 	},
 	{
 		id: 'divider',
-		label: 'Divider',
-		description: 'Horizontal rule',
+		label: msg('Divider'),
+		description: msg('Horizontal rule'),
 		icon: 'minus',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => insertBlocks(view, from, to, '---\n\n')
 	},
 	{
 		id: 'code-block',
-		label: 'Code block',
-		description: 'Fenced code block',
+		label: msg('Code block'),
+		description: msg('Fenced code block'),
 		icon: 'code',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => convertBlock(view, from, to, 'code')
 	},
 
 	// --- Insert references --------------------------------------------------
 	{
 		id: 'date',
-		label: 'Date reference',
-		description: 'Insert //YYYY-MM-DD',
+		label: msg('Date reference'),
+		description: msg('Insert //YYYY-MM-DD'),
 		icon: 'calendar',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => replaceWithText(view, from, to, '//')
 	},
 	{
 		id: 'mention',
-		label: 'Mention person',
-		description: 'Insert @Name',
+		label: msg('Mention person'),
+		description: msg('Insert @Name'),
 		icon: 'at-sign',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => replaceWithText(view, from, to, '@')
 	},
 	{
 		id: 'tag',
-		label: 'Tag',
-		description: 'Insert #tag',
+		label: msg('Tag'),
+		description: msg('Insert #tag'),
 		icon: 'hash',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => replaceWithText(view, from, to, '#')
 	},
 	{
 		id: 'wikilink',
-		label: 'Link to note',
-		description: 'Insert [[wikilink]]',
+		label: msg('Link to note'),
+		description: msg('Insert [[wikilink]]'),
 		icon: 'link',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => replaceWithText(view, from, to, '[[')
 	},
 	{
 		id: 'table',
-		label: 'Table',
-		description: 'Insert a markdown table',
+		label: msg('Table'),
+		description: msg('Insert a markdown table'),
 		icon: 'table',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) =>
 			insertBlocks(
 				view,
@@ -360,44 +361,44 @@ export const builtInSlashCommands: SlashCommand[] = [
 	// --- Insert advanced blocks ---------------------------------------------
 	{
 		id: 'callout-info',
-		label: 'Info callout',
-		description: 'Blue information box',
+		label: msg('Info callout'),
+		description: msg('Blue information box'),
 		icon: 'info',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => insertCallout(view, from, to, 'info')
 	},
 	{
 		id: 'callout-warning',
-		label: 'Warning callout',
-		description: 'Yellow warning box',
+		label: msg('Warning callout'),
+		description: msg('Yellow warning box'),
 		icon: 'alert-triangle',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => insertCallout(view, from, to, 'warning')
 	},
 	{
 		id: 'callout-tip',
-		label: 'Tip callout',
-		description: 'Green tip box',
+		label: msg('Tip callout'),
+		description: msg('Green tip box'),
 		icon: 'lightbulb',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => insertCallout(view, from, to, 'tip')
 	},
 	{
 		id: 'dataview',
-		label: 'Live query',
-		description: 'Kurumi dataview query block',
+		label: msg('Live query'),
+		description: msg('Kurumi dataview query block'),
 		icon: 'database',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) =>
 			insertBlocks(view, from, to, '```kurumi\ntype:note\nview: list\nlimit: 20\n```\n')
 	},
 
 	{
 		id: 'highlight',
-		label: 'Highlight',
-		description: 'Highlighted text; on a selection, ⌘/Ctrl+Shift+H',
+		label: msg('Highlight'),
+		description: msg('Highlighted text; on a selection, ⌘/Ctrl+Shift+H'),
 		icon: 'minus',
-		category: 'Basic',
+		category: msg('Basic'),
 		execute: (view, from, to) => {
 			// Drawn highlighted; the placeholder is selected, to type over.
 			replaceWithText(view, from, to, '==highlighted text==');
@@ -409,10 +410,10 @@ export const builtInSlashCommands: SlashCommand[] = [
 
 	{
 		id: 'camera',
-		label: 'Take photo',
-		description: 'Capture a photo with your camera',
+		label: msg('Take photo'),
+		description: msg('Capture a photo with your camera'),
 		icon: 'minus',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => {
 			if (refusedInLinkedNote(view, from, to, NO_FILES)) return true;
 			// Delete the /camera text and dispatch a custom event the
@@ -426,10 +427,10 @@ export const builtInSlashCommands: SlashCommand[] = [
 	},
 	{
 		id: 'image',
-		label: 'Image',
-		description: 'Upload and embed an image (auto-converts to AVIF)',
+		label: msg('Image'),
+		description: msg('Upload and embed an image (auto-converts to AVIF)'),
 		icon: 'minus',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => {
 			if (refusedInLinkedNote(view, from, to, NO_FILES)) return true;
 			// Delete the /image text first
@@ -464,10 +465,10 @@ export const builtInSlashCommands: SlashCommand[] = [
 	// --- Tier 2 rich blocks -----------------------------------------------
 	{
 		id: 'toggle',
-		label: 'Toggle / collapsible',
-		description: 'Expandable section',
+		label: msg('Toggle / collapsible'),
+		description: msg('Expandable section'),
 		icon: 'list',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) =>
 			insertBlocks(
 				view,
@@ -479,34 +480,34 @@ export const builtInSlashCommands: SlashCommand[] = [
 	},
 	{
 		id: 'memory-embed',
-		label: 'Embed memory',
-		description: 'Inline preview of another note',
+		label: msg('Embed memory'),
+		description: msg('Inline preview of another note'),
 		icon: 'link',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => replaceWithText(view, from, to, '![[')
 	},
 	{
 		id: 'columns-2',
-		label: 'Two columns',
-		description: 'Side by side blocks',
+		label: msg('Two columns'),
+		description: msg('Side by side blocks'),
 		icon: 'columns',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => insertBlocks(view, from, to, columnsMarkdown(2), 'first')
 	},
 	{
 		id: 'columns-3',
-		label: 'Three columns',
-		description: 'Three blocks side by side',
+		label: msg('Three columns'),
+		description: msg('Three blocks side by side'),
 		icon: 'columns',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => insertBlocks(view, from, to, columnsMarkdown(3), 'first')
 	},
 	{
 		id: 'database',
-		label: 'Database',
-		description: 'A table of notes with properties, inside this note',
+		label: msg('Database'),
+		description: msg('A table of notes with properties, inside this note'),
 		icon: 'table',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => {
 			if (refusedInLinkedNote(view, from, to, NOT_IN_LINKED)) return true;
 			// A new database in this note's folder, shown here as a ```database block.
@@ -519,18 +520,18 @@ export const builtInSlashCommands: SlashCommand[] = [
 	},
 	{
 		id: 'math-block',
-		label: 'Math block',
-		description: 'LaTeX math equation',
+		label: msg('Math block'),
+		description: msg('LaTeX math equation'),
 		icon: 'code',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => insertBlocks(view, from, to, '$$\nx^2 + y^2 = z^2\n$$\n')
 	},
 	{
 		id: 'math-inline',
-		label: 'Inline math',
-		description: 'Inline LaTeX expression',
+		label: msg('Inline math'),
+		description: msg('Inline LaTeX expression'),
 		icon: 'code',
-		category: 'Insert',
+		category: msg('Insert'),
 		execute: (view, from, to) => insertInlineMath(view, from, to, 'E = mc^2') || replaceWithText(view, from, to, '$E = mc^2$')
 	}
 ];

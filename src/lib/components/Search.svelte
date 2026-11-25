@@ -4,6 +4,7 @@
 	import { search, type SearchResult } from '$lib/search';
 	import { goto } from '$app/navigation';
 	import { Search } from 'lucide-svelte';
+	import { t } from '$lib/i18n';
 
 	interface Props {
 		onClose: () => void;
@@ -80,7 +81,7 @@
 	onkeydown={handleKeydown}
 	role="dialog"
 	aria-modal="true"
-	aria-label="Search notes"
+	aria-label={$t('Search notes')}
 	tabindex="-1"
 >
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -98,8 +99,8 @@
 				bind:this={inputRef}
 				bind:value={query}
 				type="text"
-				placeholder="Search notes…"
-				aria-label="Search notes"
+				placeholder={$t('Search notes…')}
+				aria-label={$t('Search notes')}
 				class="search-input h-12 flex-1 bg-transparent text-[0.9375rem] text-[var(--color-text)] placeholder-[var(--color-text-faint)]"
 				onkeydown={handleKeydown}
 			/>
@@ -110,7 +111,7 @@
 		<div class="max-h-[60vh] overflow-y-auto overscroll-contain">
 			{#if query.trim() && results.length === 0}
 				<div class="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">
-					No notes found for “{query}”
+					{$t('No notes found for “{query}”', { query })}
 				</div>
 			{:else if results.length > 0}
 				<ul class="p-1.5" bind:this={listRef}>
@@ -135,7 +136,7 @@
 				</ul>
 			{:else}
 				<div class="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">
-					Type to search your notes
+					{$t('Type to search your notes')}
 				</div>
 			{/if}
 		</div>
@@ -145,10 +146,10 @@
 			class="flex items-center justify-between border-t border-[var(--color-border)] px-4 py-2 text-xs text-[var(--color-text-faint)]"
 		>
 			<div class="flex items-center gap-4">
-				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">↑</span><span class="k-kbd">↓</span> navigate</span>
-				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">↵</span> open</span>
+				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">↑</span><span class="k-kbd">↓</span> {$t('navigate')}</span>
+				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">↵</span> {$t('open')}</span>
 			</div>
-			<span>{results.length} {results.length === 1 ? 'result' : 'results'}</span>
+			<span>{$t.n(results.length, '{n} result', '{n} results')}</span>
 		</div>
 	</div>
 </div>

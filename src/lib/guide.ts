@@ -8,6 +8,7 @@
  */
 
 import { writable } from 'svelte/store';
+import { msg } from '$lib/i18n';
 import type { MemoryObject } from '$lib/db/types';
 import { wikilinksToText } from '$lib/wikilinks';
 
@@ -27,12 +28,12 @@ export interface FirstStep {
 }
 
 export const FIRST_STEPS: FirstStep[] = [
-	{ id: 'note', title: 'Write your first note', how: 'Give it a title and start typing. It saves by itself.', action: 'new-note', actionLabel: 'New note' },
-	{ id: 'link', title: 'Link two notes', how: 'In a note, type [[ and pick another note. Links are how Kurumi connects your thinking.', action: 'new-note', actionLabel: 'Try it' },
-	{ id: 'tag', title: 'Add a #tag or an @person', how: 'Type #idea or @Sam anywhere in a note. Both become things you can browse later.', action: 'new-note', actionLabel: 'Try it' },
-	{ id: 'voice', title: 'Capture a thought by voice', how: 'Record a voice memo; Kurumi writes it down and gives it a title.', action: 'voice', actionLabel: 'Record' },
-	{ id: 'search', title: 'Find something again', how: 'Search everything, jump to any note or run any command from one box.', action: 'search', actionLabel: 'Search' },
-	{ id: 'devices', title: 'Use it on your phone too', how: 'Set up sync once, then your phone scans a code and has your notes.', action: 'add-device', actionLabel: 'Add a device' }
+	{ id: 'note', title: msg('Write your first note'), how: msg('Give it a title and start typing. It saves by itself.'), action: 'new-note', actionLabel: msg('New note') },
+	{ id: 'link', title: msg('Link two notes'), how: msg('In a note, type [[ and pick another note. Links are how Kurumi connects your thinking.'), action: 'new-note', actionLabel: msg('Try it') },
+	{ id: 'tag', title: msg('Add a #tag or an @person'), how: msg('Type #idea or @Sam anywhere in a note. Both become things you can browse later.'), action: 'new-note', actionLabel: msg('Try it') },
+	{ id: 'voice', title: msg('Capture a thought by voice'), how: msg('Record a voice memo; Kurumi writes it down and gives it a title.'), action: 'voice', actionLabel: msg('Record') },
+	{ id: 'search', title: msg('Find something again'), how: msg('Search everything, jump to any note or run any command from one box.'), action: 'search', actionLabel: msg('Search') },
+	{ id: 'devices', title: msg('Use it on your phone too'), how: msg('Set up sync once, then your phone scans a code and has your notes.'), action: 'add-device', actionLabel: msg('Add a device') }
 ];
 
 /** What the checklist looks at. */
@@ -109,106 +110,104 @@ export interface Guide {
 	doc: string;
 }
 
-/** `mod` is ⌘ or Ctrl+, as the keyboard has it. */
-export function guides(mod: string): Guide[] {
-	return [
+/** Texts are English, marked for translation; '{mod}' in a step is ⌘ or Ctrl+, put in where it is shown. */
+export const GUIDES: Guide[] = [
 		{
 			id: 'write',
-			title: 'Write a note',
-			summary: 'The editor, in five keys.',
+			title: msg('Write a note'),
+			summary: msg('The editor, in five keys.'),
 			steps: [
-				`Press ${mod}N (or the pencil at the top) for a new note. Type a title, then the text. There is no save button.`,
-				'Type / on an empty line for headings, lists, checkboxes, tables, code, diagrams and more.',
-				'Type [[ to link to another note. If it does not exist yet, the link creates it.',
-				'Type #tag to tag the note and @Name to mention a person.',
-				'Type //2026-12-24 for a date that shows up in your calendar.'
+				msg('Press {mod}N (or the pencil at the top) for a new note. Type a title, then the text. There is no save button.'),
+				msg('Type / on an empty line for headings, lists, checkboxes, tables, code, diagrams and more.'),
+				msg('Type [[ to link to another note. If it does not exist yet, the link creates it.'),
+				msg('Type #tag to tag the note and @Name to mention a person.'),
+				msg('Type //2026-12-24 for a date that shows up in your calendar.')
 			],
-			actions: [{ action: 'new-note', label: 'New note' }],
+			actions: [{ action: 'new-note', label: msg('New note') }],
 			doc: 'editor.md'
 		},
 		{
 			id: 'capture',
-			title: 'Capture a thought fast',
-			summary: 'For when you have ten seconds.',
+			title: msg('Capture a thought fast'),
+			summary: msg('For when you have ten seconds.'),
 			steps: [
-				'On the home screen, type into “Capture a thought…” and press Enter. It is saved as a note; sort it later.',
-				'Or press Voice memo and talk. Kurumi transcribes it and gives it a title.',
-				`${mod}D opens today's daily note: one page per day for whatever comes up.`,
-				'On a phone with Kurumi installed, share text, links or photos to Kurumi from any app (Android), or use the Home Screen icon.'
+				msg('On the home screen, type into “Capture a thought…” and press Enter. It is saved as a note; sort it later.'),
+				msg('Or press Voice memo and talk. Kurumi transcribes it and gives it a title.'),
+				msg('{mod}D opens today\'s daily note: one page per day for whatever comes up.'),
+				msg('On a phone with Kurumi installed, share text, links or photos to Kurumi from any app (Android), or use the Home Screen icon.')
 			],
 			actions: [
-				{ action: 'voice', label: 'Record a voice memo' },
+				{ action: 'voice', label: msg('Record a voice memo') },
 				{ action: 'daily', label: "Today's note" }
 			],
 			doc: 'capture.md'
 		},
 		{
 			id: 'devices',
-			title: 'Phone and laptop together',
-			summary: 'Write on one, read on the other. About two minutes, once.',
+			title: msg('Phone and laptop together'),
+			summary: msg('Write on one, read on the other. About two minutes, once.'),
 			steps: [
-				'On your computer: Settings → Sync. Pick a method; the Kurumi server is the easiest (free, on your own Cloudflare account).',
-				'On your phone: open Kurumi in the browser and add it to the Home Screen (Share → Add to Home Screen on iPhone, menu → Install app on Android). Open it from there.',
-				'On the computer: Settings → Sync → Add a device. It shows a code.',
-				'On the phone: Connect to another device (on the welcome screen or in Settings → Sync), and scan the code.',
-				'That is all. From then on both sync by themselves: when you open Kurumi, a moment after you write, and when you put it away.'
+				msg('On your computer: Settings → Sync. Pick a method; the Kurumi server is the easiest (free, on your own Cloudflare account).'),
+				msg('On your phone: open Kurumi in the browser and add it to the Home Screen (Share → Add to Home Screen on iPhone, menu → Install app on Android). Open it from there.'),
+				msg('On the computer: Settings → Sync → Add a device. It shows a code.'),
+				msg('On the phone: Connect to another device (on the welcome screen or in Settings → Sync), and scan the code.'),
+				msg('That is all. From then on both sync by themselves: when you open Kurumi, a moment after you write, and when you put it away.')
 			],
 			actions: [
-				{ action: 'add-device', label: 'Add a device' },
-				{ action: 'connect-device', label: 'Connect this device' }
+				{ action: 'add-device', label: msg('Add a device') },
+				{ action: 'connect-device', label: msg('Connect this device') }
 			],
 			doc: 'sync.md'
 		},
 		{
 			id: 'find',
-			title: 'Find things again',
-			summary: 'Search, ask, or follow the links.',
+			title: msg('Find things again'),
+			summary: msg('Search, ask, or follow the links.'),
 			steps: [
-				`${mod}K searches every note, and also runs commands: type “new”, “export”, “settings”…`,
-				'Ask Kurumi (home screen) answers a question from your notes and shows which notes it used.',
-				'References lists every tag, person, date and link. A person or tag opens everything that mentions it.',
-				'The graph shows how notes link to each other; Read mode shows them like a blog.'
+				msg('{mod}K searches every note, and also runs commands: type “new”, “export”, “settings”…'),
+				msg('Ask Kurumi (home screen) answers a question from your notes and shows which notes it used.'),
+				msg('References lists every tag, person, date and link. A person or tag opens everything that mentions it.'),
+				msg('The graph shows how notes link to each other; Read mode shows them like a blog.')
 			],
-			actions: [{ action: 'search', label: 'Open search' }],
+			actions: [{ action: 'search', label: msg('Open search') }],
 			doc: 'organize-and-recall.md'
 		},
 		{
 			id: 'meetings',
-			title: 'Meetings and to-dos',
-			summary: 'Record once, get the summary and the follow-ups.',
+			title: msg('Meetings and to-dos'),
+			summary: msg('Record once, get the summary and the follow-ups.'),
 			steps: [
-				'Press Meeting on the home screen and record (microphone, a browser tab, or both).',
-				'When you stop, Kurumi writes the transcript, a summary, decisions and open questions.',
-				'Things people agreed to do become To-dos. Reminders and email drafts wait under Proposals and Drafts for your OK: nothing is sent or scheduled by itself.',
+				msg('Press Meeting on the home screen and record (microphone, a browser tab, or both).'),
+				msg('When you stop, Kurumi writes the transcript, a summary, decisions and open questions.'),
+				msg('Things people agreed to do become To-dos. Reminders and email drafts wait under Proposals and Drafts for your OK: nothing is sent or scheduled by itself.'),
 				'Checkboxes you type in any note (- [ ]) show up under To-dos as well.'
 			],
-			actions: [{ action: 'meeting', label: 'Record a meeting' }],
+			actions: [{ action: 'meeting', label: msg('Record a meeting') }],
 			doc: 'work.md'
 		},
 		{
 			id: 'safe',
-			title: 'Where your notes live',
-			summary: 'On your device. Here is how to keep them safe.',
+			title: msg('Where your notes live'),
+			summary: msg('On your device. Here is how to keep them safe.'),
 			steps: [
-				'Notes are stored in this browser on this device, and work offline. There is no Kurumi account and no Kurumi cloud.',
-				'Clearing the browser’s site data removes them, and some browsers do that by themselves: DuckDuckGo’s fire button, private windows, Safari for sites left unopened for a week. Add Kurumi to the Home Screen, and sync to storage you own or export a backup now and then.',
-				'Settings → Data exports everything as plain Markdown or as one backup file, and imports from Notion, Obsidian and others.',
-				'With sync on, you can add a passphrase so the synced copy is encrypted before it leaves the device.'
+				msg('Notes are stored in this browser on this device, and work offline. There is no Kurumi account and no Kurumi cloud.'),
+				msg('Clearing the browser’s site data removes them, and some browsers do that by themselves: DuckDuckGo’s fire button, private windows, Safari for sites left unopened for a week. Add Kurumi to the Home Screen, and sync to storage you own or export a backup now and then.'),
+				msg('Settings → Data exports everything as plain Markdown or as one backup file, and imports from Notion, Obsidian and others.'),
+				msg('With sync on, you can add a passphrase so the synced copy is encrypted before it leaves the device.')
 			],
-			actions: [{ action: 'export', label: 'Backup and export' }],
+			actions: [{ action: 'export', label: msg('Backup and export') }],
 			doc: 'privacy-security.md'
 		},
 		{
 			id: 'ai',
-			title: 'AI, if you want it',
-			summary: 'Everything above works without it.',
+			title: msg('AI, if you want it'),
+			summary: msg('Everything above works without it.'),
 			steps: [
-				'Transcription, summaries and search by meaning can run on your device: Settings → Local AI downloads the models once.',
-				'For better quality, add an API key under Settings → AI assistant. Then only what a task needs is sent to that provider.',
-				'Kurumi proposes; you approve. It never sends an email or changes a calendar on its own.'
+				msg('Transcription, summaries and search by meaning can run on your device: Settings → Local AI downloads the models once.'),
+				msg('For better quality, add an API key under Settings → AI assistant. Then only what a task needs is sent to that provider.'),
+				msg('Kurumi proposes; you approve. It never sends an email or changes a calendar on its own.')
 			],
-			actions: [{ action: 'ai', label: 'AI settings' }],
+			actions: [{ action: 'ai', label: msg('AI settings') }],
 			doc: 'ai.md'
 		}
 	];
-}

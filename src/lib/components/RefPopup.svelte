@@ -7,6 +7,7 @@
 		getMemoryObjectsByTag
 	} from '$lib/db';
 	import { X, User, Calendar, Hash, Mail, Phone, Building, Briefcase, MapPin, Clock, Users, NotebookText, ArrowRight } from 'lucide-svelte';
+import { t } from '$lib/i18n';
 
 	interface Props {
 		type: 'person' | 'date' | 'tag';
@@ -98,7 +99,7 @@
 		<span class="header-title">
 			{#if type === 'person'}@{value}{:else if type === 'date'}{formatDate(value)}{:else}#{value}{/if}
 		</span>
-		<button class="k-icon-btn" onclick={onClose} aria-label="Close" title="Close">
+		<button class="k-icon-btn" onclick={onClose} aria-label={$t('Close')} title={$t('Close')}>
 			<X class="h-3.5 w-3.5" />
 		</button>
 	</div>
@@ -142,7 +143,7 @@
 				</div>
 			{/if}
 		{:else if type === 'person'}
-			<p class="empty-note">No profile created yet</p>
+			<p class="empty-note">{$t('No profile created yet')}</p>
 		{/if}
 
 		{#if type === 'date' && events.length > 0}
@@ -174,17 +175,17 @@
 				{/each}
 			</div>
 		{:else if type === 'date'}
-			<p class="empty-note">No events on this date</p>
+			<p class="empty-note">{$t('No events on this date')}</p>
 		{/if}
 
 		{#if relatedNotes.length > 0}
 			<div class="k-menu-label">
-				{relatedNotes.length} {relatedNotes.length === 1 ? 'note' : 'notes'}
+				{$t.n(relatedNotes.length, '{n} note', '{n} notes')}
 			</div>
 			{#each relatedNotes.slice(0, 5) as note (note.id)}
 				<button class="k-menu-item" onclick={() => handleNoteClick(note.id)}>
 					<NotebookText class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
-					<span class="truncate">{note.title || 'Untitled'}</span>
+					<span class="truncate">{note.title || $t('Untitled')}</span>
 				</button>
 			{/each}
 		{/if}
@@ -192,7 +193,7 @@
 
 	<div class="popup-footer">
 		<button class="k-menu-item view-all" onclick={handleViewAll}>
-			<span class="flex-1">View all</span>
+			<span class="flex-1">{$t('View all')}</span>
 			<ArrowRight class="h-3.5 w-3.5" />
 		</button>
 	</div>

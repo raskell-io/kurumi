@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { t } from '$lib/i18n';
 	import { search } from '$lib/search';
 	import { ArrowLeft, BookOpen, Search, NotebookText, Pencil, PenSquare } from 'lucide-svelte';
 
@@ -83,15 +84,15 @@
 
 <svelte:window onkeydown={handleGlobalKeydown} />
 
-<nav class="read-nav" aria-label="Read mode">
-	<button class="k-icon-btn" onclick={goBack} title="Back" aria-label="Back">
+<nav class="read-nav" aria-label={$t('Read mode')}>
+	<button class="k-icon-btn" onclick={goBack} title={$t('Back')} aria-label={$t('Back')}>
 		<ArrowLeft class="h-4 w-4" />
 	</button>
 
 	<div class="crumbs">
-		<a href="/read" class="crumb crumb-root" title="All notes">
+		<a href="/read" class="crumb crumb-root" title={$t('All notes')}>
 			<BookOpen class="h-3.5 w-3.5 shrink-0" />
-			<span>Read</span>
+			<span>{$t('Read')}</span>
 		</a>
 		{#each trail as crumb (crumb.href)}
 			<span class="crumb-sep">/</span>
@@ -99,7 +100,7 @@
 		{/each}
 		{#if current}
 			<span class="crumb-sep">/</span>
-			<span class="crumb crumb-current" aria-current="page">{current || 'Untitled'}</span>
+			<span class="crumb crumb-current" aria-current="page">{current || $t('Untitled')}</span>
 		{/if}
 	</div>
 
@@ -110,8 +111,8 @@
 				bind:this={searchInputRef}
 				bind:value={searchQuery}
 				type="text"
-				placeholder="Search notes"
-				aria-label="Search notes"
+				placeholder={$t('Search notes')}
+				aria-label={$t('Search notes')}
 				class="search-input"
 				onfocus={handleSearchFocus}
 				onblur={handleSearchBlur}
@@ -131,7 +132,7 @@
 							onclick={() => { searchOpen = false; searchQuery = ''; }}
 						>
 							<NotebookText class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
-							<span class="truncate">{result.title || 'Untitled'}</span>
+							<span class="truncate">{result.title || $t('Untitled')}</span>
 						</a>
 					{/each}
 				</div>
@@ -141,12 +142,12 @@
 
 	<!-- Edit link: note-specific when viewing a note, general when not -->
 	{#if noteId}
-		<a href="/memory/{noteId}" class="k-btn k-btn-sm edit-btn" title="Edit this note">
+		<a href="/memory/{noteId}" class="k-btn k-btn-sm edit-btn" title={$t('Edit this note')}>
 			<Pencil class="h-3.5 w-3.5" />
-			Edit
+			{$t('Edit')}
 		</a>
 	{:else}
-		<a href="/?sidebar=open" class="k-icon-btn" title="Back to editor" aria-label="Back to editor">
+		<a href="/?sidebar=open" class="k-icon-btn" title={$t('Back to editor')} aria-label={$t('Back to editor')}>
 			<PenSquare class="h-4 w-4" />
 		</a>
 	{/if}

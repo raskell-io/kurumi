@@ -2,6 +2,7 @@
 	import { getAllPeople } from '$lib/db';
 	import { User, UserPlus } from 'lucide-svelte';
 	import { placePopup } from '$lib/editor/datePeopleAutocomplete';
+	import { t } from '$lib/i18n';
 
 	interface Props {
 		position: { x: number; y: number; top?: number };
@@ -103,10 +104,10 @@
 	bind:offsetWidth={popupWidth}
 	bind:offsetHeight={popupHeight}
 	role="listbox"
-	aria-label="Mention a person"
+	aria-label={$t('Mention a person')}
 >
 	<div class="header">
-		<span>Mention</span>
+		<span>{$t('Mention')}</span>
 		{#if query.trim()}
 			<span class="query">· {query}</span>
 		{/if}
@@ -115,7 +116,7 @@
 	<div class="results">
 		{#if options.length === 0}
 			<div class="empty">
-				<span>No people yet. Type a name to add.</span>
+				<span>{$t('No people yet. Type a name to add.')}</span>
 			</div>
 		{:else}
 			{#each options as option, i (option.value + option.isNew)}
@@ -134,8 +135,8 @@
 				>
 					{#if option.isNew}
 						<UserPlus class="h-4 w-4 shrink-0 text-[var(--color-accent)]" />
-						<span class="item-name">Add @{option.value}</span>
-						<span class="new-badge">New</span>
+						<span class="item-name">{$t('Add @{name}', { name: option.value })}</span>
+						<span class="new-badge">{$t('New')}</span>
 					{:else}
 						<User class="h-4 w-4 shrink-0 text-[var(--color-ref-person)]" />
 						<span class="item-name">@{option.value}</span>
@@ -147,9 +148,9 @@
 	</div>
 
 	<div class="footer">
-		<span><kbd>↑↓</kbd> navigate</span>
-		<span><kbd>↵</kbd> select</span>
-		<span><kbd>esc</kbd> dismiss</span>
+		<span><kbd>↑↓</kbd> {$t('navigate')}</span>
+		<span><kbd>↵</kbd> {$t('select')}</span>
+		<span><kbd>esc</kbd> {$t('dismiss')}</span>
 	</div>
 </div>
 

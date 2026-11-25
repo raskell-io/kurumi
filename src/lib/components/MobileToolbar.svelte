@@ -6,6 +6,7 @@
 	import { undoCommand, redoCommand } from '@milkdown/kit/plugin/history';
 	import { turnInto, blockKindAt, type BlockKind } from '$lib/editor/blocks';
 	import { onMount } from 'svelte';
+	import { t } from '$lib/i18n';
 	import {
 		Bold,
 		Italic,
@@ -68,21 +69,21 @@
 	class="mobile-toolbar"
 	style="bottom: {bottom}px"
 	role="toolbar"
-	aria-label="Formatting"
+	aria-label={$t('Formatting')}
 	tabindex="-1"
 	onmousedown={(e) => e.preventDefault()}
 >
-	<button aria-label="Bold" onclick={() => run(command(toggleStrongCommand.key))}><Bold class="h-[18px] w-[18px]" /></button>
-	<button aria-label="Italic" onclick={() => run(command(toggleEmphasisCommand.key))}><Italic class="h-[18px] w-[18px]" /></button>
-	<button aria-label="Heading" onclick={() => run(() => toggleBlock('h2'))}><Heading2 class="h-[18px] w-[18px]" /></button>
-	<button aria-label="Bulleted list" onclick={() => run(() => toggleBlock('bullet'))}><List class="h-[18px] w-[18px]" /></button>
-	<button aria-label="To-do" onclick={() => run(() => toggleBlock('task'))}><ListTodo class="h-[18px] w-[18px]" /></button>
-	<button aria-label="Quote" onclick={() => run(() => toggleBlock('quote'))}><Quote class="h-[18px] w-[18px]" /></button>
-	<button aria-label="Link to note" onclick={() => run(insert('[['))}><Brackets class="h-[18px] w-[18px]" /></button>
-	<button aria-label="Undo" onclick={() => run(command(undoCommand.key))}><Undo2 class="h-[18px] w-[18px]" /></button>
-	<button aria-label="Redo" onclick={() => run(command(redoCommand.key))}><Redo2 class="h-[18px] w-[18px]" /></button>
+	<button aria-label={$t('Bold')} onclick={() => run(command(toggleStrongCommand.key))}><Bold class="h-[18px] w-[18px]" /></button>
+	<button aria-label={$t('Italic')} onclick={() => run(command(toggleEmphasisCommand.key))}><Italic class="h-[18px] w-[18px]" /></button>
+	<button aria-label={$t('Heading')} onclick={() => run(() => toggleBlock('h2'))}><Heading2 class="h-[18px] w-[18px]" /></button>
+	<button aria-label={$t('Bulleted list')} onclick={() => run(() => toggleBlock('bullet'))}><List class="h-[18px] w-[18px]" /></button>
+	<button aria-label={$t('To-do')} onclick={() => run(() => toggleBlock('task'))}><ListTodo class="h-[18px] w-[18px]" /></button>
+	<button aria-label={$t('Quote')} onclick={() => run(() => toggleBlock('quote'))}><Quote class="h-[18px] w-[18px]" /></button>
+	<button aria-label={$t('Link to note')} onclick={() => run(insert('[['))}><Brackets class="h-[18px] w-[18px]" /></button>
+	<button aria-label={$t('Undo')} onclick={() => run(command(undoCommand.key))}><Undo2 class="h-[18px] w-[18px]" /></button>
+	<button aria-label={$t('Redo')} onclick={() => run(command(redoCommand.key))}><Redo2 class="h-[18px] w-[18px]" /></button>
 	<button
-		aria-label="Hide keyboard"
+		aria-label={$t('Hide keyboard')}
 		onclick={() => editor.action((ctx) => (ctx.get(editorViewCtx).dom as HTMLElement).blur())}
 	>
 		<ChevronDown class="h-[18px] w-[18px]" />

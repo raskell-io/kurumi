@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { isLocked, unlock, lockEnabled, hasPinSet } from '$lib/stores/lock';
 	import { Lock, ShieldCheck } from 'lucide-svelte';
+	import { t, msg } from '$lib/i18n';
 
 	let pin = $state('');
 	let error = $state('');
@@ -16,12 +17,12 @@
 
 	async function handleSubmit() {
 		if (pin.length < 4) {
-			error = 'PIN must be at least 4 digits';
+			error = msg('PIN must be at least 4 digits');
 			return;
 		}
 		const ok = await unlock(pin);
 		if (!ok) {
-			error = 'Wrong PIN';
+			error = msg('Wrong PIN');
 			pin = '';
 			inputEl?.focus();
 		}
@@ -39,8 +40,8 @@
 			}}
 		>
 			<Lock class="mb-1 h-5 w-5 text-[var(--color-text-faint)]" />
-			<h2 id="lock-title" class="text-base font-semibold text-[var(--color-text)]">Kurumi is locked</h2>
-			<p class="text-sm text-[var(--color-text-muted)]">Enter your PIN to continue.</p>
+			<h2 id="lock-title" class="text-base font-semibold text-[var(--color-text)]">{$t('Kurumi is locked')}</h2>
+			<p class="text-sm text-[var(--color-text-muted)]">{$t('Enter your PIN to continue.')}</p>
 			<input
 				bind:this={inputEl}
 				bind:value={pin}
@@ -50,15 +51,15 @@
 				pattern="[0-9]*"
 				maxlength="8"
 				placeholder="••••"
-				aria-label="PIN"
+				aria-label={$t('PIN')}
 				aria-invalid={!!error}
 				class="k-input lock-input mt-3"
 				autocomplete="off"
 			/>
-			<p class="lock-error text-xs" role="alert">{error}</p>
+			<p class="lock-error text-xs" role="alert">{$t(error)}</p>
 			<button type="submit" class="k-btn k-btn-primary w-full">
 				<ShieldCheck class="h-4 w-4" />
-				Unlock
+				{$t('Unlock')}
 			</button>
 		</form>
 	</div>

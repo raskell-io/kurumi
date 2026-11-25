@@ -15,6 +15,7 @@
  */
 
 import { storeBlob, getBlob } from '$lib/db/blob-store';
+import { msg } from '$lib/i18n';
 
 const MAX_DIMENSION = 2048;
 const AVIF_QUALITY = 0.75;
@@ -60,7 +61,7 @@ function loadImage(source: Blob): Promise<HTMLImageElement> {
 		};
 		img.onerror = () => {
 			URL.revokeObjectURL(url);
-			reject(new Error('Failed to load image'));
+			reject(new Error(msg('Failed to load image')));
 		};
 		img.src = url;
 	});
@@ -87,7 +88,7 @@ async function convertImage(
 	canvas.width = width;
 	canvas.height = height;
 	const ctx = canvas.getContext('2d');
-	if (!ctx) throw new Error('Canvas 2D context unavailable');
+	if (!ctx) throw new Error(msg('Canvas 2D context unavailable'));
 	ctx.drawImage(img, 0, 0, width, height);
 
 	// Try AVIF first
@@ -112,7 +113,7 @@ async function convertImage(
 	const pngBlob = await new Promise<Blob | null>((resolve) =>
 		canvas.toBlob(resolve, 'image/png')
 	);
-	if (!pngBlob) throw new Error('Image conversion failed');
+	if (!pngBlob) throw new Error(msg('Image conversion failed'));
 	return { blob: pngBlob, mimeType: 'image/png' };
 }
 
@@ -142,7 +143,7 @@ const ICON_SIZE = 128;
 export async function imageToIconDataUrl(file: File | Blob): Promise<string> {
 	const img = await loadImage(file);
 	const side = Math.min(img.naturalWidth, img.naturalHeight);
-	if (!side) throw new Error('Image has no dimensions');
+	if (!side) throw new Error(msg('Image has no dimensions'));
 	const sx = (img.naturalWidth - side) / 2;
 	const sy = (img.naturalHeight - side) / 2;
 
@@ -150,7 +151,7 @@ export async function imageToIconDataUrl(file: File | Blob): Promise<string> {
 	canvas.width = ICON_SIZE;
 	canvas.height = ICON_SIZE;
 	const ctx = canvas.getContext('2d');
-	if (!ctx) throw new Error('Canvas 2D context unavailable');
+	if (!ctx) throw new Error(msg('Canvas 2D context unavailable'));
 	ctx.imageSmoothingQuality = 'high';
 	ctx.drawImage(img, sx, sy, side, side, 0, 0, ICON_SIZE, ICON_SIZE);
 

@@ -1,3 +1,4 @@
+import { msg } from '$lib/i18n';
 /**
  * Azure Blob Storage sync client.
  *
@@ -126,7 +127,7 @@ export async function azureBlobTest(
 		const url = `${base}/${config.container}${sas}&restype=container&comp=list&maxresults=1`;
 		const response = await fetch(url);
 		if (response.status === 403 || response.status === 401) {
-			return { success: false, error: 'SAS token invalid or expired' };
+			return { success: false, error: msg('SAS token invalid or expired') };
 		}
 		if (response.ok || response.status === 200) {
 			return { success: true };
@@ -135,7 +136,7 @@ export async function azureBlobTest(
 	} catch (err) {
 		return {
 			success: false,
-			error: err instanceof Error ? err.message : 'Connection failed'
+			error: err instanceof Error ? err.message : msg('Connection failed')
 		};
 	}
 }

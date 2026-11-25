@@ -2,15 +2,16 @@
 	import { formatDayLong } from '$lib/dates/format';
 	import { memoryObjects, actionItems, todayIso } from '$lib/db';
 	import { goto } from '$app/navigation';
+	import { t, locale, msg } from '$lib/i18n';
 	import { ChevronLeft, ChevronRight } from 'lucide-svelte';
 
 	let viewDate = $state(new Date());
 
 	let year = $derived(viewDate.getFullYear());
 	let month = $derived(viewDate.getMonth());
-	let monthName = $derived(viewDate.toLocaleDateString('en-US', { month: 'long' }));
+	let monthName = $derived(viewDate.toLocaleDateString($locale, { month: 'long' }));
 
-	const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+	const DAYS = [msg('Mon'), msg('Tue'), msg('Wed'), msg('Thu'), msg('Fri'), msg('Sat'), msg('Sun')];
 
 	interface DayCell {
 		date: number;
@@ -113,23 +114,19 @@
 		goto(`/daily/${iso}`);
 	}
 
-	function plural(n: number, word: string): string {
-		return `${n} ${word}${n === 1 ? '' : 's'}`;
-	}
-
 	function cellLabel(cell: DayCell): string {
 		const date = formatDayLong(cell.iso);
 		const parts = [date];
-		if (cell.notes) parts.push(plural(cell.notes, 'note'));
-		if (cell.voiceMemos) parts.push(plural(cell.voiceMemos, 'voice memo'));
-		if (cell.meetings) parts.push(plural(cell.meetings, 'meeting'));
-		if (cell.actionsDue) parts.push(`${plural(cell.actionsDue, 'action')} due`);
+		if (cell.notes) parts.push($t.n(cell.notes, '{n} note', '{n} notes'));
+		if (cell.voiceMemos) parts.push($t.n(cell.voiceMemos, '{n} voice memo', '{n} voice memos'));
+		if (cell.meetings) parts.push($t.n(cell.meetings, '{n} meeting', '{n} meetings'));
+		if (cell.actionsDue) parts.push($t.n(cell.actionsDue, '{n} action due', '{n} actions due'));
 		return parts.join(', ');
 	}
 </script>
 
 <svelte:head>
-	<title>Calendar - Kurumi</title>
+	<title>{$t('Calendar')} - Kurumi</title>
 </svelte:head>
 
 <div class="h-full overflow-y-auto">
@@ -139,11 +136,11 @@
 				{monthName} <span class="cal-year">{year}</span>
 			</h1>
 			<div class="cal-nav">
-				<button class="k-btn k-btn-sm" onclick={goToday}>Today</button>
-				<button class="k-icon-btn" onclick={prevMonth} aria-label="Previous month" title="Previous month">
+				<button class="k-btn k-btn-sm" onclick={goToday}>{$t('Today')}</button>
+				<button class="k-icon-btn" onclick={prevMonth} aria-label={$t('Previous month')} title={$t('Previous month')}>
 					<ChevronLeft class="h-4 w-4" />
 				</button>
-				<button class="k-icon-btn" onclick={nextMonth} aria-label="Next month" title="Next month">
+				<button class="k-icon-btn" onclick={nextMonth} aria-label={$t('Next month')} title={$t('Next month')}>
 					<ChevronRight class="h-4 w-4" />
 				</button>
 			</div>
@@ -151,7 +148,7 @@
 
 		<div class="cal-weekdays" aria-hidden="true">
 			{#each DAYS as day}
-				<div>{day}</div>
+				<div>{$t(day)}</div>
 			{/each}
 		</div>
 
@@ -171,25 +168,25 @@
 						{#if cell.meetings > 0}
 							<span class="pill">
 								<span class="pill-dot"></span>
-								<span class="pill-label">{plural(cell.meetings, 'meeting')}</span>
+								<span class="pill-label">{$t.n(cell.meetings, '{n} meeting', '{n} meetings')}</span>
 							</span>
 						{/if}
 						{#if cell.voiceMemos > 0}
 							<span class="pill">
 								<span class="pill-dot"></span>
-								<span class="pill-label">{plural(cell.voiceMemos, 'memo')}</span>
+								<span class="pill-label">{$t.n(cell.voiceMemos, '{n} memo', '{n} memos')}</span>
 							</span>
 						{/if}
 						{#if cell.notes > 0}
 							<span class="pill">
 								<span class="pill-dot"></span>
-								<span class="pill-label">{plural(cell.notes, 'note')}</span>
+								<span class="pill-label">{$t.n(cell.notes, '{n} note', '{n} notes')}</span>
 							</span>
 						{/if}
 						{#if cell.actionsDue > 0}
 							<span class="pill pill-due">
 								<span class="pill-dot"></span>
-								<span class="pill-label">{cell.actionsDue} due</span>
+								<span class="pill-label">{$t('{n} due', { n: cell.actionsDue })}</span>
 							</span>
 						{/if}
 					</span>
@@ -198,8 +195,8 @@
 		</div>
 
 		<div class="cal-legend">
-			<span class="legend-item"><span class="pill-dot"></span> Notes, memos &amp; meetings</span>
-			<span class="legend-item pill-due"><span class="pill-dot"></span> To-dos due</span>
+			<span class="legend-item"><span class="pill-dot"></span> {$t('Notes, memos & meetings')}</span>
+			<span class="legend-item pill-due"><span class="pill-dot"></span> {$t('To-dos due')}</span>
 		</div>
 	</div>
 </div>

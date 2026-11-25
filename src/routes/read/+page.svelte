@@ -8,6 +8,7 @@
 		currentVault
 	} from '$lib/db';
 	import ReadNav from '$lib/components/ReadNav.svelte';
+	import { t, msg } from '$lib/i18n';
 	import NoteCard from '$lib/components/NoteCard.svelte';
 	import { NotebookText, Folder, ChevronRight, Search, X, ArrowDownWideNarrow, ArrowUpRight, Check, SearchX, Highlighter } from 'lucide-svelte';
 
@@ -21,9 +22,9 @@
 	let sortDropdownOpen = $state(false);
 
 	const sortOptions: { value: SortOption; label: string }[] = [
-		{ value: 'recent', label: 'Most recent' },
-		{ value: 'oldest', label: 'Oldest first' },
-		{ value: 'alphabetical', label: 'Alphabetical' },
+		{ value: 'recent', label: msg('Most recent') },
+		{ value: 'oldest', label: msg('Oldest first') },
+		{ value: 'alphabetical', label: msg('Alphabetical') },
 	];
 
 	function toggleSortDropdown() {
@@ -141,7 +142,7 @@
 />
 
 <svelte:head>
-	<title>Kurumi - Read</title>
+	<title>{$t('Kurumi - Read')}</title>
 </svelte:head>
 
 <ReadNav showSearch={false} />
@@ -149,23 +150,23 @@
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">{$currentVault?.name || 'Notes'}</h1>
+			<h1 class="k-page-title">{$currentVault?.name || $t('Notes')}</h1>
 			<p class="k-page-subtitle">
-				{$memoryObjects.length} note{$memoryObjects.length === 1 ? '' : 's'} ·
-				{$folders.length} folder{$folders.length === 1 ? '' : 's'} ·
-				{allTags.length} tag{allTags.length === 1 ? '' : 's'}
+				{$t.n($memoryObjects.length, '{n} note', '{n} notes')} ·
+				{$t.n($folders.length, '{n} folder', '{n} folders')} ·
+				{$t.n(allTags.length, '{n} tag', '{n} tags')}
 			</p>
 		</div>
-		<a href="/read/highlights" class="k-btn k-btn-sm" title="Every highlighted passage, to review">
-			<Highlighter class="h-3.5 w-3.5" /> Highlights
+		<a href="/read/highlights" class="k-btn k-btn-sm" title={$t('Every highlighted passage, to review')}>
+			<Highlighter class="h-3.5 w-3.5" /> {$t('Highlights')}
 		</a>
 	</header>
 
 	<!-- Controls -->
 	<div class="controls">
-		<div class="k-segmented" role="group" aria-label="View">
-			<button aria-pressed={viewBy === 'all'} onclick={() => (viewBy = 'all')}>All notes</button>
-			<button aria-pressed={viewBy === 'folders'} onclick={() => (viewBy = 'folders')}>By folder</button>
+		<div class="k-segmented" role="group" aria-label={$t('View')}>
+			<button aria-pressed={viewBy === 'all'} onclick={() => (viewBy = 'all')}>{$t('All notes')}</button>
+			<button aria-pressed={viewBy === 'folders'} onclick={() => (viewBy = 'folders')}>{$t('By folder')}</button>
 		</div>
 
 		<div class="filter">
@@ -174,13 +175,13 @@
 				bind:this={filterInput}
 				type="text"
 				bind:value={searchQuery}
-				placeholder="Filter notes"
-				aria-label="Filter notes"
+				placeholder={$t('Filter notes')}
+				aria-label={$t('Filter notes')}
 				class="k-input filter-input"
 				onkeydown={(e) => e.key === 'Escape' && clearSearch()}
 			/>
 			{#if searchQuery}
-				<button class="k-icon-btn filter-clear" onclick={clearSearch} aria-label="Clear filter">
+				<button class="k-icon-btn filter-clear" onclick={clearSearch} aria-label={$t('Clear filter')}>
 					<X class="h-3.5 w-3.5" />
 				</button>
 			{/if}
@@ -191,8 +192,8 @@
 				class="k-icon-btn"
 				class:bg-[var(--color-hover)]={sortDropdownOpen}
 				onclick={toggleSortDropdown}
-				aria-label="Sort order"
-				title="Sort order"
+				aria-label={$t('Sort order')}
+				title={$t('Sort order')}
 				aria-haspopup="menu"
 				aria-expanded={sortDropdownOpen}
 			>
@@ -200,7 +201,7 @@
 			</button>
 			{#if sortDropdownOpen}
 				<div class="k-menu sort-menu" role="menu">
-					<div class="k-menu-label">Sort by</div>
+					<div class="k-menu-label">{$t('Sort by')}</div>
 					{#each sortOptions as option (option.value)}
 						<button
 							class="k-menu-item"
@@ -208,7 +209,7 @@
 							aria-checked={sortBy === option.value}
 							onclick={() => selectSort(option.value)}
 						>
-							<span class="flex-1">{option.label}</span>
+							<span class="flex-1">{$t(option.label)}</span>
 							{#if sortBy === option.value}
 								<Check class="h-3.5 w-3.5 text-[var(--color-accent)]" />
 							{/if}
@@ -228,7 +229,7 @@
 				</a>
 			{/each}
 			{#if allTags.length > 15}
-				<a href="/references?tab=tags" class="tag-link">+{allTags.length - 15} more</a>
+				<a href="/references?tab=tags" class="tag-link">{$t('+{n} more', { n: allTags.length - 15 })}</a>
 			{/if}
 		</div>
 	{/if}
@@ -239,16 +240,16 @@
 			{#if searchQuery.trim()}
 				<div class="k-empty">
 					<SearchX />
-					<p class="k-empty-title">No matches</p>
-					<p>No notes match “{searchQuery}”.</p>
-					<button class="k-btn mt-2" onclick={clearSearch}>Clear filter</button>
+					<p class="k-empty-title">{$t('No matches')}</p>
+					<p>{$t('No notes match “{query}”.', { query: searchQuery })}</p>
+					<button class="k-btn mt-2" onclick={clearSearch}>{$t('Clear filter')}</button>
 				</div>
 			{:else}
 				<div class="k-empty">
 					<NotebookText />
-					<p class="k-empty-title">Nothing to read yet</p>
-					<p>Notes you write show up here as a quiet reading list.</p>
-					<a href="/" class="k-btn mt-2">Go to editor</a>
+					<p class="k-empty-title">{$t('Nothing to read yet')}</p>
+					<p>{$t('Notes you write show up here as a quiet reading list.')}</p>
+					<a href="/" class="k-btn mt-2">{$t('Go to editor')}</a>
 				</div>
 			{/if}
 		{:else}
@@ -279,7 +280,7 @@
 								<span class="folder-name">{folder.name}</span>
 								<span class="folder-count">{folderMemories.length}</span>
 							</button>
-							<a href="/read/folder/{folder.id}" class="k-icon-btn folder-open" title="Open folder" aria-label="Open {folder.name}">
+							<a href="/read/folder/{folder.id}" class="k-icon-btn folder-open" title={$t('Open folder')} aria-label={$t('Open {name}', { name: folder.name })}>
 								<ArrowUpRight class="h-4 w-4" />
 							</a>
 						</div>
@@ -293,7 +294,7 @@
 									</a>
 								{/each}
 								{#if folderMemories.length === 0 && subfolders.length === 0}
-									<p class="empty-folder">Empty folder</p>
+									<p class="empty-folder">{$t('Empty folder')}</p>
 								{:else}
 									<div class="note-list">
 										{#each folderMemories as memory (memory.id)}
@@ -311,7 +312,7 @@
 		<!-- Unfiled Notes -->
 		{#if filteredRootMemories.length > 0}
 			<h2 class="k-section-title">
-				Unfiled
+				{$t('Unfiled')}
 				<span class="font-normal">{filteredRootMemories.length}</span>
 			</h2>
 			<div class="note-list">
@@ -324,9 +325,9 @@
 		{#if rootFolders.length === 0 && rootMemories.length === 0}
 			<div class="k-empty">
 				<NotebookText />
-				<p class="k-empty-title">Nothing to read yet</p>
-				<p>Notes you write show up here as a quiet reading list.</p>
-				<a href="/" class="k-btn mt-2">Go to editor</a>
+				<p class="k-empty-title">{$t('Nothing to read yet')}</p>
+				<p>{$t('Notes you write show up here as a quiet reading list.')}</p>
+				<a href="/" class="k-btn mt-2">{$t('Go to editor')}</a>
 			</div>
 		{/if}
 	{/if}

@@ -6,6 +6,7 @@
 	 * editor's own headings, so it follows typing, folds and every kind of
 	 * note, and stores nothing. Wide windows only; the note's menu hides it.
 	 */
+	import { t } from '$lib/i18n';
 	import { onDestroy } from 'svelte';
 	import { motionMs } from '$lib/motion';
 
@@ -84,7 +85,7 @@
 </script>
 
 {#if headings.length >= minimum}
-	<nav class="note-outline" aria-label="Outline">
+	<nav class="note-outline" aria-label={$t('Outline')}>
 		<ol>
 			{#each headings as entry, i (i)}
 				<li style="--depth: {Math.min(entry.level - minLevel, 3)}">

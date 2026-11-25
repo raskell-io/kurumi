@@ -15,6 +15,7 @@
 	import { goto } from '$app/navigation';
 	import { Camera, Check, Copy, Loader2, Share2, Smartphone, X } from 'lucide-svelte';
 	import { portal } from '$lib/actions/portal';
+	import { t } from '$lib/i18n';
 	import { allMemoryObjects, syncEncrypted } from '$lib/db';
 	import { drawQr, readQrFromVideo, type QrDrawing } from '$lib/qr';
 	import { getSyncMethod } from '$lib/sync';
@@ -25,7 +26,7 @@
 		firstSync,
 		isInstalled,
 		isIOS,
-		linkForThisDevice,
+		linkForNewDevice,
 		pairingNeedsConfirmation,
 		pendingPairing,
 		type ConnectResult
@@ -37,7 +38,9 @@
 	// ------------------------------------------------------------ add
 
 	// The layout remounts the dialog when the mode changes, so reading it once is right.
-	const link = untrack(() => mode) === 'add' ? linkForThisDevice() : null;
+	// Made when the dialog opens: with a Kurumi server, a key of the new device's own.
+	let link = $state<string | null>(null);
+	let preparing = $state(untrack(() => mode) === 'add');
 	const appAddress = appOrigin().replace(/^https?:\/\//, '');
 	const localOnly = getSyncMethod() === 'local-fs';
 	const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -111,7 +114,7 @@
 			if (!stream) return;
 			const found = text ? parsePairingInput(text) : null;
 			if (found) return use(found);
-			if (text) scanHint = "That code isn't from Kurumi. Scan the one under Add a device.";
+			if (text) scanHint = $t("That code isn't from Kurumi. Scan the one under Add a device.");
 			scan();
 		}, 200);
 	}
@@ -120,7 +123,7 @@
 		e.preventDefault();
 		const found = parsePairingInput(pasted);
 		if (found) use(found);
-		else pasteError = "That isn't a pairing link. Copy it again from the device that already syncs.";
+		else pasteError = $t("That isn't a pairing link. Copy it again from the device that already syncs.");
 	}
 
 	function use(found: Pairing) {
@@ -143,7 +146,7 @@
 			passphraseError = step === 'locked' ? (result.error ?? null) : null;
 			step = 'locked';
 		} else {
-			failure = result.error ?? 'Sync failed';
+			failure = result.error ?? $t('Sync failed');
 			step = 'failed';
 		}
 	}
@@ -181,7 +184,11 @@
 
 	onMount(() => {
 		if (mode === 'add') {
-			if (link) drawQr(link).then((drawing) => (qr = drawing));
+			void linkForNewDevice().then(async (made) => {
+				link = made;
+				preparing = false;
+				if (made) qr = await drawQr(made);
+			});
 			return;
 		}
 		// A link opened from outside the app.
@@ -213,16 +220,16 @@
 		role="dialog"
 		aria-modal="true"
 		tabindex="-1"
-		aria-label={mode === 'add' ? 'Add a device' : 'Connect to another device'}
+		aria-label={mode === 'add' ? $t('Add a device') : $t('Connect to another device')}
 		onclick={(e) => e.stopPropagation()}
 	>
 		<header class="flex items-center gap-2">
 			<Smartphone class="h-4 w-4 text-[var(--color-text-muted)]" />
 			<h2 class="flex-1 text-base font-semibold text-[var(--color-text)]">
-				{mode === 'add' ? 'Add a device' : 'Connect to another device'}
+				{mode === 'add' ? $t('Add a device') : $t('Connect to another device')}
 			</h2>
 			{#if step !== 'connecting'}
-				<button class="k-btn k-btn-ghost k-btn-sm" onclick={onClose} aria-label="Close"><X class="h-4 w-4" /></button>
+				<button class="k-btn k-btn-ghost k-btn-sm" onclick={onClose} aria-label={$t('Close')}><X class="h-4 w-4" /></button>
 			{/if}
 		</header>
 
@@ -238,49 +245,46 @@
 					{/if}
 				</div>
 				<ol class="steps">
-					<li>On the other device, open <strong>{appAddress}</strong>. On a phone, add it to the Home Screen and open it from there.</li>
-					<li>Choose <strong>Connect to another device</strong>: on the welcome screen, or in Settings → Sync.</li>
-					<li>Scan this code.</li>
+					<li>{@html $t.html('On the other device, open <strong>{appAddress}</strong>. On a phone, add it to the Home Screen and open it from there.', { appAddress })}</li>
+					<li>{@html $t.html('Choose <strong>Connect to another device</strong>: on the welcome screen, or in Settings → Sync.')}</li>
+					<li>{$t('Scan this code.')}</li>
 				</ol>
 				{#if $syncEncrypted}
 					<p class="text-xs text-[var(--color-text-muted)]">
-						Your notes are encrypted: the other device will also ask for your sync passphrase. It isn't in the code.
+						{$t("Your notes are encrypted: the other device will also ask for your sync passphrase. It isn't in the code.")}
 					</p>
 				{/if}
 				<div class="grid gap-1.5">
 					<p class="text-xs text-[var(--color-text-muted)]">
-						Or send yourself the link and open it there. The code and the link work like a key to your notes: keep
-						them to yourself.
+						{$t('Or send yourself the link and open it there. The code and the link work like a key to your notes: keep them to yourself.')}
 					</p>
 					<div class="flex gap-1.5">
-						<input class="k-input !h-8 min-w-0 font-mono !text-xs" readonly value={link} aria-label="Pairing link" onfocus={(e) => e.currentTarget.select()} />
+						<input class="k-input !h-8 min-w-0 font-mono !text-xs" readonly value={link} aria-label={$t('Pairing link')} onfocus={(e) => e.currentTarget.select()} />
 						<button class="k-btn k-btn-sm shrink-0" onclick={copyLink}>
-							{#if copied}<Check class="h-3.5 w-3.5" />Copied{:else}<Copy class="h-3.5 w-3.5" />Copy{/if}
+							{#if copied}<Check class="h-3.5 w-3.5" />{$t('Copied')}{:else}<Copy class="h-3.5 w-3.5" />{$t('Copy')}{/if}
 						</button>
 						{#if canShare}
-							<button class="k-btn k-btn-sm shrink-0" onclick={shareLink} aria-label="Share link"><Share2 class="h-3.5 w-3.5" /></button>
+							<button class="k-btn k-btn-sm shrink-0" onclick={shareLink} aria-label={$t('Share link')}><Share2 class="h-3.5 w-3.5" /></button>
 						{/if}
 					</div>
 				</div>
+			{:else if preparing}
+				<p class="flex items-center gap-2 text-sm text-[var(--color-text-muted)]" role="status"><Loader2 class="h-4 w-4 animate-spin" />{$t('Preparing a code for the new device…')}</p>
 			{:else}
 				<p class="text-sm text-[var(--color-text-muted)]">
 					{#if localOnly}
-						This device syncs with a folder on this computer, which a phone can't reach. To use Kurumi on your
-						phone too, switch to the <strong>Kurumi server</strong> (free, about two minutes) or another online
-						method; the folder can stay on as an extra copy.
+						{@html $t.html("This device syncs with a folder on this computer, which a phone can't reach. To use Kurumi on your phone too, switch to the <strong>Kurumi server</strong> (free, about two minutes) or another online method; the folder can stay on as an extra copy.")}
 					{:else}
-						This device doesn't sync yet. Set that up first, then come back here for the code your other
-						devices scan. The <strong>Kurumi server</strong> is the quickest: free, about two minutes.
+						{@html $t.html("This device doesn't sync yet. Set that up first, then come back here for the code your other devices scan. The <strong>Kurumi server</strong> is the quickest: free, about two minutes.")}
 					{/if}
 				</p>
 				<div class="flex justify-end">
-					<a class="k-btn k-btn-primary" href="/settings/sync" onclick={onClose}>Set up sync</a>
+					<a class="k-btn k-btn-primary" href="/settings/sync" onclick={onClose}>{$t('Set up sync')}</a>
 				</div>
 			{/if}
 		{:else if step === 'scan'}
 			<p class="text-sm text-[var(--color-text-muted)]">
-				On a device that already syncs, open Settings → Sync → <strong>Add a device</strong>, and scan the code it
-				shows.
+				{@html $t.html('On a device that already syncs, open Settings → Sync → <strong>Add a device</strong>, and scan the code it shows.')}
 			</p>
 			<!-- svelte-ignore a11y_media_has_caption -->
 			<div class="viewfinder" class:live={camera === 'on'}>
@@ -290,12 +294,12 @@
 						{#if camera === 'starting'}
 							<Loader2 class="h-5 w-5 animate-spin" />
 						{:else if camera === 'blocked'}
-							<p>Kurumi can't use the camera. Allow it in the browser's site settings, or paste the link below.</p>
-							<button class="k-btn k-btn-sm" onclick={startCamera}>Try again</button>
+							<p>{$t("Kurumi can't use the camera. Allow it in the browser's site settings, or paste the link below.")}</p>
+							<button class="k-btn k-btn-sm" onclick={startCamera}>{$t('Try again')}</button>
 						{:else if camera === 'missing'}
-							<p>No camera here. Paste the link below.</p>
+							<p>{$t('No camera here. Paste the link below.')}</p>
 						{:else}
-							<button class="k-btn" onclick={startCamera}><Camera class="h-4 w-4" />Scan with the camera</button>
+							<button class="k-btn" onclick={startCamera}><Camera class="h-4 w-4" />{$t('Scan with the camera')}</button>
 						{/if}
 					</div>
 				{/if}
@@ -304,7 +308,7 @@
 				<p class="text-xs text-[var(--color-text-muted)]" role="status">{scanHint}</p>
 			{/if}
 			<form class="grid gap-1.5" onsubmit={usePasted}>
-				<label for="pairing-paste" class="text-xs text-[var(--color-text-muted)]">Or paste the link from that device</label>
+				<label for="pairing-paste" class="text-xs text-[var(--color-text-muted)]">{$t('Or paste the link from that device')}</label>
 				<div class="flex gap-1.5">
 					<input
 						id="pairing-paste"
@@ -316,28 +320,27 @@
 						autocapitalize="off"
 						spellcheck="false"
 					/>
-					<button class="k-btn k-btn-primary shrink-0" disabled={!pasted.trim()}>Connect</button>
+					<button class="k-btn k-btn-primary shrink-0" disabled={!pasted.trim()}>{$t('Connect')}</button>
 				</div>
 				{#if pasteError}<p class="text-xs text-[var(--color-danger)]" role="alert">{pasteError}</p>{/if}
 			</form>
 		{:else if step === 'confirm'}
-			<p class="text-sm text-[var(--color-text)]">Sync this device with <strong class="break-all">{target}</strong>?</p>
+			<p class="text-sm text-[var(--color-text)]">{@html $t.html('Sync this device with <strong class="break-all">{target}</strong>?', { target })}</p>
 			<p class="text-sm text-[var(--color-text-muted)]">
-				The notes on this device are sent there and merged with what it holds. Only continue if this code or link
-				came from your own device.
+				{$t('The notes on this device are sent there and merged with what it holds. Only continue if this code or link came from your own device.')}
 			</p>
 			<div class="flex justify-end gap-2">
-				<button class="k-btn" onclick={onClose}>Cancel</button>
-				<button class="k-btn k-btn-primary" onclick={connect}>Sync with it</button>
+				<button class="k-btn" onclick={onClose}>{$t('Cancel')}</button>
+				<button class="k-btn k-btn-primary" onclick={connect}>{$t('Sync with it')}</button>
 			</div>
 		{:else if step === 'connecting'}
 			<p class="flex items-center gap-2 text-sm text-[var(--color-text-muted)]" role="status">
 				<Loader2 class="h-4 w-4 shrink-0 animate-spin" />
-				<span class="min-w-0 break-all">Fetching your notes from {target}…</span>
+				<span class="min-w-0 break-all">{$t('Fetching your notes from {target}…', { target })}</span>
 			</p>
 		{:else if step === 'locked'}
 			<p class="text-sm text-[var(--color-text-muted)]">
-				Your notes are encrypted. Enter the sync passphrase you chose on your other device.
+				{$t('Your notes are encrypted. Enter the sync passphrase you chose on your other device.')}
 			</p>
 			<form class="grid gap-2" onsubmit={unlock}>
 				<!-- svelte-ignore a11y_autofocus -->
@@ -345,8 +348,8 @@
 					class="k-input"
 					type="password"
 					bind:value={passphrase}
-					placeholder="Passphrase"
-					aria-label="Sync passphrase"
+					placeholder={$t('Passphrase')}
+					aria-label={$t('Sync passphrase')}
 					autocomplete="current-password"
 					autofocus
 				/>
@@ -354,43 +357,41 @@
 				<div class="flex justify-end">
 					<button class="k-btn k-btn-primary" disabled={unlocking || passphrase.length < 8}>
 						{#if unlocking}<Loader2 class="h-4 w-4 animate-spin" />{/if}
-						Unlock
+						{$t('Unlock')}
 					</button>
 				</div>
 			</form>
 		{:else if step === 'done'}
 			<p class="flex items-start gap-2 text-sm text-[var(--color-text)]" role="status">
-				<span class="k-badge k-badge-success mt-0.5 shrink-0"><Check class="h-3 w-3" />Connected</span>
+				<span class="k-badge k-badge-success mt-0.5 shrink-0"><Check class="h-3 w-3" />{$t('Connected')}</span>
 				<span class="min-w-0">
-					This device now syncs with <span class="break-all">{target}</span>.
-					{noteCount === 1 ? '1 note is' : `${noteCount} notes are`} here.
+					{@html $t.html('This device now syncs with <span class="break-all">{target}</span>.', { target })}
+					{$t.n(noteCount, '{n} note is here.', '{n} notes are here.')}
 				</span>
 			</p>
 			<p class="text-sm text-[var(--color-text-muted)]">
-				From now on Kurumi syncs by itself: when you open it, a moment after you write, and when you put it away.
+				{$t('From now on Kurumi syncs by itself: when you open it, a moment after you write, and when you put it away.')}
 			</p>
 			{#if !isInstalled() && isIOS()}
 				<p class="text-xs text-[var(--color-text-muted)]">
-					On iPhone and iPad, Kurumi on the Home Screen keeps its own notes, apart from this browser. If you add
-					it there (Share → Add to Home Screen), open it and connect it the same way.
+					{$t('On iPhone and iPad, Kurumi on the Home Screen keeps its own notes, apart from this browser. If you add it there (Share → Add to Home Screen), open it and connect it the same way.')}
 				</p>
 			{:else if !isInstalled()}
 				<p class="text-xs text-[var(--color-text-muted)]">
-					Tip: install Kurumi from the browser's menu (Install app / Add to Home Screen) to open it like any app.
+					{$t("Tip: install Kurumi from the browser's menu (Install app / Add to Home Screen) to open it like any app.")}
 				</p>
 			{/if}
 			<div class="flex justify-end">
-				<button class="k-btn k-btn-primary" onclick={finish}>Open my notes</button>
+				<button class="k-btn k-btn-primary" onclick={finish}>{$t('Open my notes')}</button>
 			</div>
 		{:else}
 			<p class="text-sm text-[var(--color-danger)]" role="alert">{failure}</p>
 			<p class="text-sm text-[var(--color-text-muted)]">
-				This device is set up for <span class="break-all">{target}</span> and will try again by itself. If the code
-				was an old one, scan a fresh one.
+				{@html $t.html('This device is set up for <span class="break-all">{target}</span> and will try again by itself. If the code was an old one, scan a fresh one.', { target })}
 			</p>
 			<div class="flex justify-end gap-2">
-				<button class="k-btn" onclick={restart}>Scan again</button>
-				<button class="k-btn k-btn-primary" onclick={connect}>Try again</button>
+				<button class="k-btn" onclick={restart}>{$t('Scan again')}</button>
+				<button class="k-btn k-btn-primary" onclick={connect}>{$t('Try again')}</button>
 			</div>
 		{/if}
 	</div>
@@ -427,7 +428,7 @@
 		color: var(--color-text-muted);
 	}
 
-	.steps strong {
+	.steps :global(strong) {
 		color: var(--color-text);
 		font-weight: 500;
 	}

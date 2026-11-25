@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	/**
 	 * Under a note's title, when the note is a row of a database (its folder
 	 * has a database view): the database's properties, editable, and a link
@@ -39,7 +40,7 @@
 </script>
 
 {#if view}
-	<section class="note-props" aria-label="Properties">
+	<section class="note-props" aria-label={$t('Properties')}>
 		{#each properties as prop (prop.key)}
 			<div class="note-prop">
 				<span class="note-prop-label" title={PROPERTY_TYPES.find((t) => t.type === prop.type)?.label}>{prop.label}</span>
@@ -55,7 +56,7 @@
 						/>
 					{:else if isComputed(prop.type)}
 						{@const v = propertyValue(memory, prop, properties, $computeContext)}
-						<span class="note-prop-computed">{typeof v === 'string' && v.startsWith('#ERROR') ? 'Error in the formula' : computedText(v) || '—'}</span>
+						<span class="note-prop-computed">{typeof v === 'string' && v.startsWith('#ERROR') ? $t('Error in the formula') : computedText(v) || '—'}</span>
 					{:else}
 						<PropertyValue
 							{prop}
@@ -70,7 +71,7 @@
 		{/each}
 		<a href="/database/{view.id}" class="note-prop-db">
 			<Database class="h-3.5 w-3.5" />
-			{properties.length ? 'Open the database' : 'Add properties in the database'}
+			{properties.length ? $t('Open the database') : $t('Add properties in the database')}
 			<ArrowUpRight class="h-3 w-3" />
 		</a>
 	</section>

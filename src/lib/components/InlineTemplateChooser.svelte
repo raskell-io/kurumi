@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import {
 		templates,
 		applyTemplateVariables,
@@ -66,8 +67,8 @@
 	}
 </script>
 
-<div class="inline-chooser" role="region" aria-label="Choose a template">
-	<p class="hint">Start writing, or begin from a template</p>
+<div class="inline-chooser" role="region" aria-label={$t('Choose a template')}>
+	<p class="hint">{$t('Start writing, or begin from a template')}</p>
 
 	<ul class="tpl-list">
 		{#each userTemplates as template (template.id)}
@@ -83,7 +84,7 @@
 		<li>
 			<button type="button" class="tpl-row manage" onclick={handleManageTemplates}>
 				<Settings2 class="tpl-icon h-4 w-4" />
-				<span class="tpl-name">Manage templates</span>
+				<span class="tpl-name">{$t('Manage templates')}</span>
 			</button>
 		</li>
 	</ul>

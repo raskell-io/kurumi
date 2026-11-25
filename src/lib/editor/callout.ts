@@ -19,6 +19,7 @@ import type { Node as PMNode } from '@milkdown/kit/prose/model';
 import { mount, unmount, type Component } from 'svelte';
 import { Info, StickyNote, Lightbulb, CircleCheck, TriangleAlert, OctagonAlert, Quote } from 'lucide-svelte';
 import { CALLOUT_LABELS, CALLOUT_TYPES, parseCalloutMarker, type CalloutType } from '$lib/callouts';
+import { tr } from '$lib/i18n';
 import { openPopupMenu } from './popupMenu';
 
 const key = new PluginKey<DecorationSet>('kurumi-callout');
@@ -120,8 +121,8 @@ function iconWidget(callout: Callout) {
 			button.contentEditable = 'false';
 			button.setAttribute('aria-haspopup', 'menu');
 			button.setAttribute('aria-expanded', 'false');
-			button.setAttribute('aria-label', `${CALLOUT_LABELS[callout.type]} callout: change type`);
-			button.title = 'Change the callout’s type';
+			button.setAttribute('aria-label', tr('{type} callout: change type', { type: tr(CALLOUT_LABELS[callout.type]) }));
+			button.title = tr('Change the callout’s type');
 			const icon = mount(ICONS[callout.type], { target: button, props: { size: 16 } });
 			(button as HTMLElement & { _unmount?: () => void })._unmount = () => void unmount(icon);
 			button.addEventListener('mousedown', (event) => event.preventDefault());
@@ -133,15 +134,15 @@ function iconWidget(callout: Callout) {
 				const quotePos = pos - 2;
 				openPopupMenu(
 					button,
-					'Callout type',
+					tr('Callout type'),
 					[
 						...CALLOUT_TYPES.map((type) => ({
-							label: CALLOUT_LABELS[type],
+							label: tr(CALLOUT_LABELS[type]),
 							checked: type === callout.type,
 							run: () => setCalloutType(view, quotePos, type)
 						})),
 						'sep',
-						{ label: 'Plain quote', run: () => setCalloutType(view, quotePos, null) }
+						{ label: tr('Plain quote'), run: () => setCalloutType(view, quotePos, null) }
 					],
 					(refocus) => {
 						if (refocus) view.focus();
@@ -175,7 +176,7 @@ function decorate(doc: PMNode): DecorationSet {
 		if (callout.titleEnd > callout.markerTo) {
 			decorations.push(Decoration.inline(callout.markerTo, callout.titleEnd, { class: 'callout-title' }));
 		} else {
-			const label = CALLOUT_LABELS[callout.type];
+			const label = tr(CALLOUT_LABELS[callout.type]);
 			decorations.push(
 				Decoration.widget(
 					callout.markerTo,

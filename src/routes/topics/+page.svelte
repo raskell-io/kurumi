@@ -16,6 +16,7 @@
 	import { pushUndo } from '$lib/stores/undo';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import { t } from '$lib/i18n';
 	import { GitMerge, ArrowRight, Pencil, Check, X, FolderKanban, Hash } from 'lucide-svelte';
 
 	type Kind = 'topic' | 'project';
@@ -74,7 +75,7 @@
 			: renameProject(renaming, next);
 		if (snapshot) {
 			pushUndo({
-				label: `Renamed ${kind} "${from}" → "${next}"`,
+				label: kind === 'topic' ? $t('Renamed topic "{from}" → "{to}"', { from, to: next }) : $t('Renamed project "{from}" → "{to}"', { from, to: next }),
 				undo: () => restoreFromStringArrayRenameSnapshot(snapshot)
 			});
 		}
@@ -165,13 +166,12 @@
 	// Repoints every memory referencing source to target. Undoable via
 	// the undo toast / Cmd+Z, so no confirm prompt.
 	function handleMerge(source: string, target: string) {
-		const kindLabel = activeKind === 'topic' ? 'topic' : 'project';
 		const snapshot = activeKind === 'topic'
 			? mergeTopics(source, target)
 			: mergeProjects(source, target);
 		if (snapshot) {
 			pushUndo({
-				label: `Merged ${kindLabel} "${source}" → "${target}"`,
+				label: activeKind === 'topic' ? $t('Merged topic "{source}" → "{target}"', { source, target }) : $t('Merged project "{source}" → "{target}"', { source, target }),
 				undo: () => restoreFromStringArrayRenameSnapshot(snapshot)
 			});
 		}
@@ -184,31 +184,31 @@
 </script>
 
 <svelte:head>
-	<title>Topics and project names - Kurumi</title>
+	<title>{$t('Topics and project names')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">Topics and project names</h1>
-			<p class="k-page-subtitle">The topics and project names found in your voice memos and meetings, to tidy up. Your projects themselves are under Projects.</p>
+			<h1 class="k-page-title">{$t('Topics and project names')}</h1>
+			<p class="k-page-subtitle">{$t('The topics and project names found in your voice memos and meetings, to tidy up. Your projects themselves are under Projects.')}</p>
 		</div>
 		<KeyHints>
-				<span><kbd class="k-kbd">1</kbd> <kbd class="k-kbd">2</kbd> switch</span>
-				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> next, previous</span>
-				<span><kbd class="k-kbd">↵</kbd> open</span>
-				<span><kbd class="k-kbd">r</kbd> rename</span>
+				<span><kbd class="k-kbd">1</kbd> <kbd class="k-kbd">2</kbd> {$t('switch')}</span>
+				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> {$t('next, previous')}</span>
+				<span><kbd class="k-kbd">↵</kbd> {$t('open')}</span>
+				<span><kbd class="k-kbd">r</kbd> {$t('rename')}</span>
 		</KeyHints>
 	</header>
 
-	<div class="k-segmented mb-6" role="group" aria-label="Kind">
+	<div class="k-segmented mb-6" role="group" aria-label={$t('Kind')}>
 		<button
 			class="inline-flex items-center gap-1.5"
 			onclick={() => (activeKind = 'topic')}
 			aria-pressed={activeKind === 'topic'}
 		>
 			<Hash class="h-3.5 w-3.5" />
-			Topics
+			{$t('Topics')}
 			<span class="text-xs tabular-nums text-[var(--color-text-faint)]">{topics.length}</span>
 		</button>
 		<button
@@ -217,7 +217,7 @@
 			aria-pressed={activeKind === 'project'}
 		>
 			<FolderKanban class="h-3.5 w-3.5" />
-			Projects
+			{$t('Projects')}
 			<span class="text-xs tabular-nums text-[var(--color-text-faint)]">{projects.length}</span>
 		</button>
 	</div>
@@ -226,7 +226,7 @@
 		<section class="mb-6">
 			<h2 class="k-section-title !mt-0">
 				<GitMerge class="h-3.5 w-3.5" />
-				Possible duplicates
+				{$t('Possible duplicates')}
 				<span class="k-badge">{currentProposals.length}</span>
 			</h2>
 			<ul class="merge-group">
@@ -238,9 +238,9 @@
 						<button
 							class="k-btn k-btn-primary k-btn-sm"
 							onclick={() => handleMerge(source, target)}
-							title="Repoint every reference to {target}"
+							title={$t('Repoint every reference to {target}', { target })}
 						>
-							Merge
+							{$t('Merge')}
 						</button>
 					</li>
 				{/each}
@@ -255,13 +255,13 @@
 			{:else}
 				<FolderKanban />
 			{/if}
-			<p class="k-empty-title">No {activeKind === 'topic' ? 'topics' : 'projects'} yet</p>
-			<p>They appear when Kurumi extracts entities from voice memos and meetings.</p>
+			<p class="k-empty-title">{activeKind === 'topic' ? $t('No topics yet') : $t('No projects yet')}</p>
+			<p>{$t('They appear when Kurumi extracts entities from voice memos and meetings.')}</p>
 		</div>
 	{:else}
 		<section>
 			{#if currentProposals.length > 0}
-				<h2 class="k-section-title">All {activeKind === 'topic' ? 'topics' : 'projects'}</h2>
+				<h2 class="k-section-title">{activeKind === 'topic' ? $t('All topics') : $t('All projects')}</h2>
 			{/if}
 			<ul>
 				{#each currentList as { name, count }, i (name)}
@@ -273,7 +273,7 @@
 								onkeydown={handleRenameKeydown}
 								onblur={submitRename}
 								class="k-input !h-7 flex-1 !px-2"
-								aria-label="New name for {name}"
+								aria-label={$t('New name for {name}', { name })}
 								use:autofocus
 							/>
 							<!-- mousedown preventDefault keeps the input focused so
@@ -282,8 +282,8 @@
 								class="k-icon-btn hover:!text-[var(--color-accent)]"
 								onmousedown={(e) => e.preventDefault()}
 								onclick={submitRename}
-								aria-label="Save"
-								title="Save"
+								aria-label={$t('Save')}
+								title={$t('Save')}
 							>
 								<Check class="h-4 w-4" />
 							</button>
@@ -291,8 +291,8 @@
 								class="k-icon-btn"
 								onmousedown={(e) => e.preventDefault()}
 								onclick={cancelRename}
-								aria-label="Cancel"
-								title="Cancel"
+								aria-label={$t('Cancel')}
+								title={$t('Cancel')}
 							>
 								<X class="h-4 w-4" />
 							</button>
@@ -302,12 +302,12 @@
 							{:else}
 								<span class="min-w-0 flex-1 truncate">{name}</span>
 							{/if}
-							<span class="k-badge" title="{count} memor{count === 1 ? 'y' : 'ies'}">{count}</span>
+							<span class="k-badge" title={$t.n(count, '{n} memory', '{n} memories')}>{count}</span>
 							<button
 								class="k-icon-btn row-action"
 								onclick={() => startRename(name)}
-								aria-label="Rename {name}"
-								title="Rename"
+								aria-label={$t('Rename {name}', { name })}
+								title={$t('Rename')}
 							>
 								<Pencil class="h-4 w-4" />
 							</button>

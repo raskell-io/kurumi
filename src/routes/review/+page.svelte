@@ -11,6 +11,7 @@
 	import MarkdownRenderer from '$lib/components/MarkdownRenderer.svelte';
 	import { generateWeeklyReview, previousWeek, isoDate, reviewNoteId } from '$lib/weekly-review';
 	import { goto } from '$app/navigation';
+	import { t } from '$lib/i18n';
 	import {
 		Calendar,
 		CheckSquare,
@@ -122,7 +123,7 @@
 		summary = null;
 		try {
 			const provider = inferenceRouter.findProvider((c) => c.target === 'remote');
-			if (!provider) throw new Error('No inference provider available');
+			if (!provider) throw new Error($t('No inference provider available'));
 
 			const lines: string[] = [];
 			lines.push(`Week: ${rangeLabel}`);
@@ -157,7 +158,7 @@
 			}
 
 			if (lines.length <= 2) {
-				summaryError = 'No activity in this week to summarize.';
+				summaryError = $t('No activity in this week to summarize.');
 				return;
 			}
 
@@ -166,11 +167,11 @@
 				style: 'long'
 			});
 			if (!result.ok || !result.value) {
-				throw new Error(result.error || 'Summarization failed');
+				throw new Error(result.error || $t('Summarization failed'));
 			}
 			summary = result.value;
 		} catch (err) {
-			summaryError = err instanceof Error ? err.message : 'Failed to generate summary';
+			summaryError = err instanceof Error ? err.message : $t('Failed to generate summary');
 		} finally {
 			summarizing = false;
 		}
@@ -178,27 +179,27 @@
 </script>
 
 <svelte:head>
-	<title>Review - Kurumi</title>
+	<title>{$t('Review')} - Kurumi</title>
 </svelte:head>
 
 <div class="h-full overflow-y-auto">
 	<main class="k-page">
 		<header class="k-page-header review-header">
 			<div class="min-w-0">
-				<h1 class="k-page-title">Weekly review</h1>
+				<h1 class="k-page-title">{$t('Weekly review')}</h1>
 				<p class="k-page-subtitle">
-					{rangeLabel}{weekOffset === 0 ? ' · this week' : ''}
+					{rangeLabel}{weekOffset === 0 ? ` · ${$t('this week')}` : ''}
 				</p>
 			</div>
 			<div class="week-nav">
 				{#if weekOffset < 0}
-					<button onclick={() => (weekOffset = 0)} class="k-btn k-btn-sm">This week</button>
+					<button onclick={() => (weekOffset = 0)} class="k-btn k-btn-sm">{$t('This week')}</button>
 				{/if}
 				<button
 					onclick={() => weekOffset--}
 					class="k-icon-btn"
-					aria-label="Previous week"
-					title="Previous week"
+					aria-label={$t('Previous week')}
+					title={$t('Previous week')}
 				>
 					<ChevronLeft class="h-4 w-4" />
 				</button>
@@ -206,32 +207,32 @@
 					onclick={() => weekOffset++}
 					disabled={weekOffset >= 0}
 					class="k-icon-btn"
-					aria-label="Next week"
-					title="Next week"
+					aria-label={$t('Next week')}
+					title={$t('Next week')}
 				>
 					<ChevronRight class="h-4 w-4" />
 				</button>
 			</div>
 		</header>
 
-		<section class="stats" aria-label="Week at a glance">
+		<section class="stats" aria-label={$t('Week at a glance')}>
 			<div class="stat">
 				<div class="stat-value">{meetingsThisWeek.length}</div>
-				<div class="stat-label">Meetings</div>
+				<div class="stat-label">{$t('Meetings')}</div>
 			</div>
 			<div class="stat">
 				<div class="stat-value">{voiceMemosThisWeek.length}</div>
-				<div class="stat-label">Voice memos</div>
+				<div class="stat-label">{$t('Voice memos')}</div>
 			</div>
 			<div class="stat">
 				<div class="stat-value">{notesThisWeek.length}</div>
-				<div class="stat-label">Notes</div>
+				<div class="stat-label">{$t('Notes')}</div>
 			</div>
 			<div class="stat">
 				<div class="stat-value">
 					{actionsCompletedThisWeek.length}<span class="stat-of">/{actionsCreatedThisWeek.length}</span>
 				</div>
-				<div class="stat-label">To-dos done / new</div>
+				<div class="stat-label">{$t('To-dos done / new')}</div>
 			</div>
 		</section>
 
@@ -239,16 +240,16 @@
 			{#if reviewNote}
 				<a href="/memory/{reviewNote.id}" class="k-row" data-testid="review-note">
 					<NotebookText class="h-4 w-4 shrink-0 text-[var(--color-accent)]" />
-					<span class="flex-1 min-w-0">Review note for {shortDate(reviewWeek.start)} – {shortDate(reviewWeek.end)}</span>
-					<span class="row-cta">Open <ChevronRight class="h-3.5 w-3.5" /></span>
+					<span class="flex-1 min-w-0">{$t('Review note for {start} – {end}', { start: shortDate(reviewWeek.start), end: shortDate(reviewWeek.end) })}</span>
+					<span class="row-cta">{$t('Open')} <ChevronRight class="h-3.5 w-3.5" /></span>
 				</a>
 			{:else}
 				<button type="button" class="k-row w-full text-left" onclick={writeReview} disabled={writingReview} data-testid="write-review">
 					<NotebookText class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
 					<span class="flex-1 min-w-0">
-						{writingReview ? 'Writing…' : `Write a review note for ${shortDate(reviewWeek.start)} – ${shortDate(reviewWeek.end)}`}
+						{writingReview ? $t('Writing…') : $t('Write a review note for {start} – {end}', { start: shortDate(reviewWeek.start), end: shortDate(reviewWeek.end) })}
 					</span>
-					<span class="row-cta">Write <ChevronRight class="h-3.5 w-3.5" /></span>
+					<span class="row-cta">{$t('Write')} <ChevronRight class="h-3.5 w-3.5" /></span>
 				</button>
 			{/if}
 		</section>
@@ -259,19 +260,18 @@
 					<a href="/actions" class="k-row">
 						<AlertCircle class="h-4 w-4 shrink-0 text-[var(--color-danger)]" />
 						<span class="flex-1 min-w-0">
-							{overdueActions.length} to-do{overdueActions.length === 1 ? '' : 's'} overdue
+							{$t.n(overdueActions.length, '{n} to-do overdue', '{n} to-dos overdue')}
 						</span>
-						<span class="row-cta">Review <ChevronRight class="h-3.5 w-3.5" /></span>
+						<span class="row-cta">{$t('Review')} <ChevronRight class="h-3.5 w-3.5" /></span>
 					</a>
 				{/if}
 				{#if pendingProposalsCount > 0}
 					<a href="/proposals" class="k-row">
 						<Bell class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
 						<span class="flex-1 min-w-0">
-							{pendingProposalsCount} reminder proposal{pendingProposalsCount === 1 ? '' : 's'}
-							waiting for review
+							{$t.n(pendingProposalsCount, '{n} reminder proposal waiting for review', '{n} reminder proposals waiting for review')}
 						</span>
-						<span class="row-cta">Review <ChevronRight class="h-3.5 w-3.5" /></span>
+						<span class="row-cta">{$t('Review')} <ChevronRight class="h-3.5 w-3.5" /></span>
 					</a>
 				{/if}
 			</section>
@@ -282,15 +282,15 @@
 				<div class="section-head">
 					<h2 class="k-section-title">
 						<Sparkles class="h-3.5 w-3.5" />
-						Summary
+						{$t('Summary')}
 					</h2>
 					<button onclick={generateSummary} disabled={summarizing} class="k-btn k-btn-sm k-btn-ghost">
 						{#if summarizing}
-							Generating…
+							{$t('Generating…')}
 						{:else if summary}
-							Regenerate
+							{$t('Regenerate')}
 						{:else}
-							Generate
+							{$t('Generate')}
 						{/if}
 					</button>
 				</div>
@@ -302,11 +302,10 @@
 							<MarkdownRenderer content={summary} />
 						</div>
 					{:else if summarizing}
-						<p class="summary-placeholder">Writing a recap of this week…</p>
+						<p class="summary-placeholder">{$t('Writing a recap of this week…')}</p>
 					{:else}
 						<p class="summary-placeholder">
-							Generate a short natural-language recap of this week's meetings, memos, and
-							to-dos.
+							{$t("Generate a short natural-language recap of this week's meetings, memos, and to-dos.")}
 						</p>
 					{/if}
 				</div>
@@ -315,13 +314,13 @@
 
 		{#if meetingsThisWeek.length > 0}
 			<section>
-				<h2 class="k-section-title">Meetings</h2>
+				<h2 class="k-section-title">{$t('Meetings')}</h2>
 				<ul class="row-list">
 					{#each meetingsThisWeek as memory (memory.id)}
 						<li>
 							<a href="/memory/{memory.id}" class="k-row meeting-row">
 								<div class="min-w-0 flex-1">
-									<div class="truncate font-medium">{memory.title || 'Untitled'}</div>
+									<div class="truncate font-medium">{memory.title || $t('Untitled')}</div>
 									{#if memory.summaryShort}
 										<div class="meeting-summary">{memory.summaryShort}</div>
 									{/if}
@@ -338,7 +337,7 @@
 
 		{#if actionsCompletedThisWeek.length > 0}
 			<section>
-				<h2 class="k-section-title">Completed this week</h2>
+				<h2 class="k-section-title">{$t('Completed this week')}</h2>
 				<ul class="row-list">
 					{#each actionsCompletedThisWeek as item (item.id)}
 						<li class="k-row completed-row">
@@ -353,8 +352,8 @@
 		{#if newMemories.length === 0 && actionsCompletedThisWeek.length === 0}
 			<div class="k-empty">
 				<Calendar />
-				<div class="k-empty-title">A quiet week</div>
-				<p>Nothing was captured or completed between {rangeLabel}.</p>
+				<div class="k-empty-title">{$t('A quiet week')}</div>
+				<p>{$t('Nothing was captured or completed between {range}.', { range: rangeLabel })}</p>
 			</div>
 		{/if}
 	</main>

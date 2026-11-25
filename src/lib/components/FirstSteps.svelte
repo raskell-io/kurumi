@@ -9,6 +9,7 @@
 	import { EXAMPLE_VAULT_NAME } from '$lib/example-vault';
 	import { FIRST_STEPS, completedSteps, dismissSteps, stepsDismissed, stepsMarked } from '$lib/guide';
 	import { runGuideAction } from '$lib/guide-actions';
+	import { t, msg } from '$lib/i18n';
 	import { isSyncConfigured } from '$lib/sync';
 	import { pairingApplied } from '$lib/sync/devices';
 
@@ -34,10 +35,10 @@
 		step.id === 'devices' && onPhone
 			? {
 					...step,
-					title: 'Use it on your computer too',
-					how: 'Already use Kurumi there? Scan its code and your notes are here. If not, set up sync there first.',
+					title: msg('Use it on your computer too'),
+					how: msg('Already use Kurumi there? Scan its code and your notes are here. If not, set up sync there first.'),
 					action: 'connect-device' as const,
-					actionLabel: 'Connect'
+					actionLabel: msg('Connect')
 				}
 			: step
 	);
@@ -55,17 +56,17 @@
 		<header class="flex items-center gap-3">
 			<div class="min-w-0 flex-1">
 				<h2 id="first-steps-title" class="text-sm font-semibold text-[var(--color-text)]">
-					{allDone ? 'You know your way around' : 'First steps'}
+					{allDone ? $t('You know your way around') : $t('First steps')}
 				</h2>
 				<p class="text-xs text-[var(--color-text-muted)]">
-					{done.size} of {FIRST_STEPS.length} done{#if dismissible}{' · '}<a href="/help">See the guide</a>{/if}
+					{$t('{done} of {total} done', { done: done.size, total: FIRST_STEPS.length })}{#if dismissible}{' · '}<a href="/help">{$t('See the guide')}</a>{/if}
 				</p>
 			</div>
-			<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax={FIRST_STEPS.length} aria-valuenow={done.size} aria-label="First steps done">
+			<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax={FIRST_STEPS.length} aria-valuenow={done.size} aria-label={$t('First steps done')}>
 				<span style="width: {(done.size / FIRST_STEPS.length) * 100}%"></span>
 			</div>
 			{#if dismissible}
-				<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => dismissSteps()} aria-label="Hide first steps" title="Hide (still under Help)">
+				<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => dismissSteps()} aria-label={$t('Hide first steps')} title={$t('Hide (still in the Guide)')}>
 					<X class="h-4 w-4" />
 				</button>
 			{/if}
@@ -76,12 +77,12 @@
 				<li class:done={isDone} class:next={step.id === next} data-step={step.id} data-done={isDone}>
 					<span class="tick" aria-hidden="true">{#if isDone}<Check class="h-3 w-3" />{/if}</span>
 					<div class="min-w-0 flex-1">
-						<div class="title">{step.title}<span class="sr-only">{isDone ? ' (done)' : ''}</span></div>
-						{#if !isDone}<p class="how">{step.how}</p>{/if}
+						<div class="title">{$t(step.title)}<span class="sr-only">{isDone ? ` ${$t('(done)')}` : ''}</span></div>
+						{#if !isDone}<p class="how">{$t(step.how)}</p>{/if}
 					</div>
 					{#if !isDone}
 						<button class="k-btn k-btn-sm shrink-0 {step.id === next ? 'k-btn-primary' : ''}" onclick={() => runGuideAction(step.action)}>
-							{step.actionLabel}
+							{$t(step.actionLabel)}
 						</button>
 					{/if}
 				</li>

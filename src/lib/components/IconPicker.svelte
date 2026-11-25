@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { portal } from '$lib/actions/portal';
 	import { menu } from '$lib/actions/overlay';
 	import { autofocus } from '$lib/actions/autofocus';
@@ -39,7 +40,7 @@
 		try {
 			pick(await imageToIconDataUrl(file));
 		} catch {
-			uploadError = "Couldn't read that image.";
+			uploadError = $t("Couldn't read that image.");
 		}
 	}
 
@@ -71,7 +72,7 @@
 	use:menu={{ onClose }}
 	class="k-menu fixed z-[151] flex w-[22rem] max-w-[calc(100vw-1rem)] flex-col !p-0"
 	role="dialog"
-	aria-label="Choose an icon"
+	aria-label={$t('Choose an icon')}
 	tabindex="-1"
 	onkeydown={handleKeydown}
 >
@@ -82,22 +83,22 @@
 				bind:value={query}
 				use:autofocus
 				type="text"
-				placeholder="Search or paste an emoji…"
-				aria-label="Search emoji"
+				placeholder={$t('Search or paste an emoji…')}
+				aria-label={$t('Search emoji')}
 				class="picker-search min-w-0 flex-1 bg-transparent py-1 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)]"
 			/>
 		</div>
-		<button class="k-icon-btn" title="Random" aria-label="Random emoji" onclick={() => pick(randomEmoji())}>
+		<button class="k-icon-btn" title={$t('Random')} aria-label={$t('Random emoji')} onclick={() => pick(randomEmoji())}>
 			<Shuffle class="h-3.5 w-3.5" />
 		</button>
-		<button class="k-icon-btn" title="Upload image" aria-label="Upload image" onclick={() => fileInput?.click()}>
+		<button class="k-icon-btn" title={$t('Upload image')} aria-label={$t('Upload image')} onclick={() => fileInput?.click()}>
 			<Upload class="h-3.5 w-3.5" />
 		</button>
 		{#if hasIcon}
 			<button
 				class="k-icon-btn"
-				title="Remove icon"
-				aria-label="Remove icon"
+				title={$t('Remove icon')}
+				aria-label={$t('Remove icon')}
 				onclick={() => {
 					onRemove();
 					onClose();
@@ -116,19 +117,19 @@
 	<div class="max-h-72 overflow-y-auto p-1.5">
 		{#if pasted}
 			<button class="k-menu-item" onclick={() => pick(pasted!)}>
-				<span class="text-lg leading-none">{pasted}</span> Use this emoji
+				<span class="text-lg leading-none">{pasted}</span> {$t('Use this emoji')}
 			</button>
 		{:else if query.trim()}
 			{#if results.length === 0}
 				<p class="px-2 py-6 text-center text-sm text-[var(--color-text-muted)]">
-					No match. Paste any emoji, or upload an image.
+					{$t('No match. Paste any emoji, or upload an image.')}
 				</p>
 			{:else}
 				{@render grid(results)}
 			{/if}
 		{:else}
 			{#each emojiGroups as group (group.name)}
-				<div class="k-menu-label">{group.name}</div>
+				<div class="k-menu-label">{$t(group.name)}</div>
 				{@render grid(group.items)}
 			{/each}
 		{/if}

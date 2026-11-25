@@ -4,6 +4,7 @@
 	import { openPdf } from '$lib/stores/pdfViewer';
 	import ReadNav from '$lib/components/ReadNav.svelte';
 	import { goto } from '$app/navigation';
+	import { t } from '$lib/i18n';
 	import { Highlighter, Search, Shuffle, Eye, EyeOff, FilePlus, FileText, X } from 'lucide-svelte';
 
 	let query = $state('');
@@ -73,11 +74,11 @@
 		goto(`/memory/${note.id}`);
 	}
 
-	let breadcrumbs = [{ label: 'Highlights', href: '/read/highlights' }];
+	let breadcrumbs = $derived([{ label: $t('Highlights'), href: '/read/highlights' }]);
 </script>
 
 <svelte:head>
-	<title>Highlights - Kurumi</title>
+	<title>{$t('Highlights')} - Kurumi</title>
 </svelte:head>
 
 <ReadNav {breadcrumbs} />
@@ -85,15 +86,15 @@
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<p class="eyebrow"><Highlighter class="h-3.5 w-3.5" /> Study</p>
-			<h1 class="k-page-title">Highlights</h1>
+			<p class="eyebrow"><Highlighter class="h-3.5 w-3.5" /> {$t('Study')}</p>
+			<h1 class="k-page-title">{$t('Highlights')}</h1>
 			<p class="k-page-subtitle">
-				{passageCount} passage{passageCount === 1 ? '' : 's'} from {shown.length} note{shown.length === 1 ? '' : 's'}
+				{$t('{passages} from {notes}', { passages: $t.n(passageCount, '{n} passage', '{n} passages'), notes: $t.n(shown.length, '{n} note', '{n} notes') })}
 			</p>
 		</div>
 		{#if groups.length > 0}
 			<button type="button" class="k-btn k-btn-sm" onclick={saveAsNote} disabled={passageCount === 0}>
-				<FilePlus class="h-3.5 w-3.5" /> Save as note
+				<FilePlus class="h-3.5 w-3.5" /> {$t('Save as note')}
 			</button>
 		{/if}
 	</header>
@@ -102,25 +103,25 @@
 		<div class="toolbar">
 			<label class="search">
 				<Search class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
-				<input type="search" placeholder="Filter highlights" bind:value={query} aria-label="Filter highlights" />
+				<input type="search" placeholder={$t('Filter highlights')} bind:value={query} aria-label={$t('Filter highlights')} />
 			</label>
-			<button type="button" class="k-btn k-btn-sm" class:is-on={quiz} aria-pressed={quiz} onclick={() => { quiz = !quiz; revealed = new Set(); }} title="Hide each highlight in its sentence until you click it">
-				{#if quiz}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if} Quiz
+			<button type="button" class="k-btn k-btn-sm" class:is-on={quiz} aria-pressed={quiz} onclick={() => { quiz = !quiz; revealed = new Set(); }} title={$t('Hide each highlight in its sentence until you click it')}>
+				{#if quiz}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if} {$t('Quiz')}
 			</button>
-			<button type="button" class="k-btn k-btn-sm" class:is-on={shuffled} onclick={reshuffle} title="Shuffle the notes">
-				<Shuffle class="h-3.5 w-3.5" /> Shuffle
+			<button type="button" class="k-btn k-btn-sm" class:is-on={shuffled} onclick={reshuffle} title={$t('Shuffle the notes')}>
+				<Shuffle class="h-3.5 w-3.5" /> {$t('Shuffle')}
 			</button>
 			{#if shuffled}
-				<button type="button" class="k-btn k-btn-sm k-btn-ghost" onclick={() => (shuffled = false)}>Newest first</button>
+				<button type="button" class="k-btn k-btn-sm k-btn-ghost" onclick={() => (shuffled = false)}>{$t('Newest first')}</button>
 			{/if}
 		</div>
 		{#if tags.length > 0}
-			<div class="tags" role="group" aria-label="Filter by tag">
+			<div class="tags" role="group" aria-label={$t('Filter by tag')}>
 				{#each tags as t (t)}
 					<button type="button" class="k-chip" class:is-on={tag === t} aria-pressed={tag === t} onclick={() => (tag = tag === t ? null : t)}>#{t}</button>
 				{/each}
 				{#if tag}
-					<button type="button" class="k-btn k-btn-sm k-btn-ghost" onclick={() => (tag = null)}><X class="h-3 w-3" /> Clear</button>
+					<button type="button" class="k-btn k-btn-sm k-btn-ghost" onclick={() => (tag = null)}><X class="h-3 w-3" /> {$t('Clear')}</button>
 				{/if}
 			</div>
 		{/if}
@@ -137,11 +138,11 @@
 							{#if h.kind === 'note'}
 								{#if quiz && !revealed.has(key)}
 									{@const [before, after] = cloze(h.context, h.text)}
-									<button type="button" class="cloze" onclick={() => toggleReveal(key)} title="Show the highlight">
+									<button type="button" class="cloze" onclick={() => toggleReveal(key)} title={$t('Show the highlight')}>
 										{#if before || after}
-											{before}<span class="blank" aria-label="Hidden highlight">{' '.repeat(Math.min(24, h.text.length))}</span>{after}
+											{before}<span class="blank" aria-label={$t('Hidden highlight')}>{' '.repeat(Math.min(24, h.text.length))}</span>{after}
 										{:else}
-											<span class="blank" aria-label="Hidden highlight">{' '.repeat(Math.min(24, h.text.length))}</span>
+											<span class="blank" aria-label={$t('Hidden highlight')}>{' '.repeat(Math.min(24, h.text.length))}</span>
 										{/if}
 									</button>
 								{:else}
@@ -153,15 +154,15 @@
 								{#if h.heading}<p class="where">{h.heading}</p>{/if}
 							{:else}
 								{#if quiz && !revealed.has(key)}
-									<button type="button" class="cloze" onclick={() => toggleReveal(key)} title="Show the highlight">
-										<span class="blank" aria-label="Hidden highlight">{' '.repeat(Math.min(24, h.text.length))}</span>
+									<button type="button" class="cloze" onclick={() => toggleReveal(key)} title={$t('Show the highlight')}>
+										<span class="blank" aria-label={$t('Hidden highlight')}>{' '.repeat(Math.min(24, h.text.length))}</span>
 									</button>
 								{:else}
 									<p class="text"><mark class="pdf-{h.color}">{h.text}</mark></p>
 								{/if}
 								{#if h.comment}<p class="context">{h.comment}</p>{/if}
 								<button type="button" class="where where-link" onclick={() => openPdf(h.ref, h.file, h.page, group.noteId)}>
-									{h.file}, p. {h.page}
+									{$t('{file}, p. {page}', { file: h.file, page: h.page })}
 								</button>
 							{/if}
 						</blockquote>
@@ -170,16 +171,16 @@
 			{:else}
 				<div class="k-empty">
 					<Search />
-					<p class="k-empty-title">No highlights match</p>
-					<button type="button" class="k-btn mt-2" onclick={() => { query = ''; tag = null; }}>Show all</button>
+					<p class="k-empty-title">{$t('No highlights match')}</p>
+					<button type="button" class="k-btn mt-2" onclick={() => { query = ''; tag = null; }}>{$t('Show all')}</button>
 				</div>
 			{/each}
 		</div>
 	{:else}
 		<div class="k-empty">
 			<Highlighter />
-			<p class="k-empty-title">No highlights yet</p>
-			<p>Wrap words in a note in <code>==double equals==</code> (or select them and pick Highlight), or highlight text in a PDF. They all gather here to review.</p>
+			<p class="k-empty-title">{$t('No highlights yet')}</p>
+			<p>{@html $t.html('Wrap words in a note in <code>==double equals==</code> (or select them and pick Highlight), or highlight text in a PDF. They all gather here to review.')}</p>
 		</div>
 	{/if}
 </div>

@@ -3,6 +3,7 @@
 	import type { PersonWithMetadata } from '$lib/db/store';
 	import { addPerson, updatePerson } from '$lib/db';
 	import { downloadPersonVCard } from '$lib/utils/export';
+	import { t } from '$lib/i18n';
 
 	// A person's contact profile: view, edit, create, vCard.
 	interface Props {
@@ -86,23 +87,23 @@
 				>
 					<label class="edit-field">
 						<Mail class="field-icon h-3.5 w-3.5" />
-						<input type="email" placeholder="Email" aria-label="Email" bind:value={editEmail} class="k-input edit-input" />
+						<input type="email" placeholder={$t('Email')} aria-label={$t('Email')} bind:value={editEmail} class="k-input edit-input" />
 					</label>
 					<label class="edit-field">
 						<Phone class="field-icon h-3.5 w-3.5" />
-						<input type="tel" placeholder="Phone" aria-label="Phone" bind:value={editPhone} class="k-input edit-input" />
+						<input type="tel" placeholder={$t('Phone')} aria-label={$t('Phone')} bind:value={editPhone} class="k-input edit-input" />
 					</label>
 					<label class="edit-field">
 						<Building class="field-icon h-3.5 w-3.5" />
-						<input type="text" placeholder="Company" aria-label="Company" bind:value={editCompany} class="k-input edit-input" />
+						<input type="text" placeholder={$t('Company')} aria-label={$t('Company')} bind:value={editCompany} class="k-input edit-input" />
 					</label>
 					<label class="edit-field">
 						<Briefcase class="field-icon h-3.5 w-3.5" />
-						<input type="text" placeholder="Title" aria-label="Title" bind:value={editTitle} class="k-input edit-input" />
+						<input type="text" placeholder={$t('Title')} aria-label={$t('Title')} bind:value={editTitle} class="k-input edit-input" />
 					</label>
 					<div class="edit-actions">
-						<button class="k-btn k-btn-ghost k-btn-sm" onclick={cancelEditing}>Cancel</button>
-						<button class="k-btn k-btn-primary k-btn-sm" onclick={saveEdits}>Save</button>
+						<button class="k-btn k-btn-ghost k-btn-sm" onclick={cancelEditing}>{$t('Cancel')}</button>
+						<button class="k-btn k-btn-primary k-btn-sm" onclick={saveEdits}>{$t('Save')}</button>
 					</div>
 				</div>
 			{:else}
@@ -114,8 +115,8 @@
 						<button
 							class="k-icon-btn field-action"
 							onclick={() => copyToClipboard(person.person?.email || '', 'email')}
-							title="Copy email"
-							aria-label="Copy email"
+							title={$t('Copy email')}
+							aria-label={$t('Copy email')}
 						>
 							{#if copied === 'email'}
 								<Check class="h-3.5 w-3.5" />
@@ -126,8 +127,8 @@
 						<a
 							href="mailto:{person.person.email}"
 							class="k-icon-btn field-action"
-							title="Send email"
-							aria-label="Send email"
+							title={$t('Send email')}
+							aria-label={$t('Send email')}
 						>
 							<ExternalLink class="h-3.5 w-3.5" />
 						</a>
@@ -141,8 +142,8 @@
 						<button
 							class="k-icon-btn field-action"
 							onclick={() => copyToClipboard(person.person?.phone || '', 'phone')}
-							title="Copy phone"
-							aria-label="Copy phone"
+							title={$t('Copy phone')}
+							aria-label={$t('Copy phone')}
 						>
 							{#if copied === 'phone'}
 								<Check class="h-3.5 w-3.5" />
@@ -150,7 +151,7 @@
 								<Copy class="h-3.5 w-3.5" />
 							{/if}
 						</button>
-						<a href="tel:{person.person.phone}" class="k-icon-btn field-action" title="Call" aria-label="Call">
+						<a href="tel:{person.person.phone}" class="k-icon-btn field-action" title={$t('Call')} aria-label={$t('Call')}>
 							<ExternalLink class="h-3.5 w-3.5" />
 						</a>
 					</div>
@@ -180,7 +181,7 @@
 				<div class="profile-actions">
 					<button class="k-btn k-btn-sm" onclick={startEditing}>
 						<Pencil class="h-3.5 w-3.5" />
-						Edit
+						{$t('Edit')}
 					</button>
 					<button class="k-btn k-btn-sm" onclick={() => downloadPersonVCard(person)}>
 						<Download class="h-3.5 w-3.5" />
@@ -191,10 +192,10 @@
 		</div>
 	{:else}
 		<div class="no-profile">
-			<p>No profile yet. Add contact details to keep them next to the notes.</p>
+			<p>{$t('No profile yet. Add contact details to keep them next to the notes.')}</p>
 			<button class="k-btn k-btn-primary k-btn-sm" onclick={createProfile}>
 				<Plus class="h-3.5 w-3.5" />
-				Create profile
+				{$t('Create profile')}
 			</button>
 		</div>
 	{/if}

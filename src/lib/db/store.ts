@@ -35,6 +35,7 @@ import {
 } from '$lib/note-tasks';
 import { get, set, setMany, del } from 'idb-keyval';
 import { writable, derived, type Readable } from 'svelte/store';
+import { msg, tr } from '$lib/i18n';
 import { deleteBlob, getBlob } from './blob-store';
 import { deleteEmbedding, embedMemory } from '$lib/embeddings';
 import { inferenceRouter } from '$lib/inference';
@@ -603,7 +604,7 @@ export async function hasPreOptimizeCopy(): Promise<boolean> {
  */
 export async function undoOptimizeVault(): Promise<void> {
 	const saved = await get<Uint8Array>(BEFORE_OPTIMIZE_KEY);
-	if (!saved || !doc) throw new Error('No copy from before optimizing on this device');
+	if (!saved || !doc) throw new Error(tr('No copy from before optimizing on this device'));
 	const since = plainJSON(doc);
 	doc = mergeRecords(Automerge.load<KurumiDocument>(saved), [since]);
 	// The restored history must win over the optimized one everywhere: a
@@ -1059,6 +1060,11 @@ export async function initDB(): Promise<void> {
 
 		docStore.set(doc);
 
+		// A copy of today's notes, once a day, kept on this device: something
+		// to go back to whatever happens to sync (snapshots.ts). After the
+		// start, not during it.
+		setTimeout(() => void import('./snapshots').then((m) => m.takeDailySnapshot()).catch((err) => console.warn('Daily snapshot failed:', err)), 8_000);
+
 		// Fold the chunks just loaded into a snapshot soon after start.
 		// Compaction otherwise only follows an edit plus 20s idle, so a
 		// capture-and-close habit let chunks pile up and slowed every load.
@@ -1327,7 +1333,8 @@ export function canReadDocument(d: { minAppVersion?: unknown } | null | undefine
 
 export class NewerVaultError extends Error {
 	constructor() {
-		super('A device saved this vault with a newer Kurumi. Reload this device to update it, then sync again.');
+		// Compared by sync (`=== new NewerVaultError().message`): English here, translated where shown.
+		super(msg('A device saved this vault with a newer Kurumi. Reload this device to update it, then sync again.'));
 		this.name = 'NewerVaultError';
 	}
 }
@@ -1437,7 +1444,11 @@ export function setCurrentVault(vaultId: string): void {
 		}
 		void openLinkedVault(config).catch((err) => {
 			const missing = err instanceof DOMException && err.name === 'NotFoundError';
-			showNotice(missing ? `The folder of "${config.name}" wasn't found.` : `Couldn't open "${config.name}": ${err instanceof Error ? err.message : err}`);
+			showNotice(
+				missing
+					? tr('The folder of "{name}" wasn\'t found.', { name: config.name })
+					: tr('Couldn\'t open "{name}": {reason}', { name: config.name, reason: err instanceof Error ? err.message : String(err) })
+			);
 		});
 		return;
 	}
@@ -1497,7 +1508,7 @@ export function vaultLinkKeyOf(): ((note: { id: string }) => string | null | und
 export function canCreateNotes(kind: 'note' | 'capture' = 'note'): boolean {
 	if (!getOpenLinkedVaultId()) return true;
 	if (kind === 'note' && linkedWritable()) return true;
-	showNotice(kind === 'capture' ? NO_CAPTURE : NO_NEW_NOTES);
+	showNotice(tr(kind === 'capture' ? NO_CAPTURE : NO_NEW_NOTES));
 	return false;
 }
 
@@ -1508,7 +1519,7 @@ export function canCreateNotes(kind: 'note' | 'capture' = 'note'): boolean {
  */
 function refuseLinked(...ids: (string | null | undefined)[]): boolean {
 	if (!ids.some(isLinkedId)) return false;
-	showNotice(linkedWritable() ? NOT_IN_LINKED : READ_ONLY_NOTE);
+	showNotice(tr(linkedWritable() ? NOT_IN_LINKED : READ_ONLY_NOTE));
 	return true;
 }
 
@@ -1579,8 +1590,6 @@ export function vaultContents(id: string): VaultContents {
 	};
 }
 
-const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
 /**
  * Delete a vault. One that still has notes or folders in use is refused,
  * saying how many. What is in its trash goes with it (the person already
@@ -1589,17 +1598,19 @@ const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
  * which nothing could reach any more.
  */
 export function deleteVault(id: string): { success: boolean; error?: string } {
-	if (!doc?.vaults) return { success: false, error: 'Database not initialized' };
+	if (!doc?.vaults) return { success: false, error: tr('Database not initialized') };
 
 	const contents = vaultContents(id);
 	if (contents.last) {
-		return { success: false, error: 'This is your only vault. Create another one first.' };
+		return { success: false, error: tr('This is your only vault. Create another one first.') };
 	}
 	if (contents.notes > 0 || contents.folders > 0) {
-		const parts = [contents.notes > 0 ? counted(contents.notes, 'note') : '', contents.folders > 0 ? counted(contents.folders, 'folder') : ''].filter(Boolean);
+		const notes = tr.n(contents.notes, '{n} note', '{n} notes');
+		const folders = tr.n(contents.folders, '{n} folder', '{n} folders');
+		const what = contents.notes > 0 && contents.folders > 0 ? tr('{notes} and {folders}', { notes, folders }) : contents.notes > 0 ? notes : folders;
 		return {
 			success: false,
-			error: `This vault still has ${parts.join(' and ')}. Move them to another vault or to the trash first.`
+			error: tr('This vault still has {what}. Move them to another vault or to the trash first.', { what })
 		};
 	}
 
@@ -2374,7 +2385,7 @@ export function addFolder(name: string, parentId?: string | null, inVaultId?: st
 	// Not in a linked folder: its directories come with its files (a new
 	// note's directory is made with it). The folder returned exists nowhere.
 	if (isLinkedId(parentId) || isLinkedVaultId(inVaultId) || (!inVaultId && getOpenLinkedVaultId())) {
-		showNotice(linkedWritable() ? NOT_IN_LINKED : READ_ONLY_NOTE);
+		showNotice(tr(linkedWritable() ? NOT_IN_LINKED : READ_ONLY_NOTE));
 		return folder;
 	}
 	updateDoc((d) => {
@@ -5183,6 +5194,40 @@ export async function mergeDoc(remoteBinary: Uint8Array): Promise<void> {
 	await saveDoc();
 }
 
+/**
+ * Bring back what an earlier copy of the document held and this one no
+ * longer does: notes, folders and every other record, by id. Nothing that
+ * exists now is changed (the copy is older, so the current version of a
+ * record always wins), which also makes it safe with sync: what comes
+ * back arrives on the other devices as new records.
+ * Used by the snapshots (`snapshots.ts`).
+ */
+export async function restoreMissingRecords(binary: Uint8Array): Promise<{ notes: number; other: number }> {
+	if (!doc) return { notes: 0, other: 0 };
+	let earlier = Automerge.load<KurumiDocument>(binary);
+	if (!canReadDocument(earlier)) throw new NewerVaultError();
+	earlier = recoverHiddenRecords(earlier);
+	const had = plainJSON(doc) as Record<string, Record<string, unknown>>;
+	doc = mergeRecords(doc, [plainJSON(earlier)]);
+	const has = doc as unknown as Record<string, Record<string, unknown>>;
+	let notes = 0;
+	let other = 0;
+	for (const [key, collection] of Object.entries(has)) {
+		if (SCALAR_KEYS.has(key) || !collection || typeof collection !== 'object' || Array.isArray(collection)) continue;
+		const added = Object.keys(collection).filter((id) => !(id in (had[key] ?? {}))).length;
+		if (key === 'memoryObjects') notes += added;
+		else other += added;
+	}
+	docStore.set(doc);
+	await saveDoc();
+	return { notes, other };
+}
+
+/** How many notes the document holds, the trash included (what a snapshot is labelled with). */
+export function storedNoteCount(): number {
+	return Object.keys(doc?.memoryObjects ?? {}).length;
+}
+
 export interface GitImportData {
 	memories: MemoryObject[];
 	folders: Folder[];
@@ -5450,12 +5495,12 @@ function parseImportPayload(
 }
 
 export function analyzeImport(jsonString: string): ImportAnalysis | { error: string } {
-	if (!doc) return { error: 'Database not initialized' };
+	if (!doc) return { error: tr('Database not initialized') };
 
 	try {
 		const data = JSON.parse(jsonString);
 		const parsed = parseImportPayload(data, shownVaultId || DEFAULT_VAULT_ID);
-		if (!parsed) return { error: 'Invalid import format' };
+		if (!parsed) return { error: tr('Invalid import format') };
 
 		// Check for vault conflicts
 		const vaultConflicts: VaultConflict[] = [];
@@ -5478,7 +5523,7 @@ export function analyzeImport(jsonString: string): ImportAnalysis | { error: str
 			totalMemoryObjects: parsed.memoryObjects.length
 		};
 	} catch {
-		return { error: 'Invalid JSON format' };
+		return { error: tr('Invalid JSON format') };
 	}
 }
 
@@ -5496,12 +5541,12 @@ export async function importJSON(
 	error?: string;
 	imported?: { vaults: number; folders: number; memoryObjects: number };
 }> {
-	if (!doc) return { success: false, error: 'Database not initialized' };
+	if (!doc) return { success: false, error: tr('Database not initialized') };
 
 	try {
 		const data = JSON.parse(jsonString);
 		const parsed = parseImportPayload(data, shownVaultId || DEFAULT_VAULT_ID);
-		if (!parsed) return { success: false, error: 'Invalid import format' };
+		if (!parsed) return { success: false, error: tr('Invalid import format') };
 
 		const { vaults, folders, memoryObjects: memories } = parsed;
 
@@ -5606,7 +5651,7 @@ export async function importJSON(
 	} catch (e) {
 		return {
 			success: false,
-			error: `Import failed: ${e instanceof Error ? e.message : 'Unknown error'}`
+			error: tr('Import failed: {reason}', { reason: e instanceof Error ? e.message : tr('Unknown error') })
 		};
 	}
 }
@@ -6296,7 +6341,7 @@ export function findUnlinkedMentions(memoryId: string): MemoryObject[] {
  */
 export function linkUnlinkedMention(sourceId: string, targetTitle: string): boolean {
 	if (isLinkedNoteId(sourceId) && !linkedWritable()) {
-		showNotice(READ_ONLY_NOTE);
+		showNotice(tr(READ_ONLY_NOTE));
 		return false;
 	}
 	const memory = getMemoryObject(sourceId);

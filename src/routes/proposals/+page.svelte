@@ -23,6 +23,7 @@
 	import { goto } from '$app/navigation';
 	import { get } from 'svelte/store';
 	import { onMount } from 'svelte';
+	import { t, msg } from '$lib/i18n';
 	import {
 		AlarmClock,
 		ArrowUpRight,
@@ -40,20 +41,27 @@
 	} from 'lucide-svelte';
 
 	const RECURRENCE_OPTIONS: Array<{ value: Recurrence; label: string }> = [
-		{ value: 'none', label: 'One-off' },
-		{ value: 'daily', label: 'Daily' },
-		{ value: 'weekly', label: 'Weekly' },
-		{ value: 'monthly', label: 'Monthly' },
-		{ value: 'yearly', label: 'Yearly' }
+		{ value: 'none', label: msg('One-off') },
+		{ value: 'daily', label: msg('Daily') },
+		{ value: 'weekly', label: msg('Weekly') },
+		{ value: 'monthly', label: msg('Monthly') },
+		{ value: 'yearly', label: msg('Yearly') }
 	];
+
+	const RECURRENCE_NAMES: Record<Exclude<Recurrence, 'none'>, string> = {
+		daily: msg('daily'),
+		weekly: msg('weekly'),
+		monthly: msg('monthly'),
+		yearly: msg('yearly')
+	};
 
 	// Filter tabs. "To review" (pending + snoozed) is the default — the
 	// decided ones are an audit log, one click away.
 	type Filter = 'open' | 'decided' | 'all';
 	const FILTERS: Array<{ value: Filter; label: string }> = [
-		{ value: 'open', label: 'To review' },
-		{ value: 'decided', label: 'Decided' },
-		{ value: 'all', label: 'All' }
+		{ value: 'open', label: msg('To review') },
+		{ value: 'decided', label: msg('Decided') },
+		{ value: 'all', label: msg('All') }
 	];
 	let filter = $state<Filter>('open');
 
@@ -79,10 +87,10 @@
 			else rejected.push(item);
 		}
 		const all: Group[] = [
-			{ label: 'Pending review', status: 'pending', items: pending },
-			{ label: 'Snoozed', status: 'snoozed', items: snoozed },
-			{ label: 'Approved', status: 'approved', items: approved },
-			{ label: 'Rejected', status: 'rejected', items: rejected }
+			{ label: $t('Pending review'), status: 'pending', items: pending },
+			{ label: $t('Snoozed'), status: 'snoozed', items: snoozed },
+			{ label: $t('Approved'), status: 'approved', items: approved },
+			{ label: $t('Rejected'), status: 'rejected', items: rejected }
 		];
 		if (filter === 'open') return all.slice(0, 2);
 		if (filter === 'decided') return all.slice(2);
@@ -148,7 +156,7 @@
 	});
 
 	function memoryTitle(id: string): string {
-		return $memoryObjects.find((m) => m.id === id)?.title || 'Untitled';
+		return $memoryObjects.find((m) => m.id === id)?.title || $t('Untitled');
 	}
 
 	// Human date label + tone. Only open proposals get overdue/today
@@ -160,9 +168,9 @@
 		if (Number.isNaN(date.getTime())) return { label: iso, tone: '' };
 		const days = Math.round((date.getTime() - new Date(today + 'T00:00:00').getTime()) / 86_400_000);
 		let label: string;
-		if (days === 0) label = 'Today';
-		else if (days === 1) label = 'Tomorrow';
-		else if (days === -1) label = 'Yesterday';
+		if (days === 0) label = $t('Today');
+		else if (days === 1) label = $t('Tomorrow');
+		else if (days === -1) label = $t('Yesterday');
 		else label = formatDue(date);
 		const tone = !active ? '' : days < 0 ? 'danger' : days === 0 ? 'warn' : '';
 		return { label, tone };
@@ -193,7 +201,7 @@
 		approveReminderProposal(proposal.id);
 		const actionItemId = createdActionItemId(proposal.id);
 		pushUndo({
-			label: `Approved reminder`,
+			label: $t('Approved reminder'),
 			undo: () => {
 				if (actionItemId) deleteActionItem(actionItemId);
 				restoreReminderProposal(snapshot);
@@ -206,7 +214,7 @@
 		const snapshot: ReminderProposal = { ...proposal };
 		rejectReminderProposal(proposal.id);
 		pushUndo({
-			label: `Rejected reminder`,
+			label: $t('Rejected reminder'),
 			undo: () => restoreReminderProposal(snapshot)
 		});
 	}
@@ -225,7 +233,7 @@
 		if (itemSnapshot) deleteActionItem(itemSnapshot.id);
 		reopenReminderProposal(proposal.id);
 		pushUndo({
-			label: itemSnapshot ? 'Reopened reminder and removed its to-do' : 'Reopened reminder',
+			label: itemSnapshot ? $t('Reopened reminder and removed its to-do') : $t('Reopened reminder'),
 			undo: () => {
 				if (itemSnapshot) restoreActionItem(itemSnapshot);
 				restoreReminderProposal(snapshot);
@@ -256,7 +264,7 @@
 		const snapshot: ReminderProposal = { ...proposal };
 		snoozeReminderProposal(proposal.id, next);
 		pushUndo({
-			label: `Snoozed reminder`,
+			label: $t('Snoozed reminder'),
 			undo: () => restoreReminderProposal(snapshot)
 		});
 		cancelSnooze();
@@ -276,7 +284,7 @@
 		const snapshot: ReminderProposal = { ...proposal };
 		deleteReminderProposal(proposal.id);
 		pushUndo({
-			label: `Deleted reminder proposal`,
+			label: $t('Deleted reminder proposal'),
 			undo: () => restoreReminderProposal(snapshot)
 		});
 	}
@@ -290,7 +298,7 @@
 		for (const t of targets) approveReminderProposal(t.id);
 		const created = targets.map((t) => createdActionItemId(t.id));
 		pushUndo({
-			label: `Approved ${targets.length} proposals`,
+			label: $t('Approved {n} proposals', { n: targets.length }),
 			undo: () => {
 				for (const id of created) if (id) deleteActionItem(id);
 				for (const snap of snapshots) restoreReminderProposal(snap);
@@ -305,7 +313,7 @@
 		const snapshots = targets.map((p) => ({ ...p }));
 		for (const t of targets) rejectReminderProposal(t.id);
 		pushUndo({
-			label: `Rejected ${targets.length} proposals`,
+			label: $t('Rejected {n} proposals', { n: targets.length }),
 			undo: () => {
 				for (const snap of snapshots) restoreReminderProposal(snap);
 			}
@@ -319,7 +327,7 @@
 		const snapshots = targets.map((p) => ({ ...p }));
 		for (const t of targets) deleteReminderProposal(t.id);
 		pushUndo({
-			label: `Deleted ${targets.length} proposals`,
+			label: $t('Deleted {n} proposals', { n: targets.length }),
 			undo: () => {
 				for (const snap of snapshots) restoreReminderProposal(snap);
 			}
@@ -412,45 +420,45 @@
 </script>
 
 <svelte:head>
-	<title>Suggested reminders - Kurumi</title>
+	<title>{$t('Suggested reminders')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">Suggested reminders</h1>
+			<h1 class="k-page-title">{$t('Suggested reminders')}</h1>
 			<p class="k-page-subtitle">
-				{pendingCount} pending
+				{$t('{n} pending', { n: pendingCount })}
 				{#if $reminderProposals.length > pendingCount}
-					· {$reminderProposals.length - pendingCount} snoozed or decided
+					· {$t('{n} snoozed or decided', { n: $reminderProposals.length - pendingCount })}
 				{/if}
 			</p>
 		</div>
 		<KeyHints>
-				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> next, previous</span>
-				<span><kbd class="k-kbd">Space</kbd> select</span>
-				<span><kbd class="k-kbd">a</kbd> approve</span>
-				<span><kbd class="k-kbd">s</kbd> snooze</span>
-				<span><kbd class="k-kbd">r</kbd> reject</span>
-				<span><kbd class="k-kbd">d</kbd> delete</span>
+				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> {$t('next, previous')}</span>
+				<span><kbd class="k-kbd">Space</kbd> {$t('select')}</span>
+				<span><kbd class="k-kbd">a</kbd> {$t('approve')}</span>
+				<span><kbd class="k-kbd">s</kbd> {$t('snooze')}</span>
+				<span><kbd class="k-kbd">r</kbd> {$t('reject')}</span>
+				<span><kbd class="k-kbd">d</kbd> {$t('delete')}</span>
 		</KeyHints>
 		{#if visiblePendingCount > 0}
 			<button class="k-btn shrink-0" onclick={selectAllPending}>
 				<SquareCheck class="h-4 w-4" />
-				Select pending
+				{$t('Select pending')}
 			</button>
 		{/if}
 	</header>
 
 	{#if $reminderProposals.length > 0}
-		<div class="k-segmented mb-4" role="group" aria-label="Filter">
+		<div class="k-segmented mb-4" role="group" aria-label={$t('Filter')}>
 			{#each FILTERS as f (f.value)}
 				<button
 					class="inline-flex items-center gap-1.5"
 					onclick={() => setFilter(f.value)}
 					aria-pressed={filter === f.value}
 				>
-					{f.label}
+					{$t(f.label)}
 					<span class="text-xs tabular-nums text-[var(--color-text-faint)]">{filterCounts[f.value]}</span>
 				</button>
 			{/each}
@@ -458,29 +466,29 @@
 	{/if}
 
 	{#if selectionSize > 0}
-		<div class="k-bulk-bar" role="toolbar" aria-label="Bulk actions">
+		<div class="k-bulk-bar" role="toolbar" aria-label={$t('Bulk actions')}>
 			<span class="px-2 text-xs font-medium tabular-nums text-[var(--color-text)]">
-				{selectionSize} selected
+				{$t('{n} selected', { n: selectionSize })}
 			</span>
 			<button class="k-btn k-btn-ghost k-btn-sm" onclick={bulkApprove}>
 				<Check class="h-3.5 w-3.5" />
-				Approve
+				{$t('Approve')}
 			</button>
 			<button class="k-btn k-btn-ghost k-btn-sm" onclick={bulkReject}>
 				<X class="h-3.5 w-3.5" />
-				Reject
+				{$t('Reject')}
 			</button>
 			<button class="k-btn k-btn-ghost k-btn-danger k-btn-sm" onclick={bulkDelete}>
 				<Trash2 class="h-3.5 w-3.5" />
-				Delete
+				{$t('Delete')}
 			</button>
 			<span class="ml-auto flex items-center gap-1">
 				{#if visiblePendingCount > 0}
 					<button class="k-btn k-btn-ghost k-btn-sm" onclick={selectAllPending}>
-						Select all pending
+						{$t('Select all pending')}
 					</button>
 				{/if}
-				<button class="k-icon-btn" onclick={clearSelection} title="Clear selection (Esc)" aria-label="Clear selection">
+				<button class="k-icon-btn" onclick={clearSelection} title={$t('Clear selection (Esc)')} aria-label={$t('Clear selection')}>
 					<X class="h-4 w-4" />
 				</button>
 			</span>
@@ -490,20 +498,19 @@
 	{#if $reminderProposals.length === 0}
 		<div class="k-empty">
 			<Bell />
-			<p class="k-empty-title">No reminder proposals yet</p>
+			<p class="k-empty-title">{$t('No reminder proposals yet')}</p>
 			<p class="max-w-sm">
-				Kurumi scans voice memos and meetings for follow-ups like “remind me
-				tomorrow” and queues them here for your review.
+				{$t('Kurumi scans voice memos and meetings for follow-ups like “remind me tomorrow” and queues them here for your review.')}
 			</p>
 		</div>
 	{:else if flatOrder.length === 0}
 		<div class="k-empty">
 			<CircleCheck />
-			<p class="k-empty-title">{filter === 'open' ? 'All reviewed' : 'Nothing decided yet'}</p>
+			<p class="k-empty-title">{filter === 'open' ? $t('All reviewed') : $t('Nothing decided yet')}</p>
 			<p>
 				{filter === 'open'
-					? 'Every proposal has been approved or rejected.'
-					: 'Approved and rejected proposals will show up here.'}
+					? $t('Every proposal has been approved or rejected.')
+					: $t('Approved and rejected proposals will show up here.')}
 			</p>
 		</div>
 	{:else}
@@ -528,7 +535,7 @@
 								<button
 									class="select-box"
 									onclick={() => toggleSelected(proposal.id)}
-									aria-label={isSelected(proposal.id) ? 'Deselect' : 'Select'}
+									aria-label={isSelected(proposal.id) ? $t('Deselect') : $t('Select')}
 									aria-pressed={isSelected(proposal.id)}
 								>
 									{#if isSelected(proposal.id)}
@@ -569,22 +576,22 @@
 											bind:value={snoozeDate}
 											onkeydown={handleSnoozeKeydown}
 											class="k-input h-7 w-auto text-xs"
-											aria-label="Snooze until"
+											aria-label={$t('Snooze until')}
 											use:autofocus
 										/>
-										<button class="k-btn k-btn-ghost k-btn-sm" onclick={cancelSnooze}>Cancel</button>
+										<button class="k-btn k-btn-ghost k-btn-sm" onclick={cancelSnooze}>{$t('Cancel')}</button>
 										<button class="k-btn k-btn-primary k-btn-sm" onclick={saveSnooze} disabled={!snoozeDate}>
-											Snooze
+											{$t('Snooze')}
 										</button>
 									</div>
 								{:else}
 									<div class="badges">
 										{#if open}
-											<label class="k-badge recurrence-picker" title="Repeat">
+											<label class="k-badge recurrence-picker" title={$t('Repeat')}>
 												<Repeat class="h-3 w-3" />
 												<select
 													value={proposal.recurrence ?? 'none'}
-													aria-label="Repeat"
+													aria-label={$t('Repeat')}
 													onchange={(e) =>
 														updateReminderProposalRecurrence(
 															proposal.id,
@@ -592,14 +599,14 @@
 														)}
 												>
 													{#each RECURRENCE_OPTIONS as opt (opt.value)}
-														<option value={opt.value}>{opt.label}</option>
+														<option value={opt.value}>{$t(opt.label)}</option>
 													{/each}
 												</select>
 											</label>
 										{:else if proposal.recurrence && proposal.recurrence !== 'none'}
 											<span class="k-badge capitalize">
 												<Repeat class="h-3 w-3" />
-												{proposal.recurrence}
+												{$t(RECURRENCE_NAMES[proposal.recurrence])}
 											</span>
 										{/if}
 										<span
@@ -618,24 +625,24 @@
 											<button
 												class="k-icon-btn approve"
 												onclick={() => handleApprove(proposal)}
-												title="Approve and create to-do (a)"
-												aria-label="Approve"
+												title={$t('Approve and create to-do (a)')}
+												aria-label={$t('Approve')}
 											>
 												<Check class="h-4 w-4" />
 											</button>
 											<button
 												class="k-icon-btn"
 												onclick={() => startSnooze(proposal)}
-												title="Snooze (s)"
-												aria-label="Snooze"
+												title={$t('Snooze (s)')}
+												aria-label={$t('Snooze')}
 											>
 												<AlarmClock class="h-4 w-4" />
 											</button>
 											<button
 												class="k-icon-btn"
 												onclick={() => handleReject(proposal)}
-												title="Reject (r)"
-												aria-label="Reject"
+												title={$t('Reject (r)')}
+												aria-label={$t('Reject')}
 											>
 												<X class="h-4 w-4" />
 											</button>
@@ -643,16 +650,16 @@
 											<button
 												class="k-icon-btn"
 												onclick={() => handleReopen(proposal)}
-												title="Reopen"
-												aria-label="Reopen"
+												title={$t('Reopen')}
+												aria-label={$t('Reopen')}
 											>
 												<RotateCcw class="h-4 w-4" />
 											</button>
 											<button
 												class="k-icon-btn danger"
 												onclick={() => handleDelete(proposal)}
-												title="Delete (d)"
-												aria-label="Delete"
+												title={$t('Delete (d)')}
+												aria-label={$t('Delete')}
 											>
 												<Trash2 class="h-4 w-4" />
 											</button>

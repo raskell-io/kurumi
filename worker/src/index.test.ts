@@ -70,4 +70,63 @@ describe('sync worker', () => {
 		expect((await call(env, '/claim?code=from-the-log', { method: 'POST' })).status).toBe(200);
 		expect((await call(env, '/claim?code=from-the-log', { method: 'POST' })).status).toBe(409);
 	});
+
+	it('gives each further device a token of its own, lists them, and removes one without touching the others', async () => {
+		const bucket = fakeBucket();
+		const env = { KURUMI_BUCKET: bucket } as unknown as Env;
+		const first = tokenFrom(((await (await call(env, '/claim', { method: 'POST' })).json()) as { link: string }).link);
+		const as = (token: string) => ({ Authorization: `Bearer ${token}` });
+		const list = async (token: string) =>
+			(await (await call(env, '/devices', { headers: as(token) })).json()) as {
+				devices: { id: string; name: string; current: boolean }[];
+				legacy: boolean;
+			};
+
+		// Only a device that may sync can look or add
+		expect((await call(env, '/devices')).status).toBe(401);
+		expect((await call(env, '/devices', { headers: as('nope') })).status).toBe(403);
+
+		const added = (await (await call(env, '/devices', { method: 'POST', headers: as(first), body: JSON.stringify({ name: '  Phone  ' }) })).json()) as { id: string; token: string; name: string };
+		expect(added.name).toBe('Phone');
+		expect(added.token).not.toBe(first);
+		expect(new TextDecoder().decode(bucket.objects.get('kurumi-config/tokens.json')!.body)).not.toContain(added.token);
+		expect((await list(first)).devices.map((d) => [d.name, d.current])).toEqual([['First device', true], ['Phone', false]]);
+		expect((await list(added.token)).devices.map((d) => [d.name, d.current])).toEqual([['First device', false], ['Phone', true]]);
+
+		// A device names itself once it has joined; only itself
+		expect((await call(env, '/devices', { method: 'PUT', headers: as(added.token), body: JSON.stringify({ name: 'iPhone · Safari' }) })).status).toBe(200);
+		expect((await list(first)).devices.map((d) => d.name)).toEqual(['First device', 'iPhone · Safari']);
+
+		// The phone syncs with its own token…
+		expect((await call(env, '/sync', { method: 'PUT', headers: as(added.token), body: new Uint8Array([7]) })).status).toBe(200);
+		// …until it is removed; the first device is untouched
+		expect((await call(env, `/devices?id=${added.id}`, { method: 'DELETE', headers: as(first) })).status).toBe(200);
+		expect((await call(env, '/sync', { headers: as(added.token) })).status).toBe(403);
+		expect((await call(env, '/sync', { headers: as(first) })).status).toBe(200);
+		expect((await call(env, '/devices?id=nobody', { method: 'DELETE', headers: as(first) })).status).toBe(404);
+		// The last one can't remove itself: the server would be anyone's to claim
+		const me = (await list(first)).devices[0].id;
+		expect((await call(env, `/devices?id=${me}`, { method: 'DELETE', headers: as(first) })).status).toBe(409);
+		expect((await call(env, '/sync', { headers: as(first) })).status).toBe(200);
+	});
+
+	it('keeps devices paired before working as one entry that can be removed as a whole', async () => {
+		const bucket = fakeBucket();
+		const env = { KURUMI_BUCKET: bucket } as unknown as Env;
+		// As written by a server from before devices had their own tokens
+		const old = 'shared-token-from-before';
+		const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(old)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+		await bucket.put('kurumi-config/tokens.json', JSON.stringify({ hashes: [hash], claimedAt: '2026-11-01T00:00:00Z' }));
+		const as = (token: string) => ({ Authorization: `Bearer ${token}` });
+		expect((await call(env, '/sync', { headers: as(old) })).status).toBe(404); // may sync, nothing stored yet
+		const seen = (await (await call(env, '/devices', { headers: as(old) })).json()) as { devices: unknown[]; legacy: boolean; currentIsLegacy: boolean };
+		expect(seen).toMatchObject({ devices: [], legacy: true, currentIsLegacy: true });
+		// It can't be removed while it is all there is
+		expect((await call(env, '/devices?id=legacy', { method: 'DELETE', headers: as(old) })).status).toBe(409);
+		// A device with its own token, then the shared one goes
+		const mine = (await (await call(env, '/devices', { method: 'POST', headers: as(old), body: JSON.stringify({ name: 'Laptop' }) })).json()) as { token: string };
+		expect((await call(env, '/devices?id=legacy', { method: 'DELETE', headers: as(mine.token) })).status).toBe(200);
+		expect((await call(env, '/sync', { headers: as(old) })).status).toBe(403);
+		expect((await call(env, '/sync', { headers: as(mine.token) })).status).toBe(404);
+	});
 });

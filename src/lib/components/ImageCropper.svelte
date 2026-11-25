@@ -6,6 +6,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { portal } from '$lib/actions/portal';
+	import { t } from '$lib/i18n';
 
 	let { src, onDone }: { src: string; onDone: (blob: Blob | null) => void } = $props();
 
@@ -95,7 +96,7 @@
 			onDone(blob);
 		} catch {
 			// A picture from another website can be shown but not read back.
-			error = "This picture can't be cropped here. Save it and add it to the note as a file first.";
+			error = $t("This picture can't be cropped here. Save it and add it to the note as a file first.");
 			working = false;
 		}
 	}
@@ -121,9 +122,9 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div use:portal class="k-dialog-backdrop cropper-backdrop" onclick={() => onDone(null)} role="presentation">
-	<div class="k-dialog cropper grid gap-3 p-4" role="dialog" aria-modal="true" aria-label="Crop image" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+	<div class="k-dialog cropper grid gap-3 p-4" role="dialog" aria-modal="true" aria-label={$t('Crop image')} tabindex="-1" onclick={(e) => e.stopPropagation()}>
 		<div class="flex items-center gap-2">
-			<h2 class="flex-1 text-base font-semibold text-[var(--color-text)]">Crop image</h2>
+			<h2 class="flex-1 text-base font-semibold text-[var(--color-text)]">{$t('Crop image')}</h2>
 			<span class="text-xs text-[var(--color-text-faint)]">{size}</span>
 		</div>
 		<div class="stage">
@@ -143,7 +144,7 @@
 						data-testid="crop-frame"
 						style="left:{frame.x * 100}%;top:{frame.y * 100}%;width:{frame.w * 100}%;height:{frame.h * 100}%"
 						role="group"
-						aria-label="Crop frame: arrow keys move it, Shift and arrow keys resize it"
+						aria-label={$t('Crop frame: arrow keys move it, Shift and arrow keys resize it')}
 						tabindex="0"
 						onkeydown={nudge}
 						onpointerdown={(e) => startDrag(e, 'move')}
@@ -167,9 +168,9 @@
 		</div>
 		{#if error}<p class="text-xs text-[var(--color-danger)]" role="alert">{error}</p>{/if}
 		<div class="flex items-center gap-2">
-			<p class="min-w-0 flex-1 text-xs text-[var(--color-text-muted)]">Drag the frame or its edges. Undo in the note brings the whole picture back.</p>
-			<button class="k-btn" onclick={() => onDone(null)}>Cancel</button>
-			<button class="k-btn k-btn-primary" onclick={crop} disabled={!loaded || working}>Crop</button>
+			<p class="min-w-0 flex-1 text-xs text-[var(--color-text-muted)]">{$t('Drag the frame or its edges. Undo in the note brings the whole picture back.')}</p>
+			<button class="k-btn" onclick={() => onDone(null)}>{$t('Cancel')}</button>
+			<button class="k-btn k-btn-primary" onclick={crop} disabled={!loaded || working}>{$t('Crop')}</button>
 		</div>
 	</div>
 </div>

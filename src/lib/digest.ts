@@ -24,6 +24,7 @@ import {
 } from '$lib/db';
 import type { MemoryObject, ActionItem, ReminderProposal, Template } from '$lib/db/types';
 import { inferenceRouter, getLocalInferenceSettings } from '$lib/inference';
+import { tr } from '$lib/i18n';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -271,8 +272,8 @@ export function detectPatterns(): DetectedPattern[] {
 		if (count >= 6) {
 			patterns.push({
 				type: 'frequent-person',
-				message: `${name} appears in ${count} memories this month`,
-				actionLabel: 'View',
+				message: tr('{name} appears in {count} memories this month', { name, count }),
+				actionLabel: tr('View'),
 				actionHref: `/people/${encodeURIComponent(name)}`
 			});
 		}
@@ -290,8 +291,8 @@ export function detectPatterns(): DetectedPattern[] {
 		if (now - lastSeen > thirtyDays * 3) {
 			patterns.push({
 				type: 'stale-topic',
-				message: `Topic "${topic}" hasn't been referenced in 3+ months`,
-				actionLabel: 'View',
+				message: tr('Topic "{topic}" hasn\'t been referenced in 3+ months', { topic }),
+				actionLabel: tr('View'),
 				actionHref: `/read/topic/${encodeURIComponent(topic)}`
 			});
 		}
@@ -308,8 +309,8 @@ export function detectPatterns(): DetectedPattern[] {
 		if (count >= 50) {
 			patterns.push({
 				type: 'broad-tag',
-				message: `Tag #${tag} has ${count} memories — consider splitting`,
-				actionLabel: 'Manage',
+				message: tr('Tag #{tag} has {count} memories — consider splitting', { tag, count }),
+				actionLabel: tr('Manage'),
 				actionHref: '/tags'
 			});
 		}
@@ -327,8 +328,8 @@ export function detectPatterns(): DetectedPattern[] {
 	if (missingSummary.length > 0) {
 		patterns.push({
 			type: 'missing-summary',
-			message: `${missingSummary.length} transcribed memo${missingSummary.length === 1 ? '' : 's'} missing a summary`,
-			actionLabel: 'View',
+			message: tr.n(missingSummary.length, '{n} transcribed memo missing a summary', '{n} transcribed memos missing a summary'),
+			actionLabel: tr('View'),
 			actionHref: '/actions'
 		});
 	}

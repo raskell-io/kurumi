@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { formatDay } from '$lib/dates/format';
 	import { parseWikilink, wikilinkLabel, markdownSection, markdownBlock, stripBlockIds } from '$lib/wikilinks';
 	/**
@@ -144,11 +145,11 @@
 			<div class="flex items-center gap-1.5 text-xs text-[var(--color-text-faint)]">
 				<FileText class="h-3.5 w-3.5" />
 				{#if folderName}<span class="truncate">{folderName}</span><span>·</span>{/if}
-				<span class="shrink-0">Edited {formatEdited(target.updatedAt)}</span>
+				<span class="shrink-0">{$t('Edited {when}', { when: formatEdited(target.updatedAt) })}</span>
 			</div>
 			<div class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-[var(--color-text)]">
 				{#if target.icon}<NoteIcon icon={target.icon} class="h-4 w-4" />{/if}
-				<span class="truncate">{target.title || 'Untitled'}</span>
+				<span class="truncate">{target.title || $t('Untitled')}</span>
 			</div>
 			{#if linkTitle.trim().toLowerCase() !== (target.title || '').trim().toLowerCase()}
 				<!-- Linked by a key rather than the title (a linked folder) -->
@@ -157,25 +158,25 @@
 			{#if excerpt}
 				<p class="mt-1 line-clamp-4 text-[0.8125rem] leading-relaxed text-[var(--color-text-muted)]">{excerpt}</p>
 			{:else}
-				<p class="mt-1 text-[0.8125rem] italic text-[var(--color-text-faint)]">Empty note</p>
+				<p class="mt-1 text-[0.8125rem] italic text-[var(--color-text-faint)]">{$t('Empty note')}</p>
 			{/if}
 			<div class="flex items-center gap-3">
 				<button class="open-btn" onclick={() => { const t = linkTitle!; linkTitle = null; onOpen(t); }}>
-					Open note
+					{$t('Open note')}
 				</button>
 				{#if onOpenSide}
-					<button class="open-btn" onclick={() => { const t = linkTitle!; linkTitle = null; onOpenSide(t); }} title="Alt+click a link does the same">
-						Open to the side
+					<button class="open-btn" onclick={() => { const t = linkTitle!; linkTitle = null; onOpenSide(t); }} title={$t('Alt+click a link does the same')}>
+						{$t('Open to the side')}
 					</button>
 				{/if}
 			</div>
 		{:else}
 			<div class="flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
 				<FilePlus class="h-4 w-4 text-[var(--color-text-faint)]" />
-				<span class="min-w-0 truncate">No note called “{linkTitle}” yet</span>
+				<span class="min-w-0 truncate">{$t('No note called “{title}” yet', { title: linkTitle })}</span>
 			</div>
 			<button class="open-btn" onclick={() => { const t = linkTitle!; linkTitle = null; onOpen(t); }}>
-				Create it
+				{$t('Create it')}
 			</button>
 		{/if}
 	</div>

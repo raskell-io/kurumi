@@ -2,6 +2,7 @@
 	import type { ActionItem, ActionItemStatus } from '$lib/db';
 	import { todayIso } from '$lib/db';
 	import { dueInfo } from '$lib/utils/due';
+	import { t, msg } from '$lib/i18n';
 	import { ArrowUpRight, CalendarClock, ChevronLeft, ChevronRight, Repeat, User } from 'lucide-svelte';
 
 	// Kanban view of action items: Open → In progress → Done. Drag a card
@@ -16,10 +17,16 @@
 	let { items, memoryTitle, onMove, onOpenSource }: Props = $props();
 
 	const COLUMNS: { status: ActionItemStatus; label: string }[] = [
-		{ status: 'open', label: 'Open' },
-		{ status: 'in_progress', label: 'In progress' },
-		{ status: 'done', label: 'Done' }
+		{ status: 'open', label: msg('Open') },
+		{ status: 'in_progress', label: msg('In progress') },
+		{ status: 'done', label: msg('Done') }
 	];
+	const RECURRENCE_TITLES: Record<string, string> = {
+		daily: msg('Repeats daily'),
+		weekly: msg('Repeats weekly'),
+		monthly: msg('Repeats monthly'),
+		yearly: msg('Repeats yearly')
+	};
 	const DONE_LIMIT = 25;
 	const today = todayIso();
 
@@ -51,12 +58,12 @@
 	}
 </script>
 
-<div class="board" role="list" aria-label="To-dos board">
+<div class="board" role="list" aria-label={$t('To-dos board')}>
 	{#each columns as col (col.status)}
 		<div
 			class="board-col"
 			class:drop-target={dropTarget === col.status && dragId !== null}
-			aria-label={col.label}
+			aria-label={$t(col.label)}
 			role="listitem"
 			ondragover={(e) => {
 				if (!dragId) return;
@@ -72,7 +79,7 @@
 			}}
 		>
 			<h2 class="board-col-title">
-				{col.label}
+				{$t(col.label)}
 				<span class="tabular-nums font-normal text-[var(--color-text-faint)]">{col.total}</span>
 			</h2>
 			<ul class="board-cards">
@@ -102,13 +109,13 @@
 								</span>
 							{/if}
 							{#if item.recurrence !== 'none'}
-								<span class="meta-chip" title="Repeats {item.recurrence}"><Repeat class="h-3 w-3" /></span>
+								<span class="meta-chip" title={$t(RECURRENCE_TITLES[item.recurrence] ?? msg('Repeats'))}><Repeat class="h-3 w-3" /></span>
 							{/if}
 							{#if item.assignee}
 								<span class="meta-chip"><User class="h-3 w-3" />{item.assignee}</span>
 							{/if}
 							{#if item.memoryObjectId}
-								<button class="meta-chip source" onclick={() => onOpenSource(item.memoryObjectId!)} title="Open source note">
+								<button class="meta-chip source" onclick={() => onOpenSource(item.memoryObjectId!)} title={$t('Open source note')}>
 									<ArrowUpRight class="h-3 w-3" /><span class="truncate">{memoryTitle(item.memoryObjectId)}</span>
 								</button>
 							{/if}
@@ -117,8 +124,8 @@
 									class="k-icon-btn !h-6 !w-6"
 									disabled={index === 0}
 									onclick={() => step(item, -1)}
-									aria-label="Move to {COLUMNS[index - 1]?.label ?? 'previous column'}"
-									title="Move left"
+									aria-label={$t('Move to {column}', { column: COLUMNS[index - 1] ? $t(COLUMNS[index - 1].label) : $t('previous column') })}
+									title={$t('Move left')}
 								>
 									<ChevronLeft class="h-3.5 w-3.5" />
 								</button>
@@ -126,8 +133,8 @@
 									class="k-icon-btn !h-6 !w-6"
 									disabled={index === COLUMNS.length - 1}
 									onclick={() => step(item, 1)}
-									aria-label="Move to {COLUMNS[index + 1]?.label ?? 'next column'}"
-									title="Move right"
+									aria-label={$t('Move to {column}', { column: COLUMNS[index + 1] ? $t(COLUMNS[index + 1].label) : $t('next column') })}
+									title={$t('Move right')}
 								>
 									<ChevronRight class="h-3.5 w-3.5" />
 								</button>
@@ -135,12 +142,12 @@
 						</div>
 					</li>
 				{:else}
-					<li class="board-empty">{dragId ? 'Drop here' : 'Nothing here'}</li>
+					<li class="board-empty">{dragId ? $t('Drop here') : $t('Nothing here')}</li>
 				{/each}
 			</ul>
 			{#if col.status === 'done' && col.total > DONE_LIMIT}
 				<button class="k-btn k-btn-ghost k-btn-sm mt-1 w-full" onclick={() => (showAllDone = !showAllDone)}>
-					{showAllDone ? 'Show recent only' : `Show all ${col.total}`}
+					{showAllDone ? $t('Show recent only') : $t('Show all {n}', { n: col.total })}
 				</button>
 			{/if}
 		</div>

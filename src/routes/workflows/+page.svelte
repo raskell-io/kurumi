@@ -13,6 +13,7 @@
 		WORKFLOW_EXAMPLES
 	} from '$lib/workflows';
 	import { pushUndo } from '$lib/stores/undo';
+	import { t } from '$lib/i18n';
 	import { Workflow as WorkflowIcon, Play, Pencil, Trash2, Plus, CircleCheck, CircleAlert, Loader2 } from 'lucide-svelte';
 
 	type Draft = { name: string; instructions: string; schedule: WorkflowSchedule; output: 'note' | 'none'; notify: boolean };
@@ -48,7 +49,7 @@
 
 	function remove(w: Workflow) {
 		const removed = deleteWorkflow(w.id);
-		if (removed) pushUndo({ label: `Deleted “${w.name}”`, undo: () => restoreWorkflow(removed) });
+		if (removed) pushUndo({ label: $t('Deleted “{name}”', { name: w.name }), undo: () => restoreWorkflow(removed) });
 	}
 
 	async function run(w: Workflow) {
@@ -68,57 +69,57 @@
 </script>
 
 <svelte:head>
-	<title>Workflows - Kurumi</title>
+	<title>{$t('Workflows')} - Kurumi</title>
 </svelte:head>
 
 <div class="h-full overflow-y-auto">
 	<main class="k-page">
 		<header class="k-page-header">
 			<div class="min-w-0">
-				<h1 class="k-page-title">Workflows</h1>
-				<p class="k-page-subtitle">Instructions the assistant carries out on a schedule, and writes up as a note.</p>
+				<h1 class="k-page-title">{$t('Workflows')}</h1>
+				<p class="k-page-subtitle">{$t('Instructions the assistant carries out on a schedule, and writes up as a note.')}</p>
 			</div>
 			{#if editingId === null}
-				<button type="button" class="k-btn k-btn-primary shrink-0" onclick={() => startNew()}><Plus class="h-4 w-4" /> New workflow</button>
+				<button type="button" class="k-btn k-btn-primary shrink-0" onclick={() => startNew()}><Plus class="h-4 w-4" /> {$t('New workflow')}</button>
 			{/if}
 		</header>
 
 		{#if !keyed}
-			<p class="notice">Workflows use the agent, which needs an OpenAI API key (Settings → AI assistant).</p>
+			<p class="notice">{$t('Workflows use the agent, which needs an OpenAI API key (Settings → AI assistant).')}</p>
 		{/if}
 		<label class="run-here">
 			<input type="checkbox" class="k-check" bind:checked={runHere} onchange={() => setWorkflowsRunHere(runHere)} />
-			Run scheduled workflows on this device <span class="hint">(they run while Kurumi is open; a run missed while it was closed happens at the next start)</span>
+			{$t('Run scheduled workflows on this device')} <span class="hint">{$t('(they run while Kurumi is open; a run missed while it was closed happens at the next start)')}</span>
 		</label>
 
 		{#if editingId !== null}
 			<form class="editor" onsubmit={(e) => { e.preventDefault(); save(); }}>
-				<input class="k-input" bind:value={draft.name} placeholder="Name, e.g. Monday planning" aria-label="Workflow name" />
-				<textarea class="k-input instructions" bind:value={draft.instructions} rows="5" aria-label="Instructions" placeholder="What should it do? e.g. Look at last week's meetings, propose the to-dos that came out of them, and summarize where each project stands."></textarea>
+				<input class="k-input" bind:value={draft.name} placeholder={$t('Name, e.g. Monday planning')} aria-label={$t('Workflow name')} />
+				<textarea class="k-input instructions" bind:value={draft.instructions} rows="5" aria-label={$t('Instructions')} placeholder={$t("What should it do? e.g. Look at last week's meetings, propose the to-dos that came out of them, and summarize where each project stands.")}></textarea>
 				<div class="row">
-					<select class="k-input" bind:value={draft.schedule.kind} aria-label="How often">
-						<option value="manual">Only when I run it</option>
-						<option value="daily">Every day</option>
-						<option value="weekly">Every week</option>
-						<option value="monthly">Every month</option>
+					<select class="k-input" bind:value={draft.schedule.kind} aria-label={$t('How often')}>
+						<option value="manual">{$t('Only when I run it')}</option>
+						<option value="daily">{$t('Every day')}</option>
+						<option value="weekly">{$t('Every week')}</option>
+						<option value="monthly">{$t('Every month')}</option>
 					</select>
 					{#if draft.schedule.kind === 'weekly'}
-						<select class="k-input" bind:value={draft.schedule.weekday} aria-label="Day of the week">
-							{#each WEEKDAYS as day, i (day)}<option value={i}>{day}</option>{/each}
+						<select class="k-input" bind:value={draft.schedule.weekday} aria-label={$t('Day of the week')}>
+							{#each WEEKDAYS as day, i (day)}<option value={i}>{$t(day)}</option>{/each}
 						</select>
 					{:else if draft.schedule.kind === 'monthly'}
-						<input class="k-input day" type="number" min="1" max="31" bind:value={draft.schedule.day} aria-label="Day of the month" />
+						<input class="k-input day" type="number" min="1" max="31" bind:value={draft.schedule.day} aria-label={$t('Day of the month')} />
 					{/if}
 					{#if draft.schedule.kind !== 'manual'}
-						<input class="k-input time" type="time" bind:value={draft.schedule.time} aria-label="Time" />
+						<input class="k-input time" type="time" bind:value={draft.schedule.time} aria-label={$t('Time')} />
 					{/if}
 				</div>
-				<label class="check"><input type="checkbox" class="k-check" checked={draft.output === 'note'} onchange={(e) => (draft.output = (e.target as HTMLInputElement).checked ? 'note' : 'none')} /> Save the result as a note</label>
-				<label class="check"><input type="checkbox" class="k-check" bind:checked={draft.notify} onchange={askNotifications} /> Notify me when it ran</label>
-				<p class="hint">It can read your notes, to-dos, people and projects, and propose to-dos for you to approve. It can't change anything.</p>
+				<label class="check"><input type="checkbox" class="k-check" checked={draft.output === 'note'} onchange={(e) => (draft.output = (e.target as HTMLInputElement).checked ? 'note' : 'none')} /> {$t('Save the result as a note')}</label>
+				<label class="check"><input type="checkbox" class="k-check" bind:checked={draft.notify} onchange={askNotifications} /> {$t('Notify me when it ran')}</label>
+				<p class="hint">{$t("It can read your notes, to-dos, people and projects, and propose to-dos for you to approve. It can't change anything.")}</p>
 				<div class="row end">
-					<button type="button" class="k-btn k-btn-ghost" onclick={() => (editingId = null)}>Cancel</button>
-					<button class="k-btn k-btn-primary" disabled={!draft.instructions.trim()}>{editingId === 'new' ? 'Create' : 'Save'}</button>
+					<button type="button" class="k-btn k-btn-ghost" onclick={() => (editingId = null)}>{$t('Cancel')}</button>
+					<button class="k-btn k-btn-primary" disabled={!draft.instructions.trim()}>{editingId === 'new' ? $t('Create') : $t('Save')}</button>
 				</div>
 			</form>
 		{/if}
@@ -126,8 +127,8 @@
 		{#if $workflows.length === 0 && editingId === null}
 			<div class="k-empty">
 				<WorkflowIcon />
-				<p class="k-empty-title">No workflows yet</p>
-				<p>Start from one of these, or write your own:</p>
+				<p class="k-empty-title">{$t('No workflows yet')}</p>
+				<p>{$t('Start from one of these, or write your own:')}</p>
 				<div class="examples">
 					{#each WORKFLOW_EXAMPLES as example (example.name)}
 						<button type="button" class="k-btn k-btn-sm" onclick={() => startNew(example)}>{example.name}</button>
@@ -146,31 +147,31 @@
 						<div class="min-w-0 flex-1">
 							<p class="name">{w.name}</p>
 							<p class="meta">
-								{scheduleLabel(w.schedule)}{w.enabled ? '' : ' · paused'}
-								{#if next} · next {when(next)}{/if}
+								{scheduleLabel(w.schedule)}{w.enabled ? '' : ` · ${$t('paused')}`}
+								{#if next} · {$t('next {when}', { when: when(next) })}{/if}
 							</p>
 						</div>
 						<button type="button" class="k-btn k-btn-sm" onclick={() => run(w)} disabled={busy || !keyed} data-testid="run-workflow">
-							{#if busy}<Loader2 class="h-3.5 w-3.5 animate-spin" /> Running…{:else}<Play class="h-3.5 w-3.5" /> Run now{/if}
+							{#if busy}<Loader2 class="h-3.5 w-3.5 animate-spin" /> {$t('Running…')}{:else}<Play class="h-3.5 w-3.5" /> {$t('Run now')}{/if}
 						</button>
-						<input type="checkbox" class="k-switch" checked={w.enabled} onchange={(e) => updateWorkflow(w.id, { enabled: (e.target as HTMLInputElement).checked })} aria-label="Scheduled" title="Run on its schedule" />
-						<button type="button" class="k-icon-btn" onclick={() => startEdit(w)} aria-label="Edit workflow" title="Edit"><Pencil class="h-3.5 w-3.5" /></button>
-						<button type="button" class="k-icon-btn danger" onclick={() => remove(w)} aria-label="Delete workflow" title="Delete"><Trash2 class="h-3.5 w-3.5" /></button>
+						<input type="checkbox" class="k-switch" checked={w.enabled} onchange={(e) => updateWorkflow(w.id, { enabled: (e.target as HTMLInputElement).checked })} aria-label={$t('Scheduled')} title={$t('Run on its schedule')} />
+						<button type="button" class="k-icon-btn" onclick={() => startEdit(w)} aria-label={$t('Edit workflow')} title={$t('Edit')}><Pencil class="h-3.5 w-3.5" /></button>
+						<button type="button" class="k-icon-btn danger" onclick={() => remove(w)} aria-label={$t('Delete workflow')} title={$t('Delete')}><Trash2 class="h-3.5 w-3.5" /></button>
 					</div>
 					<p class="instructions-preview">{w.instructions}</p>
 					{#if last}
 						<button type="button" class="last" onclick={() => (expanded = expanded === w.id ? null : w.id)} aria-expanded={expanded === w.id}>
 							{#if last.status === 'ok'}<CircleCheck class="h-3.5 w-3.5 text-[var(--color-accent)]" />{:else}<CircleAlert class="h-3.5 w-3.5 text-[var(--color-danger)]" />{/if}
-							Last run {when(last.at)} · {w.runs.length} run{w.runs.length === 1 ? '' : 's'} logged
+							{$t('Last run {when}', { when: when(last.at) })} · {$t.n(w.runs.length, '{n} run logged', '{n} runs logged')}
 						</button>
 						{#if expanded === w.id}
 							<ol class="log">
 								{#each w.runs as r (r.at)}
 									<li class:error={r.status === 'error'}>
 										<span class="at">{when(r.at)}</span>
-										<span class="summary">{r.summary || (r.status === 'ok' ? 'Done' : 'Failed')}</span>
-										{#if r.tools.length}<span class="tools">used {r.tools.join(', ')}</span>{/if}
-										{#if r.noteId && getMemoryObject(r.noteId)}<a href="/memory/{r.noteId}">Open note</a>{/if}
+										<span class="summary">{r.summary || (r.status === 'ok' ? $t('Done') : $t('Failed'))}</span>
+										{#if r.tools.length}<span class="tools">{$t('used {tools}', { tools: r.tools.join(', ') })}</span>{/if}
+										{#if r.noteId && getMemoryObject(r.noteId)}<a href="/memory/{r.noteId}">{$t('Open note')}</a>{/if}
 									</li>
 								{/each}
 							</ol>

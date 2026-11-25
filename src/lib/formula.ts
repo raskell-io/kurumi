@@ -13,6 +13,8 @@
  * Dates are YYYY-MM-DD strings. Lists (multi-select, relations) are arrays.
  */
 
+import { tr } from '$lib/i18n';
+
 export type FormulaValue = number | string | boolean | null | FormulaValue[];
 
 type Node =
@@ -31,7 +33,7 @@ function tokenize(src: string): string[] {
 		if (/^\s*$/.test(src.slice(i))) break;
 		re.lastIndex = i;
 		const m = re.exec(src);
-		if (!m) throw new FormulaError(`Unexpected “${src.slice(i).trim()[0]}”`);
+		if (!m) throw new FormulaError(tr('Unexpected “{token}”', { token: src.slice(i).trim()[0] }));
 		tokens.push(m[1]);
 		i = re.lastIndex;
 	}
@@ -46,12 +48,12 @@ export function parseFormula(src: string): Node {
 	const peek = () => tokens[pos];
 	const next = () => tokens[pos++];
 	const expect = (t: string) => {
-		if (next() !== t) throw new FormulaError(`Expected “${t}”`);
+		if (next() !== t) throw new FormulaError(tr('Expected “{token}”', { token: t }));
 	};
 
 	function primary(): Node {
 		const t = next();
-		if (t === undefined) throw new FormulaError('Unexpected end');
+		if (t === undefined) throw new FormulaError(tr('Unexpected end'));
 		if (/^\d/.test(t)) return { t: 'lit', v: Number(t) };
 		if (/^["']/.test(t)) return { t: 'lit', v: t.slice(1, -1).replace(/\\(.)/g, '$1') };
 		if (t === '(') {
@@ -75,7 +77,7 @@ export function parseFormula(src: string): Node {
 			expect(')');
 			return { t: 'call', name: t, args };
 		}
-		throw new FormulaError(`Unexpected “${t}”`);
+		throw new FormulaError(tr('Unexpected “{token}”', { token: t }));
 	}
 
 	function expr(min: number): Node {
@@ -89,7 +91,7 @@ export function parseFormula(src: string): Node {
 
 	if (tokens.length === 0) return { t: 'lit', v: null };
 	const tree = expr(0);
-	if (pos < tokens.length) throw new FormulaError(`Unexpected “${tokens[pos]}”`);
+	if (pos < tokens.length) throw new FormulaError(tr('Unexpected “{token}”', { token: tokens[pos] }));
 	return tree;
 }
 
@@ -198,7 +200,7 @@ function call(name: string, args: FormulaValue[], today: string): FormulaValue {
 		case 'day':
 			return isDate(a) ? Number(a.slice(8, 10)) : null;
 	}
-	throw new FormulaError(`No function “${name}”`);
+	throw new FormulaError(tr('No function “{name}”', { name }));
 }
 
 function compare(a: FormulaValue, b: FormulaValue): number {
@@ -214,7 +216,7 @@ export function evaluateFormula(src: string | Node, getProp: (name: string) => F
 	const tree = typeof src === 'string' ? parseFormula(src) : src;
 	let steps = 0;
 	const ev = (n: Node): FormulaValue => {
-		if (++steps > 10000) throw new FormulaError('Too complex');
+		if (++steps > 10000) throw new FormulaError(tr('Too complex'));
 		switch (n.t) {
 			case 'lit':
 				return n.v;

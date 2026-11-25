@@ -4,6 +4,7 @@
 	 * plugin may do), turn off, remove. $lib/plugins/host.ts runs them.
 	 */
 	import { onMount } from 'svelte';
+	import { t } from '$lib/i18n';
 	import { installedPlugins, startPlugins, inspectPlugin, fetchPlugin, installPlugin, setPluginEnabled, removePlugin } from '$lib/plugins/host';
 	import { PERMISSIONS, type PluginManifest } from '$lib/plugins/manifest';
 	import { ShieldCheck, Trash2 } from 'lucide-svelte';
@@ -24,7 +25,7 @@
 			const manifest = inspectPlugin(code);
 			pending = { manifest, code, source, update: $installedPlugins.some((p) => p.manifest.id === manifest.id) };
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Could not read the plugin';
+			error = err instanceof Error ? $t(err.message) : $t('Could not read the plugin');
 		} finally {
 			busy = false;
 		}
@@ -48,28 +49,27 @@
 </script>
 
 <section id="plugins" class="set-section" aria-labelledby="plugins-title">
-	<h2 id="plugins-title" class="set-section-title">Plugins</h2>
+	<h2 id="plugins-title" class="set-section-title">{$t('Plugins')}</h2>
 	<p class="set-section-desc">
-		Small programs that add commands to ⌘K. Each runs in a sandbox: it can't see the page, your other data or
-		the internet, only what you allow below. Installed on this device.
+		{$t("Small programs that add commands to ⌘K. Each runs in a sandbox: it can't see the page, your other data or the internet, only what you allow below. Installed on this device.")}
 	</p>
 
 	{#if pending}
-		<div class="approve" role="dialog" aria-label="Install plugin">
-			<p class="title"><ShieldCheck class="h-4 w-4 text-[var(--color-accent)]" /> {pending.update ? 'Update' : 'Install'} “{pending.manifest.name}” {pending.manifest.version}?</p>
+		<div class="approve" role="dialog" aria-label={$t('Install plugin')}>
+			<p class="title"><ShieldCheck class="h-4 w-4 text-[var(--color-accent)]" /> {pending.update ? $t('Update “{name}” {version}?', { name: pending.manifest.name, version: pending.manifest.version }) : $t('Install “{name}” {version}?', { name: pending.manifest.name, version: pending.manifest.version })}</p>
 			{#if pending.manifest.description}<p class="desc">{pending.manifest.description}</p>{/if}
-			<p class="desc">From {pending.source}{pending.manifest.author ? ` · by ${pending.manifest.author}` : ''}</p>
-			<p class="label">It will be able to:</p>
+			<p class="desc">{pending.manifest.author ? $t('From {source} · by {author}', { source: pending.source, author: pending.manifest.author }) : $t('From {source}', { source: pending.source })}</p>
+			<p class="label">{$t('It will be able to:')}</p>
 			<ul>
-				<li>Add commands to ⌘K and show short messages</li>
+				<li>{$t('Add commands to ⌘K and show short messages')}</li>
 				{#each pending.manifest.permissions as permission (permission)}
-					<li><strong>{PERMISSIONS[permission]}</strong></li>
+					<li><strong>{$t(PERMISSIONS[permission])}</strong></li>
 				{/each}
 			</ul>
-			<p class="desc">It can't use the network. Only install plugins you trust with these.</p>
+			<p class="desc">{$t("It can't use the network. Only install plugins you trust with these.")}</p>
 			<div class="actions">
-				<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => (pending = null)}>Cancel</button>
-				<button type="button" class="k-btn k-btn-primary k-btn-sm" onclick={approve}>{pending.update ? 'Update' : 'Install'}</button>
+				<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => (pending = null)}>{$t('Cancel')}</button>
+				<button type="button" class="k-btn k-btn-primary k-btn-sm" onclick={approve}>{pending.update ? $t('Update') : $t('Install')}</button>
 			</div>
 		</div>
 	{/if}
@@ -81,7 +81,7 @@
 					<div class="set-row-label">{plugin.manifest.name} <span class="version">{plugin.manifest.version}</span></div>
 					<p class="set-row-help">
 						{plugin.manifest.description}
-						<br />Can: {['commands', ...plugin.manifest.permissions.map((p) => PERMISSIONS[p].toLowerCase())].join(', ')} · from {plugin.source}
+						<br />{$t('Can: {can} · from {source}', { can: [$t('commands'), ...plugin.manifest.permissions.map((p) => $t(PERMISSIONS[p]).toLowerCase())].join(', '), source: plugin.source })}
 					</p>
 				</div>
 				<div class="flex items-center gap-2">
@@ -90,9 +90,9 @@
 						class="k-switch"
 						checked={plugin.enabled}
 						onchange={(e) => setPluginEnabled(plugin.manifest.id, (e.target as HTMLInputElement).checked)}
-						aria-label="Turn {plugin.manifest.name} on or off"
+						aria-label={$t('Turn {name} on or off', { name: plugin.manifest.name })}
 					/>
-					<button type="button" class="k-icon-btn danger" onclick={() => removePlugin(plugin.manifest.id)} aria-label="Remove {plugin.manifest.name}" title="Remove">
+					<button type="button" class="k-icon-btn danger" onclick={() => removePlugin(plugin.manifest.id)} aria-label={$t('Remove {name}', { name: plugin.manifest.name })} title={$t('Remove')}>
 						<Trash2 class="h-3.5 w-3.5" />
 					</button>
 				</div>
@@ -101,19 +101,19 @@
 
 		<div class="set-row">
 			<div class="set-row-text">
-				<label class="set-row-label" for="plugin-url">Install a plugin</label>
-				<p class="set-row-help">A link to a plugin's <code>.js</code> file, or the file itself. <a href="https://github.com/raskell-io/kurumi/blob/main/docs/plugins.md" target="_blank" rel="noopener noreferrer">Writing plugins</a></p>
+				<label class="set-row-label" for="plugin-url">{$t('Install a plugin')}</label>
+				<p class="set-row-help">{@html $t.html('A link to a plugin\'s <code>.js</code> file, or the file itself. <a href="https://github.com/raskell-io/kurumi/blob/main/docs/plugins.md" target="_blank" rel="noopener noreferrer">Writing plugins</a>')}</p>
 			</div>
 			<form class="install" onsubmit={(e) => { e.preventDefault(); if (url.trim()) void fromUrl(); }}>
 				<input id="plugin-url" class="k-input sm:!w-64" type="url" bind:value={url} placeholder="https://…/plugin.js" />
-				<button class="k-btn k-btn-sm" disabled={busy || !url.trim()}>Review</button>
+				<button class="k-btn k-btn-sm" disabled={busy || !url.trim()}>{$t('Review')}</button>
 			</form>
 		</div>
 		<div class="set-row">
-			<div class="set-row-text"><div class="set-row-label">Or</div></div>
+			<div class="set-row-text"><div class="set-row-label">{$t('Or')}</div></div>
 			<div class="flex flex-wrap items-center gap-2">
-				<label class="k-btn k-btn-sm">From a file…<input type="file" accept=".js,text/javascript" class="sr-only" onchange={fromFile} /></label>
-				<button type="button" class="k-btn k-btn-sm" onclick={example} disabled={busy}>Try the example</button>
+				<label class="k-btn k-btn-sm">{$t('From a file…')}<input type="file" accept=".js,text/javascript" class="sr-only" onchange={fromFile} /></label>
+				<button type="button" class="k-btn k-btn-sm" onclick={example} disabled={busy}>{$t('Try the example')}</button>
 			</div>
 		</div>
 	</div>

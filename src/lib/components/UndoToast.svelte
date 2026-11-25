@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { undoHead, undoLast, dismissUndo } from '$lib/stores/undo';
 	import { fadeOut } from '$lib/motion';
 	import { afterNavigate } from '$app/navigation';
@@ -51,11 +52,11 @@
 {#if $undoHead && visibleId === $undoHead.id}
 	<div class="undo-toast" role="status" aria-live="polite" out:fadeOut>
 		<span class="label">{$undoHead.label}</span>
-		<button class="undo-btn" onclick={handleUndo} title="Undo (⌘Z)">
+		<button class="undo-btn" onclick={handleUndo} title={$t('Undo (⌘Z)')}>
 			<Undo2 class="h-3.5 w-3.5" />
-			Undo
+			{$t('Undo')}
 		</button>
-		<button class="close-btn" onclick={handleDismiss} aria-label="Dismiss">
+		<button class="close-btn" onclick={handleDismiss} aria-label={$t('Dismiss')}>
 			<X class="h-3.5 w-3.5" />
 		</button>
 	</div>

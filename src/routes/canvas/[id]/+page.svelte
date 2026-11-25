@@ -9,6 +9,7 @@
 	 * connect them.
 	 */
 	import { page } from '$app/stores';
+	import { t } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import { memoryObjects, updateMemoryObject, type MemoryObject } from '$lib/db';
@@ -312,7 +313,7 @@
 		}
 		selected = null;
 		pushUndo({
-			label: 'Removed from the canvas',
+			label: $t('Removed from the canvas'),
 			undo: () => {
 				data = parseCanvas(before);
 				save();
@@ -386,7 +387,7 @@
 </script>
 
 <svelte:head>
-	<title>{canvasMemory?.title || 'Canvas'} - Kurumi</title>
+	<title>{canvasMemory?.title || $t('Canvas')} - Kurumi</title>
 </svelte:head>
 
 <svelte:window onkeydown={onKey} />
@@ -398,28 +399,28 @@
 			<input
 				class="canvas-title"
 				value={canvasMemory.title}
-				placeholder="Untitled canvas"
-				aria-label="Canvas name"
+				placeholder={$t('Untitled canvas')}
+				aria-label={$t('Canvas name')}
 				onchange={(e) => updateMemoryObject(canvasMemory!.id, { title: e.currentTarget.value.trim() })}
 			/>
 			<span class="flex-1"></span>
-			<button type="button" class="k-btn k-btn-ghost" onclick={() => addNode({ type: 'text', text: '', width: 260, height: 120 }, true)} title="Text card (or double-click the board)">
-				<StickyNote class="h-3.5 w-3.5" /><span class="hidden sm:inline">Text</span>
+			<button type="button" class="k-btn k-btn-ghost" onclick={() => addNode({ type: 'text', text: '', width: 260, height: 120 }, true)} title={$t('Text card (or double-click the board)')}>
+				<StickyNote class="h-3.5 w-3.5" /><span class="hidden sm:inline">{$t('Text')}</span>
 			</button>
 			<button type="button" class="k-btn k-btn-ghost" bind:this={pickNoteBtn} onclick={() => (pickNoteOpen = !pickNoteOpen)}>
-				<NotebookText class="h-3.5 w-3.5" /><span class="hidden sm:inline">Note</span>
+				<NotebookText class="h-3.5 w-3.5" /><span class="hidden sm:inline">{$t('Note')}</span>
 			</button>
 			<button type="button" class="k-btn k-btn-ghost" bind:this={linkBtn} onclick={() => (linkOpen = !linkOpen)}>
-				<Link2 class="h-3.5 w-3.5" /><span class="hidden sm:inline">Link</span>
+				<Link2 class="h-3.5 w-3.5" /><span class="hidden sm:inline">{$t('Link')}</span>
 			</button>
 			<button type="button" class="k-btn k-btn-ghost" onclick={() => addNode({ type: 'group', label: 'Group', width: 640, height: 400 }, true)}>
-				<SquareDashed class="h-3.5 w-3.5" /><span class="hidden sm:inline">Group</span>
+				<SquareDashed class="h-3.5 w-3.5" /><span class="hidden sm:inline">{$t('Group')}</span>
 			</button>
 			<span class="mx-1 h-4 w-px bg-[var(--color-border)]" aria-hidden="true"></span>
-			<button type="button" class="k-icon-btn" onclick={() => zoomAt(zoom / 1.25)} aria-label="Zoom out" title="Zoom out"><ZoomOut class="h-4 w-4" /></button>
+			<button type="button" class="k-icon-btn" onclick={() => zoomAt(zoom / 1.25)} aria-label={$t('Zoom out')} title={$t('Zoom out')}><ZoomOut class="h-4 w-4" /></button>
 			<span class="w-10 text-center text-xs tabular-nums text-[var(--color-text-muted)]">{Math.round(zoom * 100)}%</span>
-			<button type="button" class="k-icon-btn" onclick={() => zoomAt(zoom * 1.25)} aria-label="Zoom in" title="Zoom in"><ZoomIn class="h-4 w-4" /></button>
-			<button type="button" class="k-icon-btn" onclick={fit} aria-label="Fit to content" title="Fit to content"><Maximize class="h-4 w-4" /></button>
+			<button type="button" class="k-icon-btn" onclick={() => zoomAt(zoom * 1.25)} aria-label={$t('Zoom in')} title={$t('Zoom in')}><ZoomIn class="h-4 w-4" /></button>
+			<button type="button" class="k-icon-btn" onclick={fit} aria-label={$t('Fit to content')} title={$t('Fit to content')}><Maximize class="h-4 w-4" /></button>
 		</div>
 
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -486,38 +487,38 @@
 					>
 						{#if node.type === 'group'}
 							{#if editing === node.id}
-								<input class="group-label-input" value={node.label ?? ''} onblur={(e) => finishEdit(node, e.currentTarget.value)} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} aria-label="Group name" use:focusEnd />
+								<input class="group-label-input" value={node.label ?? ''} onblur={(e) => finishEdit(node, e.currentTarget.value)} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} aria-label={$t('Group name')} use:focusEnd />
 							{:else}
-								<span class="group-label">{node.label || 'Group'}</span>
+								<span class="group-label">{node.label || $t('Group')}</span>
 							{/if}
 						{:else if node.type === 'text'}
 							{#if editing === node.id}
 								<textarea
 									class="card-editor"
 									value={node.text ?? ''}
-									placeholder="Write in Markdown…"
+									placeholder={$t('Write in Markdown…')}
 									onblur={(e) => finishEdit(node, e.currentTarget.value)}
 									onkeydown={(e) => {
 										if (e.key === 'Escape') e.currentTarget.blur();
 									}}
-									aria-label="Card text"
+									aria-label={$t('Card text')}
 									use:focusEnd
 								></textarea>
 							{:else}
 								<div class="card-body">
-									{#if node.text?.trim()}<MarkdownRenderer content={node.text} />{:else}<span class="card-empty">Double-click to write</span>{/if}
+									{#if node.text?.trim()}<MarkdownRenderer content={node.text} />{:else}<span class="card-empty">{$t('Double-click to write')}</span>{/if}
 								</div>
 							{/if}
 						{:else if node.type === 'file'}
 							{#if memory}
 								<div class="card-note-head">
 									<NoteIcon icon={memory.icon} class="h-4 w-4 text-[var(--color-text-faint)]" />
-									<span class="truncate">{memory.title || 'Untitled'}</span>
-									<button type="button" class="card-open" onclick={() => openNote(node)} aria-label="Open note" title="Open note"><ArrowUpRight class="h-3.5 w-3.5" /></button>
+									<span class="truncate">{memory.title || $t('Untitled')}</span>
+									<button type="button" class="card-open" onclick={() => openNote(node)} aria-label={$t('Open note')} title={$t('Open note')}><ArrowUpRight class="h-3.5 w-3.5" /></button>
 								</div>
 								<p class="card-note-body">{markdownExcerpt(memory.summaryShort || memory.bodyMarkdown || '', 400)}</p>
 							{:else}
-								<span class="card-empty">{node.file?.replace(/\.md$/i, '') || 'Note'} isn’t here</span>
+								<span class="card-empty">{$t('{name} isn’t here', { name: node.file?.replace(/\.md$/i, '') || $t('Note') })}</span>
 							{/if}
 						{:else if node.type === 'link'}
 							<a class="card-link" href={node.url} target="_blank" rel="noopener noreferrer">
@@ -529,10 +530,10 @@
 						{#if selected?.id === node.id && editing !== node.id}
 							{#each SIDES as side (side)}
 								<!-- svelte-ignore a11y_no_static_element_interactions -->
-								<div class="canvas-handle handle-{side}" onpointerdown={(e) => onHandleDown(e, node, side)} title="Drag to another card to connect"></div>
+								<div class="canvas-handle handle-{side}" onpointerdown={(e) => onHandleDown(e, node, side)} title={$t('Drag to another card to connect')}></div>
 							{/each}
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
-							<div class="canvas-resize" onpointerdown={(e) => onResizeDown(e, node)} title="Resize"></div>
+							<div class="canvas-resize" onpointerdown={(e) => onResizeDown(e, node)} title={$t('Resize')}></div>
 						{/if}
 					</div>
 				{/each}
@@ -540,48 +541,48 @@
 
 			{#if data.nodes.length === 0}
 				<div class="canvas-empty">
-					<p>Double-click anywhere for a text card, or add a note, link or group from the toolbar.</p>
+					<p>{$t('Double-click anywhere for a text card, or add a note, link or group from the toolbar.')}</p>
 				</div>
 			{/if}
 		</div>
 
 		{#if selectedNode || selectedEdge}
-			<div class="canvas-inspector" role="toolbar" aria-label="Selected item">
+			<div class="canvas-inspector" role="toolbar" aria-label={$t('Selected item')}>
 				<Palette class="h-3.5 w-3.5 text-[var(--color-text-faint)]" />
-				<button type="button" class="swatch swatch-none" class:is-on={!(selectedNode ?? selectedEdge)?.color} onclick={() => setColor(undefined)} aria-label="No color" title="No color"></button>
+				<button type="button" class="swatch swatch-none" class:is-on={!(selectedNode ?? selectedEdge)?.color} onclick={() => setColor(undefined)} aria-label={$t('No color')} title={$t('No color')}></button>
 				{#each CANVAS_COLORS as c (c.id)}
-					<button type="button" class="swatch" class:is-on={(selectedNode ?? selectedEdge)?.color === c.id} style="background: {c.value}" onclick={() => setColor(c.id)} aria-label={c.label} title={c.label}></button>
+					<button type="button" class="swatch" class:is-on={(selectedNode ?? selectedEdge)?.color === c.id} style="background: {c.value}" onclick={() => setColor(c.id)} aria-label={$t(c.label)} title={$t(c.label)}></button>
 				{/each}
 				{#if selectedEdge}
 					<span class="mx-1 h-4 w-px bg-[var(--color-border)]" aria-hidden="true"></span>
 					<input
 						class="edge-label-input"
-						placeholder="Label"
+						placeholder={$t('Label')}
 						value={selectedEdge.label ?? ''}
 						onchange={(e) => {
 							const edge = selectedEdge!;
 							const v = e.currentTarget.value.trim();
 							change(() => (v ? (edge.label = v) : delete edge.label));
 						}}
-						aria-label="Connection label"
+						aria-label={$t('Connection label')}
 					/>
-					<button type="button" class="k-icon-btn" onclick={toggleArrow} aria-label="Arrow" title="Arrow on or off">
+					<button type="button" class="k-icon-btn" onclick={toggleArrow} aria-label={$t('Arrow')} title={$t('Arrow on or off')}>
 						{#if selectedEdge.toEnd === 'none'}<Minus class="h-4 w-4" />{:else}<MoveRight class="h-4 w-4" />{/if}
 					</button>
 				{/if}
 				<span class="mx-1 h-4 w-px bg-[var(--color-border)]" aria-hidden="true"></span>
-				<button type="button" class="k-icon-btn hover:!text-[var(--color-danger)]" onclick={deleteSelected} aria-label="Delete" title="Delete (Backspace)"><Trash2 class="h-4 w-4" /></button>
+				<button type="button" class="k-icon-btn hover:!text-[var(--color-danger)]" onclick={deleteSelected} aria-label={$t('Delete')} title={$t('Delete (Backspace)')}><Trash2 class="h-4 w-4" /></button>
 			</div>
 		{/if}
 	</div>
 
 	{#if pickNoteOpen && pickNoteBtn}
-		<Popover anchor={pickNoteBtn} onClose={() => (pickNoteOpen = false)} width="18rem" label="Add a note">
+		<Popover anchor={pickNoteBtn} onClose={() => (pickNoteOpen = false)} width="18rem" label={$t('Add a note')}>
 			<label class="relative mb-1 block">
 				<Search class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-text-faint)]" />
 				<input
 					class="k-input !h-8 !pl-8 text-sm"
-					placeholder="Find a note"
+					placeholder={$t('Find a note')}
 					bind:value={noteQuery}
 					onkeydown={(e) => e.key === 'Enter' && noteCandidates[0] && addNote(noteCandidates[0])}
 					use:focusEnd
@@ -590,28 +591,28 @@
 			<div class="max-h-64 overflow-y-auto">
 				{#each noteCandidates as m (m.id)}
 					<button type="button" class="k-menu-item" onclick={() => addNote(m)}>
-						<NoteIcon icon={m.icon} class="h-4 w-4 text-[var(--color-text-faint)]" /><span class="truncate">{m.title || 'Untitled'}</span>
+						<NoteIcon icon={m.icon} class="h-4 w-4 text-[var(--color-text-faint)]" /><span class="truncate">{m.title || $t('Untitled')}</span>
 					</button>
 				{:else}
-					<p class="k-menu-label">No notes match.</p>
+					<p class="k-menu-label">{$t('No notes match.')}</p>
 				{/each}
 			</div>
 		</Popover>
 	{/if}
 
 	{#if linkOpen && linkBtn}
-		<Popover anchor={linkBtn} onClose={() => (linkOpen = false)} width="18rem" label="Add a link">
+		<Popover anchor={linkBtn} onClose={() => (linkOpen = false)} width="18rem" label={$t('Add a link')}>
 			<form class="flex gap-1.5 p-1" onsubmit={(e) => { e.preventDefault(); addLink(); }}>
-				<input class="k-input !h-8 text-sm" placeholder="https://…" bind:value={linkUrl} aria-label="Link" use:focusEnd />
-				<button type="submit" class="k-btn k-btn-primary">Add</button>
+				<input class="k-input !h-8 text-sm" placeholder="https://…" bind:value={linkUrl} aria-label={$t('Link')} use:focusEnd />
+				<button type="submit" class="k-btn k-btn-primary">{$t('Add')}</button>
 			</form>
 		</Popover>
 	{/if}
 {:else}
 	<div class="k-empty">
 		<LayoutDashboard />
-		<p class="k-empty-title">Canvas not found</p>
-		<p>It may have been deleted, or be in another vault.</p>
+		<p class="k-empty-title">{$t('Canvas not found')}</p>
+		<p>{$t('It may have been deleted, or be in another vault.')}</p>
 	</div>
 {/if}
 

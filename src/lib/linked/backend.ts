@@ -28,6 +28,7 @@ import { getLinkedVault, setActiveLinkedVaultId } from './config';
 import { READ_ONLY_NOTE } from './capabilities';
 import { mergeText } from '$lib/sync/text-merge';
 import { showNotice } from '$lib/stores/notice';
+import { msg, tr } from '$lib/i18n';
 import type { LinkedChange, LinkedChanges, LinkedNoteInfo, LinkedSaveIssue, LinkedVaultConfig, NoteFile, OpenedFolder } from './types';
 
 // ---- Ids ---------------------------------------------------------------
@@ -483,7 +484,7 @@ function forgetSaves(): void {
 	issues.set(new Map());
 }
 
-const DELETED = 'This file was deleted outside Kurumi.';
+const DELETED = msg('This file was deleted outside Kurumi.');
 const errorName = (err: unknown) => (err instanceof DOMException ? err.name : '');
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -509,7 +510,7 @@ export function linkedTitleEditable(id: string): boolean {
  */
 export function saveLinkedNote(id: string, save: LinkedSave): void {
 	if (!mounted || !isLinkedNoteId(id)) return;
-	if (mounted.config.readOnly) return showNotice(READ_ONLY_NOTE);
+	if (mounted.config.readOnly) return showNotice(tr(READ_ONLY_NOTE));
 	const waiting = issueMap.get(id);
 	if (waiting) {
 		// Paused until the user decides; keep what they would write up to date.
@@ -552,7 +553,7 @@ async function writeNote(id: string, save: LinkedSave, again = false): Promise<v
 		// don't touch the same lines.
 		const both = body === save.basedOn ? current : mergeText(save.basedOn, body, current);
 		if (both === null) {
-			setIssue(id, { kind: 'conflict', message: 'This note was changed outside Kurumi while you were editing it.', mine, theirs: current });
+			setIssue(id, { kind: 'conflict', message: msg('This note was changed outside Kurumi while you were editing it.'), mine, theirs: current });
 			return;
 		}
 		merged = both !== body;
@@ -598,7 +599,7 @@ async function writeNote(id: string, save: LinkedSave, again = false): Promise<v
 		}
 		setIssue(id, {
 			kind: name === 'ConflictError' ? 'conflict' : 'error',
-			message: name === 'ConflictError' ? 'This note was changed outside Kurumi while you were editing it.' : `Couldn't save: ${errorText(err)}`,
+			message: name === 'ConflictError' ? msg('This note was changed outside Kurumi while you were editing it.') : tr("Couldn't save: {error}", { error: errorText(err) }),
 			mine: { ...mine, body },
 			...(name === 'ConflictError' ? { theirs: current } : {})
 		});
@@ -606,14 +607,14 @@ async function writeNote(id: string, save: LinkedSave, again = false): Promise<v
 	}
 	if (mounted !== open) return;
 	apply(open, [{ type: 'upsert', note: { rel: info.relPath, content, hash: written.hash, mtime: written.mtime, size: content.length } }]);
-	if (merged) showNotice('Merged with a change made outside Kurumi.');
+	if (merged) showNotice(tr('Merged with a change made outside Kurumi.'));
 }
 
 /** Hold a save for the user instead of writing it (an edit from before a restart whose file changed since). */
 export function raiseLinkedConflict(id: string, mine: { title?: string; body: string }): void {
 	const note = mounted?.data.notes.get(id);
 	if (!note || note.bodyMarkdown === mine.body) return;
-	setIssue(id, { kind: 'conflict', message: 'This note was changed outside Kurumi after your last edit.', mine, theirs: note.bodyMarkdown });
+	setIssue(id, { kind: 'conflict', message: msg('This note was changed outside Kurumi after your last edit.'), mine, theirs: note.bodyMarkdown });
 }
 
 /**
@@ -748,7 +749,7 @@ async function createFile(rel: string, content: string, id: string): Promise<voi
 		applyLinkedChanges(open.config, open.data, [{ type: 'remove', rel }]);
 		queued.delete(id);
 		changed();
-		showNotice(errorName(err) === 'InvalidModificationError' ? `A file called ${rel} already exists in the folder.` : `Couldn't create ${rel}: ${errorText(err)}`);
+		showNotice(errorName(err) === 'InvalidModificationError' ? tr('A file called {rel} already exists in the folder.', { rel }) : tr("Couldn't create {rel}: {error}", { rel, error: errorText(err) }));
 	} finally {
 		busy.delete(id);
 		// What was typed while the file was being made.
@@ -847,7 +848,7 @@ async function readFile(open: Mounted, rel: string): Promise<ArrayBuffer | null>
 		// Said once per file: the app reads files up to 25 MB.
 		if (errorName(err) === 'QuotaExceededError' && !tooLarge.has(rel)) {
 			tooLarge.add(rel);
-			showNotice(`${rel} is larger than 25 MB and isn't shown.`);
+			showNotice(tr("{rel} is larger than 25 MB and isn't shown.", { rel }));
 		}
 		return null;
 	}
@@ -994,7 +995,7 @@ export function openLinkedFile(noteId: string, href: string): boolean {
 	void readFile(open, rel).then((bytes) => {
 		if (!bytes) {
 			tab?.close();
-			if (!tooLarge.has(rel)) showNotice(`${rel} isn't in the folder.`);
+			if (!tooLarge.has(rel)) showNotice(tr("{rel} isn't in the folder.", { rel }));
 			return;
 		}
 		const url = URL.createObjectURL(new Blob([bytes], { type: typeOf(rel) }));
@@ -1040,7 +1041,7 @@ export async function revealLinkedFile(noteId?: string): Promise<void> {
 	try {
 		await invoke('linked_reveal', { vault: open.config.id, rel });
 	} catch (err) {
-		showNotice(errorName(err) === 'NotFoundError' ? 'That file is no longer in the folder.' : `Couldn't show it in the file manager: ${errorText(err)}`);
+		showNotice(errorName(err) === 'NotFoundError' ? tr('That file is no longer in the folder.') : tr("Couldn't show it in the file manager: {error}", { error: errorText(err) }));
 	}
 }
 

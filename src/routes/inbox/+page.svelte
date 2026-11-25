@@ -12,6 +12,7 @@
 	import { pushUndo } from '$lib/stores/undo';
 	import { formatRelative } from '$lib/dates/format';
 	import { collapse } from '$lib/motion';
+	import { t } from '$lib/i18n';
 	import DoneToggle from '$lib/components/ui/DoneToggle.svelte';
 	import DueChip from '$lib/components/ui/DueChip.svelte';
 	import KeyHints from '$lib/components/ui/KeyHints.svelte';
@@ -108,7 +109,7 @@
 		if (item.recurrence !== 'none') completeRecurring(item.id);
 		else updateActionItemStatus(item.id, 'done');
 		pushUndo({
-			label: item.recurrence !== 'none' ? 'Completed recurring item' : 'Marked done',
+			label: item.recurrence !== 'none' ? $t('Completed recurring item') : $t('Marked done'),
 			undo: () => updateActionItemStatus(item.id, previousStatus)
 		});
 	}
@@ -182,7 +183,7 @@
 </script>
 
 <svelte:head>
-	<title>Inbox - Kurumi</title>
+	<title>{$t('Inbox')} - Kurumi</title>
 </svelte:head>
 
 {#snippet sectionHeader(label: string, count: number, href?: string)}
@@ -190,14 +191,14 @@
 		{label}
 		<span class="tabular-nums font-normal">{count}</span>
 		{#if href}
-			<a class="view-all" {href}>View all</a>
+			<a class="view-all" {href}>{$t('View all')}</a>
 		{/if}
 	</h2>
 {/snippet}
 
 {#snippet actionRow(item: ActionItem)}
 	<li class="k-row item" class:focused={focusedId === `a:${item.id}`} data-row-id="a:{item.id}">
-		<DoneToggle onclick={() => markDone(item)} label="Mark done" />
+		<DoneToggle onclick={() => markDone(item)} label={$t('Mark done')} />
 		<a class="row-link" href="/actions">
 			<span class="text">{item.text}</span>
 			{#if item.assignee}
@@ -213,19 +214,19 @@
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">Inbox</h1>
+			<h1 class="k-page-title">{$t('Inbox')}</h1>
 			<p class="k-page-subtitle">
 				{#if totalCount > 0}
-					{totalCount} {totalCount === 1 ? 'thing needs' : 'things need'} you: to-dos that are due, and suggestions to review
+					{$t.n(totalCount, '{n} thing needs you: to-dos that are due, and suggestions to review', '{n} things need you: to-dos that are due, and suggestions to review')}
 				{:else}
-					To-dos that are due, and suggestions to review
+					{$t('To-dos that are due, and suggestions to review')}
 				{/if}
 			</p>
 		</div>
 		{#if totalCount + tidyCount > 0}
 			<KeyHints>
-				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> next, previous</span>
-				<span><kbd class="k-kbd">↵</kbd> open</span>
+				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> {$t('next, previous')}</span>
+				<span><kbd class="k-kbd">↵</kbd> {$t('open')}</span>
 			</KeyHints>
 		{/if}
 	</header>
@@ -233,22 +234,22 @@
 	{#if totalCount === 0}
 		<div class="k-empty">
 			<Inbox />
-			<p class="k-empty-title">All clear</p>
-			<p>Nothing needs you right now.</p>
+			<p class="k-empty-title">{$t('All clear')}</p>
+			<p>{$t('Nothing needs you right now.')}</p>
 		</div>
 	{/if}
 	{#if totalCount > 0}
 		<!-- Overdue action items -->
 		{#if overdue.length > 0}
 			<section>
-				{@render sectionHeader('Overdue', overdue.length, '/actions')}
+				{@render sectionHeader($t('Overdue'), overdue.length, '/actions')}
 				<ul class="items">
 					{#each overdue.slice(0, 5) as item (item.id)}
 						{@render actionRow(item)}
 					{/each}
 				</ul>
 				{#if overdue.length > 5}
-					<a class="more" href="/actions">{overdue.length - 5} more overdue</a>
+					<a class="more" href="/actions">{$t('{n} more overdue', { n: overdue.length - 5 })}</a>
 				{/if}
 			</section>
 		{/if}
@@ -256,7 +257,7 @@
 		<!-- Due today -->
 		{#if dueToday.length > 0}
 			<section>
-				{@render sectionHeader('Due today', dueToday.length, '/actions')}
+				{@render sectionHeader($t('Due today'), dueToday.length, '/actions')}
 				<ul class="items">
 					{#each dueToday as item (item.id)}
 						{@render actionRow(item)}
@@ -268,7 +269,7 @@
 		<!-- Pending proposals -->
 		{#if pendingProposals.length > 0}
 			<section>
-				{@render sectionHeader('Suggested reminders', pendingProposals.length, '/proposals')}
+				{@render sectionHeader($t('Suggested reminders'), pendingProposals.length, '/proposals')}
 				<ul class="items">
 					{#each pendingProposals.slice(0, 5) as p (p.id)}
 						<li>
@@ -281,7 +282,7 @@
 					{/each}
 				</ul>
 				{#if pendingProposals.length > 5}
-					<a class="more" href="/proposals">{pendingProposals.length - 5} more to review</a>
+					<a class="more" href="/proposals">{$t('{n} more to review', { n: pendingProposals.length - 5 })}</a>
 				{/if}
 			</section>
 		{/if}
@@ -289,7 +290,7 @@
 		<!-- Pending drafts -->
 		{#if pendingDrafts.length > 0}
 			<section>
-				{@render sectionHeader('Drafts', pendingDrafts.length, '/drafts')}
+				{@render sectionHeader($t('Drafts'), pendingDrafts.length, '/drafts')}
 				<ul class="items">
 					{#each pendingDrafts.slice(0, 3) as d (d.id)}
 						<li>
@@ -300,13 +301,13 @@
 									<Calendar class="icon h-4 w-4" />
 								{/if}
 								<span class="text">{d.subject || d.body?.slice(0, 60)}</span>
-								<span class="meta">{d.kind === 'email' ? 'Email' : 'Event'}</span>
+								<span class="meta">{d.kind === 'email' ? $t('Email') : $t('Event')}</span>
 							</a>
 						</li>
 					{/each}
 				</ul>
 				{#if pendingDrafts.length > 3}
-					<a class="more" href="/drafts">{pendingDrafts.length - 3} more drafts</a>
+					<a class="more" href="/drafts">{$t('{n} more drafts', { n: pendingDrafts.length - 3 })}</a>
 				{/if}
 			</section>
 		{/if}
@@ -318,7 +319,7 @@
 		<section class="tidy">
 			<button type="button" class="tidy-toggle" aria-expanded={showTidy} aria-controls="inbox-tidy" onclick={() => (showTidy = !showTidy)}>
 				<ChevronRight class="h-3.5 w-3.5 k-chevron {showTidy ? 'rotate-90' : ''}" aria-hidden="true" />
-				Tidy up
+				{$t('Tidy up')}
 				<span class="tabular-nums font-normal">{tidyCount}</span>
 			</button>
 			{#if showTidy}
@@ -327,13 +328,13 @@
 				<!-- Unsummarized voice memos/meetings -->
 				{#if unsummarized.length > 0}
 					<section>
-						{@render sectionHeader('Needs summary', unsummarized.length)}
+						{@render sectionHeader($t('Needs summary'), unsummarized.length)}
 						<ul class="items">
 							{#each unsummarized as m (m.id)}
 								<li>
 									<a class="k-row item" class:focused={focusedId === `m:${m.id}`} data-row-id="m:{m.id}" href="/memory/{m.id}">
 										<FileText class="icon h-4 w-4" />
-										<span class="text">{m.title || 'Untitled'}</span>
+										<span class="text">{m.title || $t('Untitled')}</span>
 										<span class="meta">{formatRelative(m.createdAt)}</span>
 									</a>
 								</li>
@@ -345,13 +346,13 @@
 				<!-- Untagged recent notes -->
 				{#if untagged.length > 0}
 					<section>
-						{@render sectionHeader('Untagged notes', untagged.length)}
+						{@render sectionHeader($t('Untagged notes'), untagged.length)}
 						<ul class="items">
 							{#each untagged as m (m.id)}
 								<li>
 									<a class="k-row item" class:focused={focusedId === `m:${m.id}`} data-row-id="m:{m.id}" href="/memory/{m.id}">
 										<Tag class="icon h-4 w-4" />
-										<span class="text">{m.title || 'Untitled'}</span>
+										<span class="text">{m.title || $t('Untitled')}</span>
 										<span class="meta">{formatRelative(m.createdAt)}</span>
 									</a>
 								</li>

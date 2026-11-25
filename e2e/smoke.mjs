@@ -984,6 +984,13 @@ const scenarios = {
 		await page.keyboard.press('Enter');
 		await page.waitForFunction(() => !document.querySelector('.cropper'));
 		await page.waitForFunction((s, was) => { const w = document.querySelector(s)?.naturalWidth; return w > 0 && w < was; }, {}, img, natural);
+		// The viewer also sets the size in the note, for when there is no mouse to drag with
+		r = await box();
+		await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+		await page.waitForSelector('.viewer select[aria-label="Size in the note"]');
+		await page.select('.viewer select[aria-label="Size in the note"]', '0');
+		assert.match(await settled(body, (b) => /\|240\]/.test(b)), /!\[Two halves\|240\]/);
+		assert.equal(await page.$('.viewer'), null);
 		// In Read mode nothing may change the note, so the viewer has no Crop there
 		await sleep(600);
 		await page.goto(`${BASE}/#/read/${id}`, { waitUntil: 'load' });
@@ -991,6 +998,132 @@ const scenarios = {
 		await page.click('main img');
 		await page.waitForSelector('.viewer');
 		assert.equal(await page.$('.viewer button[aria-label="Crop image"]'), null);
+		assert.deepEqual(errors, []);
+	},
+
+	async 'languages: the device\'s own by default, any of seven from Settings, kept on this device'(browser) {
+		const { page, errors } = await freshPage(browser);
+		// A device set to Swiss German gets German without asking
+		await page.evaluateOnNewDocument(() => {
+			Object.defineProperty(navigator, 'languages', { get: () => ['de-CH', 'en'] });
+			Object.defineProperty(navigator, 'language', { get: () => 'de-CH' });
+		});
+		const dictionary = async (code) => (await import(`../src/lib/i18n/locales/${code}.json`, { with: { type: 'json' } })).default;
+		const de = await dictionary('de');
+		const ja = await dictionary('ja');
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		assert.equal(await page.$eval('html', (e) => e.lang), 'de');
+		const welcome = await page.$eval('main', (e) => e.innerText);
+		assert.ok(welcome.includes(de.messages['Welcome to Kurumi']), `no German welcome in: ${welcome.slice(0, 200)}`);
+		assert.ok(!welcome.includes('Create your first note'), 'English left on the welcome screen');
+		assert.ok((await page.$eval('aside', (e) => e.innerText)).includes(de.messages['Settings']));
+		// Counts take the language's forms
+		await db(page, `db.addMemoryObject('Eins', 'text'); db.addMemoryObject('Zwei', 'text'); db.addMemoryObject('Drei', 'text');`);
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="storage-notice"]');
+		assert.ok((await page.$eval('[data-testid="storage-notice"]', (e) => e.innerText)).includes('Deine 3 Notizen'));
+		// Settings names each language in itself; choosing one restarts in it
+		await page.goto(`${BASE}/#/settings/appearance`, { waitUntil: 'load' });
+		await page.waitForSelector('#language');
+		assert.deepEqual(
+			await page.$$eval('#language option', (os) => os.slice(1).map((o) => o.textContent.trim())),
+			['English', 'Deutsch', 'Français', 'Español', '日本語', '한국어', '简体中文']
+		);
+		await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.select('#language', 'ja')]);
+		await page.waitForSelector('#language');
+		assert.equal(await page.$eval('html', (e) => e.lang), 'ja');
+		assert.ok((await page.$eval('aside', (e) => e.innerText)).includes(ja.messages['Settings']));
+		assert.ok((await page.$eval('main', (e) => e.innerText)).includes(ja.messages['Language']));
+		// One form for every count in Japanese
+		await page.goto(`${BASE}/#/settings/data`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="snapshots"]');
+		// English again, and it stays after a restart although the device says German
+		await page.goto(`${BASE}/#/settings/appearance`, { waitUntil: 'load' });
+		await page.waitForSelector('#language');
+		await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.select('#language', 'en')]);
+		await page.waitForSelector('#language');
+		assert.equal(await page.$eval('html', (e) => e.lang), 'en');
+		assert.match(await page.$eval('aside', (e) => e.innerText), /Settings/);
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		assert.match(await page.$eval('[data-testid="storage-notice"]', (e) => e.innerText), /Your 3 notes are kept only in this browser/);
+		assert.deepEqual(errors, []);
+	},
+
+	async 'safety net: a snapshot brings back notes that went missing; the home page says when notes live only here'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		await db(page, `for (const t of ['Alpha', 'Beta', 'Gamma']) db.addMemoryObject(t, 'text of ' + t); db.addActionItem({ text: 'Call Sam' });`);
+		// Three notes in a browser tab without sync: the home page says so, and can be told "not now"
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="storage-notice"]');
+		assert.match(await page.$eval('[data-testid="storage-notice"]', (e) => e.innerText), /Your 3 notes are kept only in this browser/);
+		await page.click('[data-testid="storage-notice"] button[aria-label="Not now"]');
+		await page.waitForFunction(() => !document.querySelector('[data-testid="storage-notice"]'));
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		await sleep(600);
+		assert.equal(await page.$('[data-testid="storage-notice"]'), null, 'the notice came back right away');
+
+		// A snapshot, then two notes and the to-do are deleted for good
+		await page.goto(`${BASE}/#/settings/data`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="snapshots"]');
+		await clickText(page, '[data-testid="snapshots"] button', 'Take one now');
+		await page.waitForFunction(() => document.querySelector('[data-testid="snapshots"]')?.innerText.includes('3 notes'));
+		await db(page, `
+			let ms; db.allMemoryObjects.subscribe((v) => (ms = v))();
+			for (const m of ms.filter((m) => m.title !== 'Alpha')) { db.deleteMemoryObject(m.id); db.permanentlyDeleteMemoryObject(m.id); }
+			let as; db.actionItems.subscribe((v) => (as = v))();
+			for (const a of as) db.deleteActionItem(a.id);
+			db.addMemoryObject('Written after', 'newer than the snapshot');
+		`);
+		const state = () => db(page, `
+			let ms; db.allMemoryObjects.subscribe((v) => (ms = v))();
+			const doc = JSON.parse(db.exportFullJSON());
+			return { notes: ms.map((m) => m.title).sort(), todos: Object.values(doc.actionItems ?? {}).length };
+		`);
+		assert.deepEqual(await state(), { notes: ['Alpha', 'Written after'], todos: 0 });
+		// Bringing back adds what is missing and leaves what is here
+		await clickText(page, '[data-testid="snapshots"] button', 'Bring back missing notes');
+		await clickText(page, '[data-testid="snapshots"] button', 'Bring back');
+		await page.waitForFunction(() => document.querySelector('[data-testid="snapshots"]')?.innerText.includes('Brought back 2 notes.'));
+		assert.deepEqual(await state(), { notes: ['Alpha', 'Beta', 'Gamma', 'Written after'], todos: 1 });
+		// A second time there is nothing to bring back
+		await clickText(page, '[data-testid="snapshots"] button', 'Bring back missing notes');
+		await clickText(page, '[data-testid="snapshots"] button', 'Bring back');
+		await page.waitForFunction(() => document.querySelector('[data-testid="snapshots"]')?.innerText.includes('Nothing was missing'));
+		assert.deepEqual(errors, []);
+	},
+
+	async 'report a problem: what Kurumi knows about itself, and no notes'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		await db(page, `db.addMemoryObject('Private diary entry', 'nobody should see this text');`);
+		await page.goto(`${BASE}/#/help`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="help-page"]');
+		await clickText(page, '[data-testid="help-page"] button', 'Report a problem');
+		await page.waitForFunction(() => document.querySelector('[data-testid="report-details"]')?.textContent.includes('Kurumi '));
+		const details = await page.$eval('[data-testid="report-details"]', (e) => e.textContent);
+		assert.match(details, /browser tab/);
+		assert.match(details, /Browser: Mozilla/);
+		assert.match(details, /Sync: not set up/);
+		assert.match(details, /Notes: 1 in 1 vault/);
+		assert.ok(!/diary|nobody should see/.test(details), 'note text in the report');
+		await page.type('.report textarea', 'The upload button does nothing');
+		const link = await page.$eval('.report a.k-btn-primary', (a) => a.href);
+		assert.match(decodeURIComponent(link), /issues\/new\?title=The upload button does nothing&body=The upload button does nothing\n\n---\nKurumi /);
+		await page.keyboard.press('Escape');
+		await page.waitForFunction(() => !document.querySelector('.report'));
+		// Also from the command palette
+		await press(page, MOD, 'k');
+		await sleep(500);
+		await page.keyboard.type('>report a problem');
+		await page.waitForFunction(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent.includes('Report a problem')));
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('.report');
 		assert.deepEqual(errors, []);
 	},
 
@@ -1038,6 +1171,20 @@ const scenarios = {
 		await page.waitForFunction(() => document.querySelector('.undo-toast, [data-testid="undo-toast"]')?.textContent.includes('3 notes') ?? document.body.innerText.includes('Moved 3 notes to trash'));
 		await press(page, MOD, 'z');
 		assert.deepEqual(await settled(live, (t) => t.length === 5), [...order].sort());
+		// Several picked notes move together into a folder, from the bar
+		const folderId = await db(page, `return db.addFolder('Archive').id;`);
+		await page.waitForFunction(() => document.querySelectorAll('aside [data-tree-note]').length === 5);
+		await sleep(600); // the tree redraws around the new folder
+		await sleep(600);
+		await clickRow(0, MOD);
+		await clickRow(1, MOD);
+		await page.select('aside .pick-bar select', folderId);
+		const moved = await settled(
+			() => db(page, `let ms; db.memoryObjects.subscribe((v) => (ms = v))(); return ms.filter((m) => m.folderId === arg).length;`, folderId),
+			(n) => n === 2
+		);
+		assert.equal(moved, 2);
+		assert.equal(await page.$('aside .pick-bar'), null);
 		// The bar's button does the same; the row menu starts a selection without a keyboard
 		await page.hover('aside [data-tree-note]');
 		await page.click('aside [data-tree-note] .row-action');
@@ -2476,6 +2623,28 @@ const scenarios = {
 				{ timeout: 30_000 }
 			);
 			assert.deepEqual(await titles(phone.page), ['Laptop note', 'Reply from the desk', 'Thought on the go']);
+
+			// Each device has a key of its own: the laptop lists both, and removes the phone
+			await laptop.page.goto(`${BASE}/#/settings/sync`, { waitUntil: 'load' });
+			await laptop.page.waitForSelector('[data-testid="device-list"] li');
+			const listed = await settled(
+				() => laptop.page.$$eval('[data-testid="device-list"] li', (items) => items.map((li) => li.innerText.replace(/\s+/g, ' ').trim())),
+				(items) => items.length === 2 && items.every((t) => /·/.test(t))
+			);
+			assert.equal(listed.length, 2, `devices listed: ${JSON.stringify(listed)}; server says ${await laptop.page.evaluate(async () => JSON.stringify(await (await import('/src/lib/sync/server-devices.ts')).listServerDevices()))}`);
+			assert.match(listed[0], /This device/);
+			assert.ok(!/This device/.test(listed[1]));
+			const syncOnPhone = () => phone.page.evaluate(async () => (await import('/src/lib/sync/index.ts')).sync());
+			assert.deepEqual(await syncOnPhone(), { success: true });
+			await laptop.page.click('[data-testid="device-list"] li:nth-child(2) button[title="Remove this device"]');
+			await clickText(laptop.page, '[data-testid="device-list"] li:nth-child(2) button', 'Remove');
+			await laptop.page.waitForFunction(() => document.querySelectorAll('[data-testid="device-list"] li').length === 1);
+			const refused = await syncOnPhone();
+			assert.equal(refused.success, false);
+			assert.match(refused.error, /403/);
+			// …and the laptop still syncs; the phone keeps the notes it has
+			assert.deepEqual(await laptop.page.evaluate(async () => (await import('/src/lib/sync/index.ts')).sync()), { success: true });
+			assert.equal((await titles(phone.page)).length, 3);
 			assert.deepEqual([...laptop.errors, ...phone.errors], []);
 		} finally {
 			await server.close();

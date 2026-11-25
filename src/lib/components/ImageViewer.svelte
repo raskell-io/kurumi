@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { imageViewer, closeImageViewer } from '$lib/stores/imageViewer';
 	import { portal } from '$lib/actions/portal';
+	import { t, msg } from '$lib/i18n';
 	import { ZoomIn, ZoomOut, Maximize, Download, X, ChevronLeft, ChevronRight, Crop } from 'lucide-svelte';
 
 	// Full-screen image viewer: fit to screen, zoom (wheel, pinch, buttons,
@@ -161,6 +162,24 @@
 		state.crop(state.index);
 	}
 
+	// How wide the picture is shown in the note. In the viewer because it is
+	// the one place a picture can be acted on without a mouse.
+	const SIZES: { label: string; width: number | null }[] = [
+		{ label: msg('Small'), width: 240 },
+		{ label: msg('Medium'), width: 480 },
+		{ label: msg('Large'), width: 720 },
+		{ label: msg('Original size'), width: null }
+	];
+	function resizeCurrent(e: Event) {
+		const select = e.currentTarget as HTMLSelectElement;
+		const state = $imageViewer;
+		const chosen = SIZES[Number(select.value)];
+		select.value = '';
+		if (!state?.resize || !chosen) return;
+		closeImageViewer();
+		state.resize(state.index, chosen.width);
+	}
+
 	function download() {
 		if (!current) return;
 		const a = document.createElement('a');
@@ -173,7 +192,7 @@
 <svelte:window onkeydowncapture={onKeydown} onresize={() => { fitScale = computeFit(); if (scale < fitScale) fit(); }} />
 
 {#if $imageViewer && current}
-	<div use:portal class="viewer" role="dialog" aria-modal="true" aria-label={current.alt || 'Image'}>
+	<div use:portal class="viewer" role="dialog" aria-modal="true" aria-label={current.alt || $t('Image')}>
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<div
 			bind:this={viewport}
@@ -200,22 +219,30 @@
 
 		<div class="viewer-bar viewer-top">
 			<span class="min-w-0 truncate">{current.alt && current.alt !== 'image' && current.alt !== 'pasted image' ? current.alt : ''}</span>
-			<button class="viewer-btn" onclick={closeImageViewer} title="Close (Esc)" aria-label="Close viewer"><X class="h-5 w-5" /></button>
+			<button class="viewer-btn" onclick={closeImageViewer} title={$t('Close (Esc)')} aria-label={$t('Close viewer')}><X class="h-5 w-5" /></button>
 		</div>
 
 		{#if count > 1}
-			<button class="viewer-btn viewer-nav left-3" onclick={() => step(-1)} aria-label="Previous image"><ChevronLeft class="h-6 w-6" /></button>
-			<button class="viewer-btn viewer-nav right-3" onclick={() => step(1)} aria-label="Next image"><ChevronRight class="h-6 w-6" /></button>
+			<button class="viewer-btn viewer-nav left-3" onclick={() => step(-1)} aria-label={$t('Previous image')}><ChevronLeft class="h-6 w-6" /></button>
+			<button class="viewer-btn viewer-nav right-3" onclick={() => step(1)} aria-label={$t('Next image')}><ChevronRight class="h-6 w-6" /></button>
 		{/if}
 
-		<div class="viewer-bar viewer-bottom" role="toolbar" aria-label="Zoom">
-			<button class="viewer-btn" onclick={() => zoomTo(scale / 1.25)} title="Zoom out (−)" aria-label="Zoom out"><ZoomOut class="h-4 w-4" /></button>
-			<button class="viewer-btn viewer-percent" onclick={() => (Math.abs(scale - 1) < 0.01 ? fit() : zoomTo(1))} title="Toggle 100% / fit" aria-label="Zoom level {percent}%">{percent}%</button>
-			<button class="viewer-btn" onclick={() => zoomTo(scale * 1.25)} title="Zoom in (+)" aria-label="Zoom in"><ZoomIn class="h-4 w-4" /></button>
-			<button class="viewer-btn" onclick={fit} title="Fit to screen (0)" aria-label="Fit to screen"><Maximize class="h-4 w-4" /></button>
-			<button class="viewer-btn" onclick={download} title="Download" aria-label="Download image"><Download class="h-4 w-4" /></button>
+		<div class="viewer-bar viewer-bottom" role="toolbar" aria-label={$t('Zoom')}>
+			<button class="viewer-btn" onclick={() => zoomTo(scale / 1.25)} title={$t('Zoom out (−)')} aria-label={$t('Zoom out')}><ZoomOut class="h-4 w-4" /></button>
+			<button class="viewer-btn viewer-percent" onclick={() => (Math.abs(scale - 1) < 0.01 ? fit() : zoomTo(1))} title={$t('Toggle 100% / fit')} aria-label={$t('Zoom level {percent}%', { percent })}>{percent}%</button>
+			<button class="viewer-btn" onclick={() => zoomTo(scale * 1.25)} title={$t('Zoom in (+)')} aria-label={$t('Zoom in')}><ZoomIn class="h-4 w-4" /></button>
+			<button class="viewer-btn" onclick={fit} title={$t('Fit to screen (0)')} aria-label={$t('Fit to screen')}><Maximize class="h-4 w-4" /></button>
+			<button class="viewer-btn" onclick={download} title={$t('Download')} aria-label={$t('Download image')}><Download class="h-4 w-4" /></button>
 			{#if $imageViewer?.crop}
-				<button class="viewer-btn viewer-crop" onclick={cropCurrent} title="Crop this image" aria-label="Crop image"><Crop class="h-4 w-4" /><span>Crop</span></button>
+				<button class="viewer-btn viewer-crop" onclick={cropCurrent} title={$t('Crop this image')} aria-label={$t('Crop image')}><Crop class="h-4 w-4" /><span>{$t('Crop')}</span></button>
+			{/if}
+			{#if $imageViewer?.resize}
+				<select class="viewer-btn viewer-size" aria-label={$t('Size in the note')} title={$t('Size in the note')} onchange={resizeCurrent}>
+					<option value="">{$t('Size…')}</option>
+					{#each SIZES as size, at (size.label)}
+						<option value={at}>{$t(size.label)}</option>
+					{/each}
+				</select>
 			{/if}
 			{#if count > 1}
 				<span class="viewer-count px-2 text-xs tabular-nums opacity-70">{($imageViewer?.index ?? 0) + 1} / {count}</span>
@@ -282,6 +309,18 @@
 		background: rgb(30 30 40 / 0.85);
 		padding: 0.25rem;
 		backdrop-filter: blur(6px);
+	}
+
+	.viewer-size {
+		width: auto;
+		padding: 0 0.5rem;
+		font-size: 0.8125rem;
+		background: transparent;
+		color: inherit;
+	}
+
+	.viewer-size option {
+		color: #111;
 	}
 
 	.viewer-crop {

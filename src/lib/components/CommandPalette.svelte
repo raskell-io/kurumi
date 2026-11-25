@@ -38,6 +38,7 @@
 	} from '$lib/stores/snackbar';
 	import { Search, Cloud, CloudOff, Download } from 'lucide-svelte';
 	import { deviceDialog } from '$lib/sync/devices';
+	import { reportDialog } from '$lib/diagnostics';
 	import { markStep } from '$lib/guide';
 
 	// First steps: "find something again" is done by having been here.
@@ -45,6 +46,7 @@
 	import { recentNoteIds, pinnedTabIds, togglePinTab } from '$lib/stores/workspace';
 	import NoteIcon from './NoteIcon.svelte';
 	import { labsEnabled, LAB_PAGES } from '$lib/stores/labs';
+	import { t, msg } from '$lib/i18n';
 
 	interface Props {
 		onClose: () => void;
@@ -93,8 +95,8 @@
 		{
 			id: 'new-note',
 			type: 'action',
-			title: 'New note',
-			description: 'Create a new note',
+			title: msg('New note'),
+			description: msg('Create a new note'),
 			icon: 'plus',
 			action: () => {
 				const memory = addMemoryObject();
@@ -105,8 +107,8 @@
 		{
 			id: 'link-folder',
 			type: 'action',
-			title: 'Link a folder as a vault',
-			description: 'Show a folder of Markdown notes as a vault, read where it is (desktop app)',
+			title: msg('Link a folder as a vault'),
+			description: msg('Show a folder of Markdown notes as a vault, read where it is (desktop app)'),
 			icon: 'vault',
 			action: () => {
 				onClose();
@@ -117,8 +119,8 @@
 		{
 			id: 'new-voice-memo',
 			type: 'action',
-			title: 'Record voice memo',
-			description: 'Capture a quick audio note',
+			title: msg('Record voice memo'),
+			description: msg('Capture a quick audio note'),
 			icon: 'plus',
 			action: () => {
 				onClose();
@@ -128,8 +130,8 @@
 		{
 			id: 'new-meeting',
 			type: 'action',
-			title: 'Record meeting',
-			description: 'Long-form recording with structured summary',
+			title: msg('Record meeting'),
+			description: msg('Long-form recording with structured summary'),
 			icon: 'plus',
 			action: () => {
 				onClose();
@@ -139,8 +141,8 @@
 		{
 			id: 'upload-recording',
 			type: 'action',
-			title: 'Upload audio/video file',
-			description: 'Import an existing recording for transcription',
+			title: msg('Upload audio/video file'),
+			description: msg('Import an existing recording for transcription'),
 			icon: 'plus',
 			action: () => {
 				onClose();
@@ -150,8 +152,8 @@
 		{
 			id: 'new-canvas',
 			type: 'action',
-			title: 'New canvas',
-			description: 'Cards, notes and links on a board, with connections',
+			title: msg('New canvas'),
+			description: msg('Cards, notes and links on a board, with connections'),
 			icon: 'plus',
 			action: () => {
 				onClose();
@@ -161,8 +163,8 @@
 		{
 			id: 'new-database',
 			type: 'action',
-			title: 'New database',
-			description: 'A table, board, gallery or calendar of notes with properties',
+			title: msg('New database'),
+			description: msg('A table, board, gallery or calendar of notes with properties'),
 			icon: 'folder',
 			action: () => {
 				onClose();
@@ -173,8 +175,8 @@
 		{
 			id: 'highlights',
 			type: 'action',
-			title: 'Study highlights',
-			description: 'Every highlighted passage across your notes and PDFs, in one place',
+			title: msg('Study highlights'),
+			description: msg('Every highlighted passage across your notes and PDFs, in one place'),
 			icon: 'read',
 			action: () => {
 				onClose();
@@ -184,8 +186,8 @@
 		{
 			id: 'weekly-review',
 			type: 'action',
-			title: 'Write weekly review',
-			description: "A note looking back at last week and ahead at this one",
+			title: msg('Write weekly review'),
+			description: msg("A note looking back at last week and ahead at this one"),
 			icon: 'sparkles',
 			action: async () => {
 				onClose();
@@ -196,8 +198,8 @@
 		{
 			id: 'help',
 			type: 'action',
-			title: 'Help: guide and first steps',
-			description: 'Short how-tos for writing, capturing, phone and laptop, finding things',
+			title: msg('Help: guide and first steps'),
+			description: msg('Short how-tos for writing, capturing, phone and laptop, finding things'),
 			icon: 'read',
 			action: () => {
 				onClose();
@@ -205,10 +207,21 @@
 			}
 		},
 		{
+			id: 'report-problem',
+			type: 'action',
+			title: msg('Report a problem'),
+			description: msg('Describe what went wrong; Kurumi adds its version, your browser and the last errors'),
+			icon: 'settings',
+			action: () => {
+				onClose();
+				reportDialog.set(true);
+			}
+		},
+		{
 			id: 'add-device',
 			type: 'action',
-			title: 'Add a device',
-			description: 'Show the code your phone or another computer scans to sync with this one',
+			title: msg('Add a device'),
+			description: msg('Show the code your phone or another computer scans to sync with this one'),
 			icon: 'settings',
 			action: () => {
 				onClose();
@@ -218,8 +231,8 @@
 		{
 			id: 'connect-device',
 			type: 'action',
-			title: 'Connect to another device',
-			description: 'Scan the code from a device that already syncs',
+			title: msg('Connect to another device'),
+			description: msg('Scan the code from a device that already syncs'),
 			icon: 'settings',
 			action: () => {
 				onClose();
@@ -229,8 +242,8 @@
 		{
 			id: 'example-vault',
 			type: 'action',
-			title: 'Explore example vault',
-			description: 'A small work project showing what Kurumi does (separate vault)',
+			title: msg('Explore example vault'),
+			description: msg('A small work project showing what Kurumi does (separate vault)'),
 			icon: 'folder',
 			action: () => {
 				onClose();
@@ -242,8 +255,8 @@
 		{
 			id: 'graph',
 			type: 'action',
-			title: 'Open graph',
-			description: 'View knowledge graph',
+			title: msg('Open graph'),
+			description: msg('View knowledge graph'),
 			icon: 'graph',
 			action: () => {
 				goto('/graph');
@@ -253,8 +266,8 @@
 		{
 			id: 'references',
 			type: 'action',
-			title: 'References',
-			description: 'Browse tags, people, and dates',
+			title: msg('References'),
+			description: msg('Browse tags, people, and dates'),
 			icon: 'references',
 			action: () => {
 				goto('/references');
@@ -264,8 +277,8 @@
 		{
 			id: 'read',
 			type: 'action',
-			title: 'Read mode',
-			description: 'View notes as a blog',
+			title: msg('Read mode'),
+			description: msg('View notes as a blog'),
 			icon: 'read',
 			action: () => {
 				goto('/read');
@@ -275,8 +288,8 @@
 		{
 			id: 'settings',
 			type: 'action',
-			title: 'Settings',
-			description: 'Open settings',
+			title: msg('Settings'),
+			description: msg('Open settings'),
 			icon: 'settings',
 			action: () => {
 				goto('/settings');
@@ -286,8 +299,8 @@
 		{
 			id: 'home',
 			type: 'action',
-			title: 'Home',
-			description: 'Return to home page',
+			title: msg('Home'),
+			description: msg('Return to home page'),
 			icon: 'home',
 			action: () => {
 				goto('/');
@@ -297,8 +310,8 @@
 		{
 			id: 'ask-kurumi',
 			type: 'action',
-			title: 'Ask Kurumi',
-			description: 'Ask a question, answered from your notes',
+			title: msg('Ask Kurumi'),
+			description: msg('Ask a question, answered from your notes'),
 			icon: 'sparkles',
 			action: () => {
 				goto('/');
@@ -308,8 +321,8 @@
 		{
 			id: 'daily-note',
 			type: 'action',
-			title: "Today's daily note",
-			description: 'Open or create the daily note for today',
+			title: msg("Today's daily note"),
+			description: msg('Open or create the daily note for today'),
 			icon: 'calendar',
 			action: () => {
 				goto(`/daily/${todayIso()}`);
@@ -319,8 +332,8 @@
 		{
 			id: 'actions',
 			type: 'action',
-			title: 'To-dos',
-			description: 'Open the tasks extracted from meetings',
+			title: msg('To-dos'),
+			description: msg('Open the tasks extracted from meetings'),
 			icon: 'check',
 			action: () => {
 				goto('/actions');
@@ -330,8 +343,8 @@
 		{
 			id: 'proposals',
 			type: 'action',
-			title: 'Suggested reminders',
-			description: 'Review time-anchored nudges Kurumi extracted',
+			title: msg('Suggested reminders'),
+			description: msg('Review time-anchored nudges Kurumi extracted'),
 			icon: 'bell',
 			action: () => {
 				goto('/proposals');
@@ -341,8 +354,8 @@
 		{
 			id: 'drafts',
 			type: 'action',
-			title: 'Drafts',
-			description: 'Review email and calendar drafts from your notes',
+			title: msg('Drafts'),
+			description: msg('Review email and calendar drafts from your notes'),
 			icon: 'mail',
 			action: () => {
 				goto('/drafts');
@@ -352,8 +365,8 @@
 		{
 			id: 'review',
 			type: 'action',
-			title: 'Weekly review',
-			description: 'Stats and summary for this week',
+			title: msg('Weekly review'),
+			description: msg('Stats and summary for this week'),
 			icon: 'calendar',
 			action: () => {
 				goto('/review');
@@ -363,8 +376,8 @@
 		{
 			id: 'tags-manage',
 			type: 'action',
-			title: 'Manage tags',
-			description: 'Merge duplicates and rename tags',
+			title: msg('Manage tags'),
+			description: msg('Merge duplicates and rename tags'),
 			icon: 'hash',
 			action: () => {
 				goto('/tags');
@@ -374,8 +387,8 @@
 		{
 			id: 'topics-manage',
 			type: 'action',
-			title: 'Topics and project names',
-			description: 'Merge and rename extracted topics',
+			title: msg('Topics and project names'),
+			description: msg('Merge and rename extracted topics'),
 			icon: 'hash',
 			action: () => {
 				goto('/topics');
@@ -385,8 +398,8 @@
 		{
 			id: 'projects',
 			type: 'action',
-			title: 'Projects',
-			description: 'Notes, to-dos, decisions and questions per project',
+			title: msg('Projects'),
+			description: msg('Notes, to-dos, decisions and questions per project'),
 			icon: 'references',
 			action: () => {
 				goto('/projects');
@@ -396,8 +409,8 @@
 		{
 			id: 'meetings',
 			type: 'action',
-			title: 'Meetings',
-			description: '1:1s and syncs with a running agenda',
+			title: msg('Meetings'),
+			description: msg('1:1s and syncs with a running agenda'),
 			icon: 'references',
 			action: () => {
 				goto('/meetings');
@@ -407,8 +420,8 @@
 		{
 			id: 'decisions',
 			type: 'action',
-			title: 'Decisions',
-			description: 'What was decided, when and why',
+			title: msg('Decisions'),
+			description: msg('What was decided, when and why'),
 			icon: 'references',
 			action: () => {
 				goto('/decisions');
@@ -418,8 +431,8 @@
 		{
 			id: 'questions',
 			type: 'action',
-			title: 'Questions',
-			description: 'Questions waiting for an answer',
+			title: msg('Questions'),
+			description: msg('Questions waiting for an answer'),
 			icon: 'references',
 			action: () => {
 				goto('/questions');
@@ -429,8 +442,8 @@
 		{
 			id: 'people',
 			type: 'action',
-			title: 'People',
-			description: 'Manage and merge duplicate people',
+			title: msg('People'),
+			description: msg('Manage and merge duplicate people'),
 			icon: 'users',
 			action: () => {
 				goto('/people');
@@ -440,32 +453,32 @@
 		{
 			id: 'export-vanilla',
 			type: 'action',
-			title: 'Export as Markdown',
-			description: 'Export vault as plain markdown files',
+			title: msg('Export as Markdown'),
+			description: msg('Export vault as plain markdown files'),
 			icon: 'download',
 			action: () => handleMarkdownExport('vanilla')
 		},
 		{
 			id: 'export-hugo',
 			type: 'action',
-			title: 'Export as Hugo-flavored Markdown',
-			description: 'Export vault with Hugo front matter',
+			title: msg('Export as Hugo-flavored Markdown'),
+			description: msg('Export vault with Hugo front matter'),
 			icon: 'download',
 			action: () => handleMarkdownExport('hugo')
 		},
 		{
 			id: 'export-zola',
 			type: 'action',
-			title: 'Export as Zola-flavored Markdown',
-			description: 'Export vault with Zola front matter',
+			title: msg('Export as Zola-flavored Markdown'),
+			description: msg('Export vault with Zola front matter'),
 			icon: 'download',
 			action: () => handleMarkdownExport('zola')
 		},
 		{
 			id: 'new-from-template',
 			type: 'action',
-			title: 'New from template',
-			description: 'Create a note from a template',
+			title: msg('New from template'),
+			description: msg('Create a note from a template'),
 			icon: 'template',
 			action: () => {
 				onClose();
@@ -475,8 +488,8 @@
 		{
 			id: 'templates',
 			type: 'action',
-			title: 'Manage templates',
-			description: 'Create and edit note templates',
+			title: msg('Manage templates'),
+			description: msg('Create and edit note templates'),
 			icon: 'template',
 			action: () => {
 				goto('/templates');
@@ -525,10 +538,10 @@
 			results = [...opened, ...edited].slice(0, 12).map((m) => ({
 				id: m.id,
 				type: 'note' as const,
-				title: m.title || 'Untitled',
+				title: m.title || $t('Untitled'),
 				icon: 'note',
 				noteIcon: m.icon,
-				description: openedIds.has(m.id) ? 'Recently opened' : notePreview(m, 60),
+				description: openedIds.has(m.id) ? $t('Recently opened') : notePreview(m, 60),
 				action: () => {
 					goto(`/memory/${m.id}`);
 					onClose();
@@ -541,8 +554,8 @@
 				? LAB_PAGES.map((p) => ({
 						id: `labs:${p.href}`,
 						type: 'action' as const,
-						title: p.label,
-						description: `Labs · ${p.description}`,
+						title: $t(p.label),
+						description: $t('Labs · {description}', { description: $t(p.description) }),
 						icon: 'sparkles',
 						action: () => {
 							goto(p.href);
@@ -557,8 +570,8 @@
 						{
 							id: 'living-note',
 							type: 'action' as const,
-							title: getMemoryObject(noteId)?.living ? 'Stop this living note' : 'Make this a living note',
-							description: 'Kurumi keeps it up to date as notes on its topic change (needs an AI provider)',
+							title: getMemoryObject(noteId)?.living ? $t('Stop this living note') : $t('Make this a living note'),
+							description: $t('Kurumi keeps it up to date as notes on its topic change (needs an AI provider)'),
 							icon: 'sparkles',
 							action: () => {
 								const note = getMemoryObject(noteId);
@@ -569,8 +582,8 @@
 						{
 							id: 'pin-tab',
 							type: 'action' as const,
-							title: $pinnedTabIds.includes(noteId) ? 'Unpin this note' : 'Pin this note as a tab',
-							description: 'Pinned tabs stay on the left of the tab bar, across restarts',
+							title: $pinnedTabIds.includes(noteId) ? $t('Unpin this note') : $t('Pin this note as a tab'),
+							description: $t('Pinned tabs stay on the left of the tab bar, across restarts'),
 							icon: 'note',
 							action: () => {
 								togglePinTab(noteId);
@@ -583,7 +596,7 @@
 				id: `plugin:${c.pluginId}:${c.id}`,
 				type: 'action' as const,
 				title: c.title,
-				description: `Plugin · ${c.pluginName}`,
+				description: $t('Plugin · {name}', { name: c.pluginName }),
 				icon: 'sparkles',
 				action: () => {
 					onClose();
@@ -595,7 +608,9 @@
 				...noteActions.filter((a) => !linked || a.id !== 'living-note'),
 				...pluginActions,
 				// A new note, where the linked folder's settings allow editing.
-				...actions.filter((a) => !linked || !NOT_IN_LINKED.has(a.id) || (a.id === 'new-note' && $currentVaultCaps.createNotes)),
+				...actions
+					.filter((a) => !linked || !NOT_IN_LINKED.has(a.id) || (a.id === 'new-note' && $currentVaultCaps.createNotes))
+					.map((a) => ({ ...a, title: $t(a.title), description: a.description ? $t(a.description) : undefined })),
 				...(linked ? [] : labActions)
 			].filter(
 				(a) =>
@@ -623,7 +638,7 @@
 				icon: 'vault',
 				vaultIconId: v.icon,
 				vaultIconImage: v.iconImage,
-				description: 'Switch to vault',
+				description: $t('Switch to vault'),
 				action: () => {
 					setCurrentVault(v.id);
 					goto('/');
@@ -689,9 +704,9 @@
 	}
 
 	const typeLabels: Record<string, string> = {
-		action: 'Action',
-		folder: 'Folder',
-		vault: 'Vault'
+		action: msg('Action'),
+		folder: msg('Folder'),
+		vault: msg('Vault')
 	};
 
 	function getIcon(icon?: string) {
@@ -771,7 +786,7 @@
 	onfocusout={keepFocus}
 	role="dialog"
 	aria-modal="true"
-	aria-label="Command palette"
+	aria-label={$t('Command palette')}
 	tabindex="-1"
 >
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -791,7 +806,7 @@
 					bind:value={query}
 					type="text"
 					class="command-input h-14 w-full bg-transparent text-base text-[var(--color-text)]"
-					aria-label="Search notes or run an action"
+					aria-label={$t('Search notes or run an action')}
 					role="combobox"
 					aria-expanded={results.length > 0}
 					aria-controls="command-results"
@@ -801,7 +816,7 @@
 				/>
 				{#if !query}
 					<div class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-nowrap text-base text-[var(--color-text-faint)]">
-						Search notes, or type <span class="k-kbd mx-1.5 !text-xs">&gt;</span> for actions
+						{@html $t.html('Search notes, or type <span>&gt;</span> for actions').replace('<span>', '<span class="k-kbd mx-1.5 !text-xs">')}
 					</div>
 				{/if}
 			</div>
@@ -810,7 +825,7 @@
 				onclick={onClose}
 				class="shrink-0 text-sm text-[var(--color-accent)] md:hidden"
 			>
-				Cancel
+				{$t('Cancel')}
 			</button>
 		</div>
 
@@ -818,11 +833,11 @@
 		<div class="flex-1 overflow-y-auto overscroll-contain md:max-h-[min(60vh,28rem)] md:flex-none">
 			{#if results.length === 0}
 				<div class="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">
-					No matches for “{query}”
+					{$t('No matches for “{query}”', { query })}
 				</div>
 			{:else}
 				<!-- The field drives the list (aria-activedescendant): options hold no buttons of their own. -->
-				<ul class="p-1.5" bind:this={listRef} role="listbox" id="command-results" aria-label={query.startsWith('>') ? 'Actions' : 'Results'}>
+				<ul class="p-1.5" bind:this={listRef} role="listbox" id="command-results" aria-label={query.startsWith('>') ? $t('Actions') : $t('Results')}>
 					{#each results as item, i}
 						<!-- svelte-ignore a11y_click_events_have_key_events -->
 						<li
@@ -870,7 +885,7 @@
 								{#if i === selectedIndex}
 									<span class="k-kbd hidden shrink-0 md:inline-flex">↵</span>
 								{:else if typeLabels[item.type]}
-									<span class="shrink-0 text-xs text-[var(--color-text-faint)]">{typeLabels[item.type]}</span>
+									<span class="shrink-0 text-xs text-[var(--color-text-faint)]">{$t(typeLabels[item.type])}</span>
 								{/if}
 							</div>
 						</li>
@@ -885,17 +900,17 @@
 			style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));"
 		>
 			<div class="flex items-center gap-4">
-				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">↑</span><span class="k-kbd">↓</span> navigate</span>
-				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">↵</span> open</span>
-				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">esc</span> close</span>
+				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">↑</span><span class="k-kbd">↓</span> {$t('navigate')}</span>
+				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">↵</span> {$t('open')}</span>
+				<span class="hidden items-center gap-1.5 md:flex"><span class="k-kbd">esc</span> {$t('close')}</span>
 			</div>
 			<span class="flex items-center gap-1.5">
 				{#if $syncState.lastSyncedAt}
 					<Cloud class="h-3.5 w-3.5" />
-					<span>Synced {new Date($syncState.lastSyncedAt).toLocaleDateString()}</span>
+					<span>{$t('Synced {date}', { date: new Date($syncState.lastSyncedAt).toLocaleDateString() })}</span>
 				{:else}
 					<CloudOff class="h-3.5 w-3.5" />
-					<span>Not synced</span>
+					<span>{$t('Not synced')}</span>
 				{/if}
 			</span>
 		</div>

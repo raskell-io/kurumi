@@ -17,6 +17,7 @@
 	import { get } from 'svelte/store';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
+	import { t, msg } from '$lib/i18n';
 	import { Tag, User, Calendar, Link, ChevronRight, ExternalLink, Globe } from 'lucide-svelte';
 	import AgendaView from '$lib/components/AgendaView.svelte';
 	import ExportMenu from '$lib/components/ExportMenu.svelte';
@@ -28,10 +29,10 @@
 	let initialItem = $page.url.searchParams.get('item');
 
 	const tabs: { id: TabType; label: string; icon: typeof Tag }[] = [
-		{ id: 'tags', label: 'Tags', icon: Tag },
-		{ id: 'people', label: 'People', icon: User },
-		{ id: 'dates', label: 'Dates', icon: Calendar },
-		{ id: 'links', label: 'Links', icon: Link }
+		{ id: 'tags', label: msg('Tags'), icon: Tag },
+		{ id: 'people', label: msg('People'), icon: User },
+		{ id: 'dates', label: msg('Dates'), icon: Calendar },
+		{ id: 'links', label: msg('Links'), icon: Link }
 	];
 
 	// Old person links (?tab=people&item=…) now go to the person page.
@@ -143,23 +144,23 @@
 </script>
 
 <svelte:head>
-	<title>References - Kurumi</title>
+	<title>{$t('References')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">References</h1>
-			<p class="k-page-subtitle">Browse tags, people, dates, and links across your notes</p>
+			<h1 class="k-page-title">{$t('References')}</h1>
+			<p class="k-page-subtitle">{$t('Browse tags, people, dates, and links across your notes')}</p>
 		</div>
 	</header>
 
 	<div class="toolbar">
-		<div class="k-segmented tabs" role="group" aria-label="Reference type">
+		<div class="k-segmented tabs" role="group" aria-label={$t('Reference type')}>
 			{#each tabs as tab (tab.id)}
 				<button aria-pressed={activeTab === tab.id} onclick={() => selectTab(tab.id)}>
 					<tab.icon class="h-3.5 w-3.5" />
-					{tab.label}
+					{$t(tab.label)}
 					<span class="tab-count">{tabCount(tab.id)}</span>
 				</button>
 			{/each}
@@ -168,10 +169,10 @@
 		<!-- Manage + export -->
 		<div class="tab-actions">
 			{#if activeTab === 'tags'}
-				<a href="/tags" class="k-btn k-btn-ghost k-btn-sm">Manage</a>
+				<a href="/tags" class="k-btn k-btn-ghost k-btn-sm">{$t('Manage')}</a>
 				<ExportMenu type="tags" tags={allTags} />
 			{:else if activeTab === 'people'}
-				<a href="/people" class="k-btn k-btn-ghost k-btn-sm">Manage</a>
+				<a href="/people" class="k-btn k-btn-ghost k-btn-sm">{$t('Manage')}</a>
 				<ExportMenu type="people" people={allPeople} />
 			{:else if activeTab === 'dates'}
 				<ExportMenu type="dates" dates={noteDates} />
@@ -187,8 +188,8 @@
 			{#if allTags.length === 0}
 				<div class="k-empty">
 					<Tag />
-					<p class="k-empty-title">No tags yet</p>
-					<p>Use #tag in your notes to create tags.</p>
+					<p class="k-empty-title">{$t('No tags yet')}</p>
+					<p>{$t('Use #tag in your notes to create tags.')}</p>
 				</div>
 			{:else}
 				<ul class="items-list">
@@ -198,14 +199,14 @@
 							<button class="k-row item-header" class:open={isOpen} onclick={() => toggleExpand(tag.tag)} aria-expanded={isOpen}>
 								<ChevronRight class="chevron h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)] {isOpen ? 'expanded' : ''}" />
 								<span class="item-name"><span class="tag-hash">#</span>{tag.tag}</span>
-								<span class="item-count">{tag.count} {tag.count === 1 ? 'note' : 'notes'}</span>
+								<span class="item-count">{$t.n(tag.count, '{n} note', '{n} notes')}</span>
 							</button>
 							{#if isOpen}
 								<ul class="notes-list">
 									{#each expandedMemories as memory (memory.id)}
 										<li>
 											<button class="k-row note-item" onclick={() => openMemory(memory.id)}>
-												<span class="note-title">{memory.title || 'Untitled'}</span>
+												<span class="note-title">{memory.title || $t('Untitled')}</span>
 												<span class="note-preview">{markdownExcerpt(memory.bodyMarkdown, 100)}</span>
 											</button>
 										</li>
@@ -222,8 +223,8 @@
 			{#if allPeople.length === 0}
 				<div class="k-empty">
 					<User />
-					<p class="k-empty-title">No people yet</p>
-					<p>Use @Full Name in your notes to mention people.</p>
+					<p class="k-empty-title">{$t('No people yet')}</p>
+					<p>{$t('Use @Full Name in your notes to mention people.')}</p>
 				</div>
 			{:else}
 				<ul class="items-list">
@@ -233,7 +234,7 @@
 								<User class="h-4 w-4 shrink-0 text-[var(--color-ref-person)]" />
 								<span class="item-name">@{person.name}</span>
 								<span class="quick-info">{person.person?.company ?? person.person?.email ?? ''}</span>
-								<span class="item-count">{person.count} {person.count === 1 ? 'note' : 'notes'}</span>
+								<span class="item-count">{$t.n(person.count, '{n} note', '{n} notes')}</span>
 							</a>
 						</li>
 					{/each}
@@ -249,8 +250,8 @@
 			{#if allLinks.length === 0}
 				<div class="k-empty">
 					<Link />
-					<p class="k-empty-title">No links yet</p>
-					<p>Add URLs in your notes to track external links.</p>
+					<p class="k-empty-title">{$t('No links yet')}</p>
+					<p>{$t('Add URLs in your notes to track external links.')}</p>
 				</div>
 			{:else}
 				<ul class="items-list">
@@ -261,7 +262,7 @@
 								<ChevronRight class="chevron h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)] {domainOpen ? 'expanded' : ''}" />
 								<Globe class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
 								<span class="item-name">{domainGroup.domain}</span>
-								<span class="item-count">{domainGroup.links.length} {domainGroup.links.length === 1 ? 'link' : 'links'}</span>
+								<span class="item-count">{$t.n(domainGroup.links.length, '{n} link', '{n} links')}</span>
 							</button>
 							{#if domainOpen}
 								<ul class="nested">
@@ -280,8 +281,8 @@
 													target="_blank"
 													rel="noopener noreferrer"
 													class="k-icon-btn external-link"
-													title="Open link"
-													aria-label="Open link"
+													title={$t('Open link')}
+													aria-label={$t('Open link')}
 												>
 													<ExternalLink class="h-3.5 w-3.5" />
 												</a>
@@ -291,7 +292,7 @@
 													{#each expandedMemories as memory (memory.id)}
 														<li>
 															<button class="k-row note-item" onclick={() => openMemory(memory.id)}>
-																<span class="note-title">{memory.title || 'Untitled'}</span>
+																<span class="note-title">{memory.title || $t('Untitled')}</span>
 																<span class="note-preview">{markdownExcerpt(memory.bodyMarkdown, 100)}</span>
 															</button>
 														</li>

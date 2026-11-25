@@ -18,6 +18,7 @@ import { Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/
 import type { Node as PMNode } from '@milkdown/kit/prose/model';
 import { $prose } from '@milkdown/kit/utils';
 import { mount, unmount } from 'svelte';
+import { tr } from '$lib/i18n';
 import { MIN_IMAGE_WIDTH, parseImageAlt, withImageWidth } from '$lib/image-size';
 import { isViewable } from '$lib/stores/imageViewer';
 import { isLinkedNoteId } from '$lib/linked/backend';
@@ -65,6 +66,17 @@ export function canCropIn(view: EditorView): boolean {
 	return view.editable && !isLinkedNoteId(view.dom.closest<HTMLElement>('[data-note-id]')?.dataset.noteId);
 }
 
+/** Show an image of this editor this wide (null: its own size). The width goes into its alt text. */
+export function setImageWidth(view: EditorView, img: HTMLImageElement, width: number | null): void {
+	const found = nodeOf(view, img);
+	if (!found) return;
+	const alt = withImageWidth(found.node.attrs.alt, width);
+	if (alt === found.node.attrs.alt) return;
+	img.style.width = '';
+	img.style.height = '';
+	view.dispatch(view.state.tr.setNodeMarkup(found.pos, null, { ...found.node.attrs, alt }));
+}
+
 /** Open the cropper for an image of this editor and put the cut-out in its place. */
 export async function cropImage(view: EditorView, img: HTMLImageElement): Promise<void> {
 	const { default: ImageCropper } = await import('$lib/components/ImageCropper.svelte');
@@ -100,15 +112,16 @@ const ICON_RESET =
 	'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>';
 
 function tools(view: EditorView) {
+	const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 	const overlay = document.createElement('div');
 	overlay.className = 'kurumi-image-tools';
 	overlay.hidden = true;
 	overlay.innerHTML = `
 		<div class="kurumi-image-buttons">
-			<button type="button" data-do="reset" title="Original size" aria-label="Original size">${ICON_RESET}</button>
-			<button type="button" data-do="crop" title="Crop" aria-label="Crop image">${ICON_CROP}<span>Crop</span></button>
+			<button type="button" data-do="reset" title="${esc(tr('Original size'))}" aria-label="${esc(tr('Original size'))}">${ICON_RESET}</button>
+			<button type="button" data-do="crop" title="${esc(tr('Crop'))}" aria-label="${esc(tr('Crop image'))}">${ICON_CROP}<span>${esc(tr('Crop'))}</span></button>
 		</div>
-		<div class="kurumi-image-handle" data-do="resize" title="Drag to resize" role="separator" aria-orientation="vertical" aria-label="Drag to resize the image"></div>
+		<div class="kurumi-image-handle" data-do="resize" title="${esc(tr('Drag to resize'))}" role="separator" aria-orientation="vertical" aria-label="${esc(tr('Drag to resize the image'))}"></div>
 		<div class="kurumi-image-size" hidden></div>`;
 	document.body.appendChild(overlay);
 	const resetButton = overlay.querySelector<HTMLElement>('[data-do="reset"]')!;

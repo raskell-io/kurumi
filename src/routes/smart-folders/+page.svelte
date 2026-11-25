@@ -12,6 +12,7 @@
 	import type { MemoryObject } from '$lib/db/types';
 	import type { SavedSearch } from '$lib/db/types';
 	import { pushUndo } from '$lib/stores/undo';
+	import { t } from '$lib/i18n';
 	import {
 		FolderSearch,
 		Plus,
@@ -99,7 +100,7 @@
 		deleteSavedSearch(search.id);
 		if (selectedFolder === search.id) selectedFolder = null;
 		pushUndo({
-			label: `Deleted smart folder "${search.name}"`,
+			label: $t('Deleted smart folder "{name}"', { name: search.name }),
 			undo: () => addSavedSearch(search.name, search.query, search.icon)
 		});
 	}
@@ -121,19 +122,19 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <svelte:head>
-	<title>Smart folders - Kurumi</title>
+	<title>{$t('Smart folders')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page k-page-wide">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">Smart folders</h1>
-			<p class="k-page-subtitle">Saved filters that stay up to date as you capture.</p>
+			<h1 class="k-page-title">{$t('Smart folders')}</h1>
+			<p class="k-page-subtitle">{$t('Saved filters that stay up to date as you capture.')}</p>
 		</div>
 		{#if !showCreate}
 			<button class="k-btn k-btn-primary shrink-0" onclick={() => (showCreate = true)}>
 				<Plus class="h-4 w-4" />
-				New smart folder
+				{$t('New smart folder')}
 			</button>
 		{/if}
 	</header>
@@ -148,38 +149,38 @@
 			}}
 		>
 			<div class="flex items-center justify-between">
-				<h2 id="sf-create-title" class="text-sm font-semibold text-[var(--color-text)]">New smart folder</h2>
-				<button type="button" class="k-icon-btn" onclick={() => (showCreate = false)} aria-label="Close">
+				<h2 id="sf-create-title" class="text-sm font-semibold text-[var(--color-text)]">{$t('New smart folder')}</h2>
+				<button type="button" class="k-icon-btn" onclick={() => (showCreate = false)} aria-label={$t('Close')}>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
 			<div class="grid gap-4 sm:grid-cols-2">
 				<div>
-					<label for="sf-name" class="k-label">Name</label>
-					<input id="sf-name" bind:value={newName} placeholder="e.g., Work meetings" class="k-input" use:autofocus />
+					<label for="sf-name" class="k-label">{$t('Name')}</label>
+					<input id="sf-name" bind:value={newName} placeholder={$t('e.g., Work meetings')} class="k-input" use:autofocus />
 				</div>
 				<div>
 					<label for="sf-text" class="k-label">
-						Text <span class="font-normal text-[var(--color-text-faint)]">(optional)</span>
+						{$t('Text')} <span class="font-normal text-[var(--color-text-faint)]">{$t('(optional)')}</span>
 					</label>
-					<input id="sf-text" bind:value={filterQuery} placeholder="Contains…" class="k-input" />
+					<input id="sf-text" bind:value={filterQuery} placeholder={$t('Contains…')} class="k-input" />
 				</div>
 			</div>
 			<div class="grid gap-2 sm:grid-cols-3">
-				<select class="k-input" bind:value={filterType} aria-label="Type">
-					<option value="">Any type</option>
-					<option value="note">Notes</option>
-					<option value="voice-memo">Voice memos</option>
-					<option value="meeting">Meetings</option>
+				<select class="k-input" bind:value={filterType} aria-label={$t('Type')}>
+					<option value="">{$t('Any type')}</option>
+					<option value="note">{$t('Notes')}</option>
+					<option value="voice-memo">{$t('Voice memos')}</option>
+					<option value="meeting">{$t('Meetings')}</option>
 				</select>
-				<select class="k-input" bind:value={filterTag} aria-label="Tag">
-					<option value="">Any tag</option>
-					{#each tags.slice(0, 30) as t}
-						<option value={t.tag}>#{t.tag}</option>
+				<select class="k-input" bind:value={filterTag} aria-label={$t('Tag')}>
+					<option value="">{$t('Any tag')}</option>
+					{#each tags.slice(0, 30) as tg}
+						<option value={tg.tag}>#{tg.tag}</option>
 					{/each}
 				</select>
-				<select class="k-input" bind:value={filterPerson} aria-label="Person">
-					<option value="">Any person</option>
+				<select class="k-input" bind:value={filterPerson} aria-label={$t('Person')}>
+					<option value="">{$t('Any person')}</option>
 					{#each people.slice(0, 30) as p}
 						<option value={p.name}>@{p.name}</option>
 					{/each}
@@ -189,14 +190,14 @@
 				{#if previewQuery}
 					<p class="mr-auto min-w-0 truncate text-xs text-[var(--color-text-faint)]">
 						<code class="text-[var(--color-text-muted)]">{previewQuery}</code>
-						· {countMatches(previewQuery)} match{countMatches(previewQuery) === 1 ? '' : 'es'}
+						· {$t.n(countMatches(previewQuery), '{n} match', '{n} matches')}
 					</p>
 				{:else}
-					<p class="mr-auto text-xs text-[var(--color-text-faint)]">Pick at least one filter.</p>
+					<p class="mr-auto text-xs text-[var(--color-text-faint)]">{$t('Pick at least one filter.')}</p>
 				{/if}
-				<button type="button" class="k-btn k-btn-ghost" onclick={() => (showCreate = false)}>Cancel</button>
+				<button type="button" class="k-btn k-btn-ghost" onclick={() => (showCreate = false)}>{$t('Cancel')}</button>
 				<button type="submit" class="k-btn k-btn-primary" disabled={!newName.trim() || !previewQuery}>
-					Create
+					{$t('Create')}
 				</button>
 			</div>
 		</form>
@@ -206,8 +207,8 @@
 		{#if !showCreate}
 			<div class="k-empty">
 				<FolderSearch />
-				<p class="k-empty-title">No smart folders yet</p>
-				<p>Save a filter by type, tag, person or text to find it again in one click.</p>
+				<p class="k-empty-title">{$t('No smart folders yet')}</p>
+				<p>{$t('Save a filter by type, tag, person or text to find it again in one click.')}</p>
 			</div>
 		{/if}
 	{:else}
@@ -240,8 +241,8 @@
 									e.stopPropagation();
 									handleDelete(search);
 								}}
-								title="Delete"
-								aria-label="Delete {search.name}"
+								title={$t('Delete')}
+								aria-label={$t('Delete {name}', { name: search.name })}
 							>
 								<Trash2 class="h-3.5 w-3.5" />
 							</button>
@@ -253,9 +254,9 @@
 
 			<div class="sf-results">
 				{#if !selectedFolder}
-					<p class="py-8 text-center text-sm text-[var(--color-text-faint)]">Select a smart folder to see its notes.</p>
+					<p class="py-8 text-center text-sm text-[var(--color-text-faint)]">{$t('Select a smart folder to see its notes.')}</p>
 				{:else if selectedResults.length === 0}
-					<p class="py-8 text-center text-sm text-[var(--color-text-faint)]">No notes match this filter.</p>
+					<p class="py-8 text-center text-sm text-[var(--color-text-faint)]">{$t('No notes match this filter.')}</p>
 				{:else}
 					<ul>
 						{#each selectedResults as m (m.id)}
@@ -268,7 +269,7 @@
 									{:else}
 										<FileText class="h-4 w-4 shrink-0 text-[var(--color-text-faint)]" />
 									{/if}
-									<span class="min-w-0 flex-1 truncate">{m.title || 'Untitled'}</span>
+									<span class="min-w-0 flex-1 truncate">{m.title || $t('Untitled')}</span>
 									<span class="shrink-0 text-xs text-[var(--color-text-faint)]">
 										{formatDay(m.updatedAt)}
 									</span>

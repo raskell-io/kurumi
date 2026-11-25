@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { handleAttachmentClick } from '$lib/attachments';
 	import { openImageFromContainer, isViewable } from '$lib/stores/imageViewer';
 	import { marked } from 'marked';
@@ -153,7 +154,7 @@
 		md = md.replace(CALLOUT_BLOCK, (_, name: string, title: string, body: string) => {
 			const type = calloutType(name) ?? 'info';
 			const cleanBody = body.replace(/^> ?/gm, '').trim();
-			const heading = title.trim() || CALLOUT_LABELS[type];
+			const heading = title.trim() || $t(CALLOUT_LABELS[type]);
 			return `<div class="callout callout-${type}"><div class="callout-title">${heading}</div><div class="callout-body">\n\n${cleanBody}\n\n</div></div>\n\n`;
 		});
 
@@ -283,7 +284,7 @@
 			/<pre><code(?: class="language-([\w+#.-]+)")?>/g,
 			(_, lang) => {
 				const label = lang || 'code';
-				return `<div class="code-block-wrapper"><div class="code-block-header"><span class="code-block-lang">${label}</span><button type="button" class="code-copy-btn" data-action="copy-code" title="Copy code">Copy</button></div><pre><code${lang ? ` class="language-${lang}"` : ''}>`;
+				return `<div class="code-block-wrapper"><div class="code-block-header"><span class="code-block-lang">${label}</span><button type="button" class="code-copy-btn" data-action="copy-code" title="${$t('Copy code')}">${$t('Copy')}</button></div><pre><code${lang ? ` class="language-${lang}"` : ''}>`;
 			}
 		);
 		html = html.replace(/<\/code><\/pre>/g, '</code></pre></div>');
@@ -293,7 +294,7 @@
 		html = html.replace(
 			/<blockquote>([\s\S]*?<strong>Transcript:<\/strong>[\s\S]*?)<\/blockquote>/g,
 			(_, inner) => {
-				return `<blockquote class="transcript-block"><button type="button" class="transcript-copy-btn" data-action="copy-transcript" title="Copy transcript">Copy</button>${inner}</blockquote>`;
+				return `<blockquote class="transcript-block"><button type="button" class="transcript-copy-btn" data-action="copy-transcript" title="${$t('Copy transcript')}">${$t('Copy')}</button>${inner}</blockquote>`;
 			}
 		);
 
@@ -360,8 +361,8 @@
 			const code = wrapper?.querySelector('code');
 			if (code) {
 				navigator.clipboard.writeText(code.textContent || '').then(() => {
-					target.textContent = 'Copied!';
-					setTimeout(() => { target.textContent = 'Copy'; }, 2000);
+					target.textContent = $t('Copied!');
+					setTimeout(() => { target.textContent = $t('Copy'); }, 2000);
 				});
 			}
 			return;
@@ -378,8 +379,8 @@
 				clone.querySelector('.transcript-copy-btn')?.remove();
 				const text = clone.textContent?.replace(/^Transcript:\s*/, '').trim() || '';
 				navigator.clipboard.writeText(text).then(() => {
-					target.textContent = 'Copied!';
-					setTimeout(() => { target.textContent = 'Copy'; }, 2000);
+					target.textContent = $t('Copied!');
+					setTimeout(() => { target.textContent = $t('Copy'); }, 2000);
 				});
 			}
 			return;

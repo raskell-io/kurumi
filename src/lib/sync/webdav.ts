@@ -1,3 +1,4 @@
+import { msg } from '$lib/i18n';
 /**
  * WebDAV sync client.
  *
@@ -143,7 +144,7 @@ export async function webdavTest(
 			}
 		});
 		if (response.status === 401 || response.status === 403) {
-			return { success: false, error: 'Authentication failed' };
+			return { success: false, error: msg('Authentication failed') };
 		}
 		if (response.ok || response.status === 207) {
 			return { success: true };
@@ -152,7 +153,7 @@ export async function webdavTest(
 	} catch (err) {
 		return {
 			success: false,
-			error: err instanceof Error ? err.message : 'Connection failed'
+			error: err instanceof Error ? err.message : msg('Connection failed')
 		};
 	}
 }

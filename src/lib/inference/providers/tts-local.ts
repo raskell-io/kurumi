@@ -45,6 +45,7 @@ import type {
 import type { ControlledLabel } from '../../db/types';
 import { loadPipeline } from '../local-models';
 import { getLocalInferenceSettings } from '../settings';
+import { tr } from '$lib/i18n';
 
 export const TTS_MODEL = 'Xenova/mms-tts-eng';
 
@@ -165,7 +166,7 @@ export class TtsLocalProvider implements InferenceProvider {
 		} catch (err) {
 			return {
 				ok: false,
-				error: err instanceof Error ? err.message : 'Local TTS failed',
+				error: err instanceof Error ? err.message : tr('Local TTS failed'),
 				target: 'local',
 				providerId: 'tts-local',
 				model: TTS_MODEL,

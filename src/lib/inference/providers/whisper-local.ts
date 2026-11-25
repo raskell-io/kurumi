@@ -42,6 +42,7 @@ import type {
 import type { ControlledLabel, TranscriptSegment } from '../../db/types';
 import { loadPipeline } from '../local-models';
 import { getLocalInferenceSettings, whisperModelId } from '../settings';
+import { tr } from '$lib/i18n';
 
 function notImplemented<T>(method: string): InferenceResult<T> {
 	return {
@@ -131,7 +132,7 @@ export class WhisperLocalProvider implements InferenceProvider {
 		} catch (err) {
 			return {
 				ok: false,
-				error: err instanceof Error ? err.message : 'Local transcription failed',
+				error: err instanceof Error ? err.message : tr('Local transcription failed'),
 				target: 'local',
 				providerId: 'whisper-local',
 				model: modelId,
@@ -247,7 +248,7 @@ async function decodeAudioToFloat32(blob: Blob, targetRate: number): Promise<Flo
 	const arrayBuffer = await blob.arrayBuffer();
 	const Ctx = window.AudioContext || (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 	if (!Ctx) {
-		throw new Error('Web Audio API not available');
+		throw new Error(tr('Web Audio API not available'));
 	}
 
 	// A short-lived context just for decoding. We close it once done.

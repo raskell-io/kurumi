@@ -9,6 +9,7 @@
  */
 
 import { writable, get } from 'svelte/store';
+import { msg } from '$lib/i18n';
 
 export type ShortcutId =
 	| 'search'
@@ -40,24 +41,24 @@ export interface ShortcutDef {
 }
 
 export const SHORTCUTS: ShortcutDef[] = [
-	{ id: 'search', label: 'Search / command palette', group: 'General', defaults: ['mod+k'], inInputs: true },
-	{ id: 'quickSwitcher', label: 'Quick switcher', group: 'General', defaults: ['mod+o', 'mod+p'], inInputs: true },
-	{ id: 'newNote', label: 'New note', group: 'General', defaults: ['mod+n'], inInputs: true },
-	{ id: 'toggleSidebar', label: 'Toggle sidebar', group: 'General', defaults: ['mod+\\'], inInputs: true },
-	{ id: 'focusMode', label: 'Toggle focus mode', group: 'General', defaults: ['mod+shift+f'] },
-	{ id: 'agentPane', label: 'Toggle agent pane', group: 'General', defaults: ['mod+`'] },
-	{ id: 'voice', label: 'Voice assistant (push to talk)', group: 'General', defaults: ['mod+shift+v'] },
-	{ id: 'undo', label: 'Undo last destructive action', group: 'General', defaults: ['mod+z'] },
-	{ id: 'dailyNote', label: "Today's daily note", group: 'Navigate', defaults: ['mod+d'] },
-	{ id: 'inbox', label: 'Inbox', group: 'Navigate', defaults: ['mod+shift+i'] },
-	{ id: 'calendar', label: 'Calendar', group: 'Navigate', defaults: ['mod+shift+c'] },
-	{ id: 'actions', label: 'To-dos', group: 'Navigate', defaults: ['mod+shift+a'] },
-	{ id: 'readMode', label: 'Read mode', group: 'Navigate', defaults: ['mod+shift+r'] },
-	{ id: 'graph', label: 'Graph', group: 'Navigate', defaults: ['mod+g'] },
-	{ id: 'references', label: 'References', group: 'Navigate', defaults: ['mod+r'] },
-	{ id: 'settings', label: 'Settings', group: 'Navigate', defaults: ['mod+,'] },
-	{ id: 'find', label: 'Find in note', group: 'Editor', defaults: ['mod+f'], inInputs: true },
-	{ id: 'findReplace', label: 'Find and replace', group: 'Editor', defaults: ['mod+alt+f'], inInputs: true }
+	{ id: 'search', label: msg('Search / command palette'), group: 'General', defaults: ['mod+k'], inInputs: true },
+	{ id: 'quickSwitcher', label: msg('Quick switcher'), group: 'General', defaults: ['mod+o', 'mod+p'], inInputs: true },
+	{ id: 'newNote', label: msg('New note'), group: 'General', defaults: ['mod+n'], inInputs: true },
+	{ id: 'toggleSidebar', label: msg('Toggle sidebar'), group: 'General', defaults: ['mod+\\'], inInputs: true },
+	{ id: 'focusMode', label: msg('Toggle focus mode'), group: 'General', defaults: ['mod+shift+f'] },
+	{ id: 'agentPane', label: msg('Toggle agent pane'), group: 'General', defaults: ['mod+`'] },
+	{ id: 'voice', label: msg('Voice assistant (push to talk)'), group: 'General', defaults: ['mod+shift+v'] },
+	{ id: 'undo', label: msg('Undo last destructive action'), group: 'General', defaults: ['mod+z'] },
+	{ id: 'dailyNote', label: msg("Today's daily note"), group: 'Navigate', defaults: ['mod+d'] },
+	{ id: 'inbox', label: msg('Inbox'), group: 'Navigate', defaults: ['mod+shift+i'] },
+	{ id: 'calendar', label: msg('Calendar'), group: 'Navigate', defaults: ['mod+shift+c'] },
+	{ id: 'actions', label: msg('To-dos'), group: 'Navigate', defaults: ['mod+shift+a'] },
+	{ id: 'readMode', label: msg('Read mode'), group: 'Navigate', defaults: ['mod+shift+r'] },
+	{ id: 'graph', label: msg('Graph'), group: 'Navigate', defaults: ['mod+g'] },
+	{ id: 'references', label: msg('References'), group: 'Navigate', defaults: ['mod+r'] },
+	{ id: 'settings', label: msg('Settings'), group: 'Navigate', defaults: ['mod+,'] },
+	{ id: 'find', label: msg('Find in note'), group: 'Editor', defaults: ['mod+f'], inInputs: true },
+	{ id: 'findReplace', label: msg('Find and replace'), group: 'Editor', defaults: ['mod+alt+f'], inInputs: true }
 ];
 
 const STORAGE_KEY = 'kurumi-shortcuts';

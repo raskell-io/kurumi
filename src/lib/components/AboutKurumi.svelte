@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+import { t, msg } from '$lib/i18n';
 	import { vaults, setCurrentVault } from '$lib/db';
 	import { createExampleVault, EXAMPLE_VAULT_NAME } from '$lib/example-vault';
 	import { bindingsFor, formatCombo, shortcutOverrides, type ShortcutId } from '$lib/shortcuts';
@@ -19,35 +20,35 @@
 	const stories = [
 		{
 			icon: Mic,
-			kicker: 'Capture',
-			title: 'Say it, type it, record the meeting.',
-			text: 'One shortcut opens a note. Voice memos and meetings come back as transcripts with a summary, the people involved and what was agreed. No filing decision up front.'
+			kicker: msg('Capture'),
+			title: msg('Say it, type it, record the meeting.'),
+			text: msg('One shortcut opens a note. Voice memos and meetings come back as transcripts with a summary, the people involved and what was agreed. No filing decision up front.')
 		},
 		{
 			icon: Sparkles,
-			kicker: 'Recall',
-			title: 'Ask, and get the answer with its sources.',
-			text: 'Search by word or by meaning, or ask Kurumi a question in plain language. Answers quote your own notes, so you can check them.'
+			kicker: msg('Recall'),
+			title: msg('Ask, and get the answer with its sources.'),
+			text: msg('Search by word or by meaning, or ask Kurumi a question in plain language. Answers quote your own notes, so you can check them.')
 		},
 		{
 			icon: ListTodo,
-			kicker: 'Act',
-			title: 'Follow-ups find you.',
-			text: 'To-dos, reminders and email drafts are proposed from what you wrote. You approve them; due ones show up in your daily note and as notifications.'
+			kicker: msg('Act'),
+			title: msg('Follow-ups find you.'),
+			text: msg('To-dos, reminders and email drafts are proposed from what you wrote. You approve them; due ones show up in your daily note and as notifications.')
 		}
 	];
 
 	const promises = [
-		{ icon: HardDrive, title: 'On your device', text: 'No account and no Kurumi server. Sync goes through storage you pick: a folder, a git repo, your own cloud.' },
-		{ icon: FileText, title: 'Plain markdown', text: 'Every note is a markdown file you can read anywhere. Export it all, or the whole vault as a backup, any time.' },
-		{ icon: Cpu, title: 'Private AI', text: 'Transcription, search and summaries run on your device. A remote model is used only if you add a key.' }
+		{ icon: HardDrive, title: msg('On your device'), text: msg('No account and no Kurumi server. Sync goes through storage you pick: a folder, a git repo, your own cloud.') },
+		{ icon: FileText, title: msg('Plain markdown'), text: msg('Every note is a markdown file you can read anywhere. Export it all, or the whole vault as a backup, any time.') },
+		{ icon: Cpu, title: msg('Private AI'), text: msg('Transcription, search and summaries run on your device. A remote model is used only if you add a key.') }
 	];
 
 	const tips: { id: ShortcutId; label: string }[] = [
-		{ id: 'newNote', label: 'New note' },
-		{ id: 'search', label: 'Search everything' },
-		{ id: 'dailyNote', label: "Today's note" },
-		{ id: 'voice', label: 'Talk to Kurumi' }
+		{ id: 'newNote', label: msg('New note') },
+		{ id: 'search', label: msg('Search everything') },
+		{ id: 'dailyNote', label: msg("Today's note") },
+		{ id: 'voice', label: msg('Talk to Kurumi') }
 	];
 
 	// Current bindings, so rebound shortcuts show correctly.
@@ -72,29 +73,28 @@
 <div class="landing">
 	<header class="hero">
 		<img src="/icon-192.avif" alt="" class="hero-logo" />
-		<p class="hero-kicker">Kurumi · クルミ, walnut, because it looks like a brain</p>
-		<h3 class="hero-title">Offload a thought in seconds.<br />Find it again when it matters.</h3>
+		<p class="hero-kicker">{$t('Kurumi · クルミ, walnut, because it looks like a brain')}</p>
+		<h3 class="hero-title">{@html $t.html('Offload a thought in seconds.<br />Find it again when it matters.')}</h3>
 		<p class="hero-lede">
-			A second brain for notes, voice memos and meetings that lives on your device, works offline and
-			keeps your data in plain files you own.
+			{$t('A second brain for notes, voice memos and meetings that lives on your device, works offline and keeps your data in plain files you own.')}
 		</p>
 		<div class="hero-actions">
 			{#if touch && !desktop}
 				<!-- A phone or tablet: the app is installed from the browser, not downloaded. -->
-				<a href="/settings/offline" class="k-btn k-btn-primary no-underline">Add to Home Screen <ArrowRight class="h-4 w-4" /></a>
+				<a href="/settings/offline" class="k-btn k-btn-primary no-underline">{$t('Add to Home Screen')} <ArrowRight class="h-4 w-4" /></a>
 			{:else if desktop || !desktopOS}
-				<a href="/daily" class="k-btn k-btn-primary no-underline">Open today's note <ArrowRight class="h-4 w-4" /></a>
+				<a href="/daily" class="k-btn k-btn-primary no-underline">{$t("Open today's note")} <ArrowRight class="h-4 w-4" /></a>
 			{:else}
 				<a href="/settings/desktop" class="k-btn k-btn-primary no-underline">
-					Get Kurumi for {osName[desktopOS]} <ArrowRight class="h-4 w-4" />
+					{$t('Get Kurumi for {os}', { os: osName[desktopOS] })} <ArrowRight class="h-4 w-4" />
 				</a>
 			{/if}
-			<button type="button" class="k-btn" onclick={exploreExample}>Explore an example</button>
+			<button type="button" class="k-btn" onclick={exploreExample}>{$t('Explore an example')}</button>
 		</div>
-		<ul class="hero-facts" aria-label="At a glance">
-			<li>Free and open source</li>
-			<li>No account</li>
-			<li>Works offline</li>
+		<ul class="hero-facts" aria-label={$t('At a glance')}>
+			<li>{$t('Free and open source')}</li>
+			<li>{$t('No account')}</li>
+			<li>{$t('Works offline')}</li>
 		</ul>
 	</header>
 
@@ -103,7 +103,7 @@
 			<img
 				class="shot-light"
 				src="/about/note.webp"
-				alt="A note open in Kurumi, with the sidebar of to-dos, projects and meetings"
+				alt={$t('A note open in Kurumi, with the sidebar of to-dos, projects and meetings')}
 				loading="lazy"
 				width="2880"
 				height="1800"
@@ -121,65 +121,65 @@
 		</figure>
 	{/if}
 
-	<section class="stories" aria-label="What it does">
+	<section class="stories" aria-label={$t('What it does')}>
 		{#each stories as story (story.kicker)}
 			{@const Icon = story.icon}
 			<article class="story">
 				<div class="story-icon"><Icon class="h-5 w-5" /></div>
-				<p class="story-kicker">{story.kicker}</p>
-				<h4 class="story-title">{story.title}</h4>
-				<p class="story-text">{story.text}</p>
+				<p class="story-kicker">{$t(story.kicker)}</p>
+				<h4 class="story-title">{$t(story.title)}</h4>
+				<p class="story-text">{$t(story.text)}</p>
 			</article>
 		{/each}
 	</section>
 
 	<section class="band" aria-labelledby="about-yours">
-		<h4 id="about-yours" class="band-title">Your notes stay yours.</h4>
-		<p class="band-lede">Kurumi is a static app. There is nothing on our side to sign up for, pay for or shut down.</p>
+		<h4 id="about-yours" class="band-title">{$t('Your notes stay yours.')}</h4>
+		<p class="band-lede">{$t('Kurumi is a static app. There is nothing on our side to sign up for, pay for or shut down.')}</p>
 		<div class="promises">
 			{#each promises as promise (promise.title)}
 				{@const Icon = promise.icon}
 				<div class="promise">
 					<Icon class="promise-icon" />
-					<div class="promise-title">{promise.title}</div>
-					<p>{promise.text}</p>
+					<div class="promise-title">{$t(promise.title)}</div>
+					<p>{$t(promise.text)}</p>
 				</div>
 			{/each}
 		</div>
 	</section>
 
 	<section aria-labelledby="about-everywhere">
-		<h4 id="about-everywhere" class="section-title">Wherever you work</h4>
+		<h4 id="about-everywhere" class="section-title">{$t('Wherever you work')}</h4>
 		<div class="places">
 			<div class="place">
 				<Globe class="place-icon" />
-				<div class="place-title">In the browser</div>
-				<p>Open <a href="https://kurumi.raskell.io" target="_blank" rel="noopener">kurumi.raskell.io</a>; nothing to install.</p>
+				<div class="place-title">{$t('In the browser')}</div>
+				<p>{@html $t.html('Open <a href="https://kurumi.raskell.io" target="_blank" rel="noopener">kurumi.raskell.io</a>; nothing to install.')}</p>
 			</div>
 			<div class="place">
 				<Smartphone class="place-icon" />
-				<div class="place-title">On your phone</div>
-				<p>Add it to the home screen. It starts offline like any app.</p>
+				<div class="place-title">{$t('On your phone')}</div>
+				<p>{$t('Add it to the home screen. It starts offline like any app.')}</p>
 			</div>
 			<a href="/settings/desktop" class="place place-link no-underline">
 				<Monitor class="place-icon" />
-				<div class="place-title">On the desktop {#if desktop}<span class="k-badge">You're here</span>{/if}</div>
-				<p>An app for Mac, Windows and Linux, with folder sync built in.</p>
+				<div class="place-title">{$t('On the desktop')} {#if desktop}<span class="k-badge">{$t("You're here")}</span>{/if}</div>
+				<p>{$t('An app for Mac, Windows and Linux, with folder sync built in.')}</p>
 			</a>
 		</div>
-		<p class="places-note">Sync keeps them in step. See <a href="/settings/sync">Settings → Sync</a>.</p>
+		<p class="places-note">{@html $t.html('Sync keeps them in step. See <a href="/settings/sync">Settings → Sync</a>.')}</p>
 	</section>
 
 	<section aria-labelledby="about-start">
-		<h4 id="about-start" class="section-title">First steps</h4>
+		<h4 id="about-start" class="section-title">{$t('First steps')}</h4>
 		<ul class="tips">
 			{#each tips as tip (tip.id)}
 				{@const combo = comboFor(tip.id)}
 				{#if combo}
-					<li><span>{tip.label}</span><span class="k-kbd">{combo}</span></li>
+					<li><span>{$t(tip.label)}</span><span class="k-kbd">{combo}</span></li>
 				{/if}
 			{/each}
-			<li><span>Format with <code>/</code>, link with <code>[[</code>, mention with <code>@</code></span></li>
+			<li><span>{@html $t.html('Format with <code>/</code>, link with <code>[[</code>, mention with <code>@</code>')}</span></li>
 		</ul>
 	</section>
 </div>

@@ -3,14 +3,15 @@
 	import { fadeOut } from '$lib/motion';
 	import { autofocus } from '$lib/actions/autofocus';
 	import { templates, addTemplate, updateTemplate, deleteTemplate, addStarterTemplates, type Template } from '$lib/db';
+	import { t, msg } from '$lib/i18n';
 	import { Plus, FileText, Pencil, Trash2, X, Info, Sparkles } from 'lucide-svelte';
 
 	// Store subscription for Svelte 5 runes mode
 	let templatesData = $state<Template[]>([]);
 
 	$effect(() => {
-		const unsub = templates.subscribe((t) => {
-			templatesData = t;
+		const unsub = templates.subscribe((list) => {
+			templatesData = list;
 		});
 		return unsub;
 	});
@@ -96,33 +97,33 @@
 
 	// Variables documentation
 	const variables = [
-		{ name: '{date}', desc: "Today's date (YYYY-MM-DD)" },
-		{ name: '{time}', desc: 'Current time (HH:MM)' },
-		{ name: '{datetime}', desc: 'Full date and time' },
-		{ name: '{weekday}', desc: 'Day of the week' },
-		{ name: '{month}', desc: 'Month name' },
-		{ name: '{year}', desc: 'Current year' },
-		{ name: '{vault}', desc: 'Current vault name' },
-		{ name: '{title}', desc: 'Note title (prompted)' }
+		{ name: '{date}', desc: msg("Today's date (YYYY-MM-DD)") },
+		{ name: '{time}', desc: msg('Current time (HH:MM)') },
+		{ name: '{datetime}', desc: msg('Full date and time') },
+		{ name: '{weekday}', desc: msg('Day of the week') },
+		{ name: '{month}', desc: msg('Month name') },
+		{ name: '{year}', desc: msg('Current year') },
+		{ name: '{vault}', desc: msg('Current vault name') },
+		{ name: '{title}', desc: msg('Note title (prompted)') }
 	];
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
 <svelte:head>
-	<title>Templates - Kurumi</title>
+	<title>{$t('Templates')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">Templates</h1>
-			<p class="k-page-subtitle">Reusable starting points for new notes.</p>
+			<h1 class="k-page-title">{$t('Templates')}</h1>
+			<p class="k-page-subtitle">{$t('Reusable starting points for new notes.')}</p>
 		</div>
 		{#if templatesData.length > 0 && !showEditor}
 			<button onclick={openNewTemplate} class="k-btn k-btn-primary shrink-0">
 				<Plus class="h-4 w-4" />
-				New template
+				{$t('New template')}
 			</button>
 		{/if}
 	</header>
@@ -147,9 +148,9 @@
 		>
 			<div class="mb-4 flex items-center justify-between">
 				<h2 id="template-editor-title" class="text-sm font-semibold text-[var(--color-text)]">
-					{editingTemplate ? 'Edit template' : 'New template'}
+					{editingTemplate ? $t('Edit template') : $t('New template')}
 				</h2>
-				<button type="button" onclick={closeEditor} class="k-icon-btn" aria-label="Close editor">
+				<button type="button" onclick={closeEditor} class="k-icon-btn" aria-label={$t('Close editor')}>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
@@ -157,32 +158,32 @@
 			<div class="space-y-4">
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
-						<label for="template-name" class="k-label">Name</label>
+						<label for="template-name" class="k-label">{$t('Name')}</label>
 						<input
 							id="template-name"
 							type="text"
 							bind:value={templateName}
-							placeholder="e.g., Meeting Notes"
+							placeholder={$t('e.g., Meeting Notes')}
 							class="k-input"
 							use:autofocus
 						/>
 					</div>
 					<div>
 						<label for="template-description" class="k-label">
-							Description <span class="font-normal text-[var(--color-text-faint)]">(optional)</span>
+							{$t('Description')} <span class="font-normal text-[var(--color-text-faint)]">{$t('(optional)')}</span>
 						</label>
 						<input
 							id="template-description"
 							type="text"
 							bind:value={templateDescription}
-							placeholder="Brief description"
+							placeholder={$t('Brief description')}
 							class="k-input"
 						/>
 					</div>
 				</div>
 
 				<div>
-					<label for="template-content" class="k-label">Content</label>
+					<label for="template-content" class="k-label">{$t('Content')}</label>
 					<textarea
 						id="template-content"
 						bind:value={templateContent}
@@ -195,13 +196,13 @@
 				<details class="group text-xs">
 					<summary class="flex cursor-pointer select-none items-center gap-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
 						<Info class="h-3.5 w-3.5" />
-						Available variables
+						{$t('Available variables')}
 					</summary>
 					<dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
 						{#each variables as v}
 							<div class="flex gap-2">
 								<dt><code class="text-[var(--color-accent)]">{v.name}</code></dt>
-								<dd class="text-[var(--color-text-muted)]">{v.desc}</dd>
+								<dd class="text-[var(--color-text-muted)]">{$t(v.desc)}</dd>
 							</div>
 						{/each}
 					</dl>
@@ -210,11 +211,11 @@
 
 			<div class="mt-5 flex items-center justify-end gap-2">
 				<span class="mr-auto text-xs text-[var(--color-text-faint)] max-sm:hidden">
-					<kbd class="k-kbd">{modKey}↵</kbd> to save
+					<kbd class="k-kbd">{modKey}↵</kbd> {$t('to save')}
 				</span>
-				<button type="button" onclick={closeEditor} class="k-btn k-btn-ghost">Cancel</button>
+				<button type="button" onclick={closeEditor} class="k-btn k-btn-ghost">{$t('Cancel')}</button>
 				<button type="submit" disabled={!templateName.trim()} class="k-btn k-btn-primary">
-					{editingTemplate ? 'Save' : 'Create template'}
+					{editingTemplate ? $t('Save') : $t('Create template')}
 				</button>
 			</div>
 		</form>
@@ -224,14 +225,14 @@
 		{#if !showEditor}
 			<div class="k-empty">
 				<FileText />
-				<p class="k-empty-title">No templates yet</p>
-				<p>Start new notes from predefined content.</p>
+				<p class="k-empty-title">{$t('No templates yet')}</p>
+				<p>{$t('Start new notes from predefined content.')}</p>
 				<div class="mt-2 flex flex-col items-center gap-2 sm:flex-row">
 					<button onclick={addStarterTemplates} class="k-btn k-btn-primary">
 						<Sparkles class="h-4 w-4" />
-						Add starter templates
+						{$t('Add starter templates')}
 					</button>
-					<button onclick={openNewTemplate} class="k-btn k-btn-ghost">Create from scratch</button>
+					<button onclick={openNewTemplate} class="k-btn k-btn-ghost">{$t('Create from scratch')}</button>
 				</div>
 			</div>
 		{/if}
@@ -250,23 +251,23 @@
 					>
 						<span class="block truncate font-medium">{template.name}</span>
 						<span class="block truncate text-xs text-[var(--color-text-faint)]">
-							{template.description || template.content.split('\n').find((l) => l.trim()) || 'Empty template'}
+							{template.description || template.content.split('\n').find((l) => l.trim()) || $t('Empty template')}
 						</span>
 					</button>
 					<div class="row-actions flex shrink-0 items-center gap-0.5">
 						<button
 							onclick={() => openEditTemplate(template)}
 							class="k-icon-btn"
-							title="Edit template"
-							aria-label="Edit {template.name}"
+							title={$t('Edit template')}
+							aria-label={$t('Edit {name}', { name: template.name })}
 						>
 							<Pencil class="h-4 w-4" />
 						</button>
 						<button
 							onclick={() => confirmDelete(template)}
 							class="k-icon-btn hover:!text-[var(--color-danger)]"
-							title="Delete template"
-							aria-label="Delete {template.name}"
+							title={$t('Delete template')}
+							aria-label={$t('Delete {name}', { name: template.name })}
 						>
 							<Trash2 class="h-4 w-4" />
 						</button>
@@ -292,13 +293,13 @@
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="k-dialog !max-w-sm p-5" use:dialog={{ onClose: () => (showDeleteConfirm = false) }} onclick={(e) => e.stopPropagation()}>
-			<h2 id="template-delete-title" class="text-base font-semibold text-[var(--color-text)]">Delete template?</h2>
+			<h2 id="template-delete-title" class="text-base font-semibold text-[var(--color-text)]">{$t('Delete template?')}</h2>
 			<p class="mt-2 text-sm text-[var(--color-text-muted)]">
-				"{templateToDelete.name}" will be deleted. This can't be undone.
+				{$t('"{name}" will be deleted. This can\'t be undone.', { name: templateToDelete.name })}
 			</p>
 			<div class="mt-5 flex justify-end gap-2">
-				<button onclick={() => (showDeleteConfirm = false)} class="k-btn k-btn-ghost">Cancel</button>
-				<button onclick={handleDelete} class="k-btn k-btn-danger" use:autofocus>Delete</button>
+				<button onclick={() => (showDeleteConfirm = false)} class="k-btn k-btn-ghost">{$t('Cancel')}</button>
+				<button onclick={handleDelete} class="k-btn k-btn-danger" use:autofocus>{$t('Delete')}</button>
 			</div>
 		</div>
 	</div>

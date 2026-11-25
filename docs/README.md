@@ -28,6 +28,7 @@ The [project README](../README.md) is the short overview.
 | [End-to-end encryption](encryption.md) | Sync passphrase: how it works, adding devices, turning it off |
 | [Offline & storage](offline.md) | Installing the app, updates, storage space, optimizing a big vault |
 | [Import & export](import-export.md) | Notion, Obsidian, Roam, Evernote; markdown, Hugo, Zola, JSON backups |
+| [Translations](translations.md) | The interface in seven languages: how text is written so it can be translated, and adding a language |
 | [Privacy & security](privacy-security.md) | Where your data lives, who can read it, what to watch out for |
 | [Troubleshooting](troubleshooting.md) | Sync errors, a locked device, a slow start, an app that won't update |
 

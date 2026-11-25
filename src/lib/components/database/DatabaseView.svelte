@@ -54,6 +54,7 @@
 		groupRows
 	} from '$lib/database';
 	import { computeContext } from '$lib/stores/compute';
+	import { t, msg } from '$lib/i18n';
 	import RelationValue from '$lib/components/RelationValue.svelte';
 	import type { RollupFn } from '$lib/db/types';
 	import { markdownExcerpt } from '$lib/utils/excerpt';
@@ -93,12 +94,12 @@
 	} from 'lucide-svelte';
 
 	const LAYOUTS: { type: DatabaseViewType; label: string; icon: typeof Table }[] = [
-		{ type: 'table', label: 'Table', icon: Table },
-		{ type: 'board', label: 'Board', icon: Kanban },
-		{ type: 'gallery', label: 'Gallery', icon: LayoutGrid },
-		{ type: 'calendar', label: 'Calendar', icon: CalendarDays },
-		{ type: 'list', label: 'List', icon: List },
-		{ type: 'timeline', label: 'Timeline', icon: ChartGantt }
+		{ type: 'table', label: msg('Table'), icon: Table },
+		{ type: 'board', label: msg('Board'), icon: Kanban },
+		{ type: 'gallery', label: msg('Gallery'), icon: LayoutGrid },
+		{ type: 'calendar', label: msg('Calendar'), icon: CalendarDays },
+		{ type: 'list', label: msg('List'), icon: List },
+		{ type: 'timeline', label: msg('Timeline'), icon: ChartGantt }
 	];
 
 	interface Props {
@@ -175,7 +176,7 @@
 		const before = properties;
 		setProps(properties.filter((p) => p.key !== prop.key));
 		// Values stay on the notes, so putting the property back restores them.
-		pushUndo({ label: `Deleted property "${prop.label}"`, undo: () => setProps(before) });
+		pushUndo({ label: $t('Deleted property "{name}"', { name: prop.label }), undo: () => setProps(before) });
 	}
 
 	function addOption(prop: PropertyDefinition, option: string) {
@@ -222,7 +223,7 @@
 		const next = siblings.find((v) => v.id !== removed.id);
 		deleteDatabaseView(removed.id);
 		pushUndo({
-			label: next ? `Deleted view "${removed.name}"` : `"${folder?.name ?? 'Folder'}" is a folder again`,
+			label: next ? $t('Deleted view "{name}"', { name: removed.name }) : $t('"{name}" is a folder again', { name: folder?.name ?? $t('Folder') }),
 			undo: () => {
 				restoreDatabaseView(removed);
 				showView(removed.id);
@@ -329,7 +330,7 @@
 		const draft: PropertyDefinition = { key: editor.key ?? '__draft', label: editor.name || 'Formula', type: 'formula', formula: editor.formula };
 		const others = properties.filter((p) => p.key !== draft.key);
 		const v = propertyValue(allRows[0], draft, [...others, draft], ctx);
-		return { row: allRows[0].title || 'Untitled', text: typeof v === 'string' && v.startsWith('#ERROR') ? v : computedText(v) || '(empty)', error: typeof v === 'string' && v.startsWith('#ERROR') };
+		return { row: allRows[0].title || $t('Untitled'), text: typeof v === 'string' && v.startsWith('#ERROR') ? v : computedText(v) || $t('(empty)'), error: typeof v === 'string' && v.startsWith('#ERROR') };
 	});
 
 	function submitProperty() {
@@ -388,10 +389,10 @@
 	}
 
 	const filterCount = $derived((view?.filters ?? []).length);
-	const filterFields = $derived([{ field: 'title', label: 'Title' }, ...properties.map((p) => ({ field: `prop:${p.key}`, label: p.label }))]);
+	const filterFields = $derived([{ field: 'title', label: $t('Title') }, ...properties.map((p) => ({ field: `prop:${p.key}`, label: p.label }))]);
 	const sortFields = $derived([
 		...properties.map((p) => ({ field: `prop:${p.key}`, label: p.label })),
-		...BUILTIN_FIELDS.filter((b) => b.field !== 'type').map((b) => ({ field: b.field, label: b.label }))
+		...BUILTIN_FIELDS.filter((b) => b.field !== 'type').map((b) => ({ field: b.field, label: $t(b.label) }))
 	]);
 
 	// ---- Grouped tables and lists -------------------------------------------
@@ -625,16 +626,16 @@
 </script>
 
 <svelte:head>
-	{#if !embedded}<title>{folder?.name ?? 'Database'} - Kurumi</title>{/if}
+	{#if !embedded}<title>{folder?.name ?? $t('Database')} - Kurumi</title>{/if}
 </svelte:head>
 
 {#snippet rowTitle(memory: MemoryObject)}
 	{#if newRowId === memory.id}
 		<input
 			class="db-title-input"
-			placeholder="Untitled"
+			placeholder={$t('Untitled')}
 			value={memory.title}
-			aria-label="Title"
+			aria-label={$t('Title')}
 			onkeydown={(e) => {
 				if (e.key === 'Enter') renameRow(memory, e.currentTarget.value);
 				if (e.key === 'Escape') newRowId = null;
@@ -645,7 +646,7 @@
 	{:else}
 		<a href="/memory/{memory.id}" class="db-title">
 			<NoteIcon icon={memory.icon} class="h-3.5 w-3.5 text-[var(--color-text-faint)]" />
-			<span class="truncate">{memory.title || 'Untitled'}</span>
+			<span class="truncate">{memory.title || $t('Untitled')}</span>
 		</a>
 	{/if}
 {/snippet}
@@ -664,7 +665,7 @@
 	{:else if prop && isComputed(prop.type)}
 		{@const v = propertyValue(memory, prop, properties, ctx)}
 		<span class="db-static" class:db-error={typeof v === 'string' && v.startsWith('#ERROR')} title={typeof v === 'string' && v.startsWith('#ERROR') ? v : undefined}>
-			{typeof v === 'string' && v.startsWith('#ERROR') ? 'Error' : computedText(v)}
+			{typeof v === 'string' && v.startsWith('#ERROR') ? $t('Error') : computedText(v)}
 		</span>
 	{:else if prop}
 		<PropertyValue
@@ -706,7 +707,7 @@
 		draggable="true"
 		ondragstart={(e) => {
 			dragging = memory.id;
-			e.dataTransfer?.setData('text/plain', memory.title || 'Untitled');
+			e.dataTransfer?.setData('text/plain', memory.title || $t('Untitled'));
 			if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
 		}}
 		ondragend={() => {
@@ -716,7 +717,7 @@
 	>
 		<span class="db-card-title">
 			<NoteIcon icon={memory.icon} class="h-3.5 w-3.5 text-[var(--color-text-faint)]" />
-			<span class="truncate">{memory.title || 'Untitled'}</span>
+			<span class="truncate">{memory.title || $t('Untitled')}</span>
 		</span>
 		{@render cardFields(memory, skip)}
 	</a>
@@ -726,20 +727,20 @@
 	<div class={embedded ? 'db-embedded' : 'k-page k-page-wide'}>
 		<header class={embedded ? 'mb-1' : 'mb-3'}>
 			<p class="flex items-center gap-1.5 text-xs text-[var(--color-text-faint)]">
-				<Database class="h-3.5 w-3.5" /> Database
+				<Database class="h-3.5 w-3.5" /> {$t('Database')}
 				{#if embedded}
 					<span>·</span>
-					<a href="/database/{view.id}" class="inline-flex items-center gap-1 hover:text-[var(--color-text)]">Open as page</a>
+					<a href="/database/{view.id}" class="inline-flex items-center gap-1 hover:text-[var(--color-text)]">{$t('Open as page')}</a>
 				{:else if folder}
 					<span>·</span>
-					<a href="/read/folder/{folder.id}" class="inline-flex items-center gap-1 hover:text-[var(--color-text)]"><Folder class="h-3 w-3" />Read as pages</a>
+					<a href="/read/folder/{folder.id}" class="inline-flex items-center gap-1 hover:text-[var(--color-text)]"><Folder class="h-3 w-3" />{$t('Read as pages')}</a>
 				{/if}
 			</p>
 			{#if renamingDb && folder}
 				<input
 					class="k-page-title db-name-input"
 					value={folder.name}
-					aria-label="Database name"
+					aria-label={$t('Database name')}
 					onkeydown={(e) => {
 						if (e.key === 'Enter') e.currentTarget.blur();
 						if (e.key === 'Escape') renamingDb = false;
@@ -753,20 +754,20 @@
 				/>
 			{:else}
 				<h1 class={embedded ? 'db-embedded-title' : 'k-page-title'}>
-					<button type="button" class="db-name" onclick={() => (renamingDb = true)} title="Rename">{folder?.name ?? view.name}</button>
+					<button type="button" class="db-name" onclick={() => (renamingDb = true)} title={$t('Rename')}>{folder?.name ?? view.name}</button>
 				</h1>
 			{/if}
 		</header>
 
 		<!-- View tabs -->
-		<div class="db-tabs" role="tablist" aria-label="Views">
+		<div class="db-tabs" role="tablist" aria-label={$t('Views')}>
 			{#each siblings as v (v.id)}
 				{@const Icon = LAYOUTS.find((l) => l.type === v.viewType)?.icon ?? Table}
 				{#if v.id === view.id && renamingView}
 					<input
 						class="db-tab-input"
 						value={v.name}
-						aria-label="View name"
+						aria-label={$t('View name')}
 						onkeydown={(e) => {
 							if (e.key === 'Enter') e.currentTarget.blur();
 							if (e.key === 'Escape') renamingView = false;
@@ -784,11 +785,11 @@
 					</button>
 				{/if}
 			{/each}
-			<button type="button" class="db-tab db-tab-add" bind:this={addViewBtn} onclick={() => (addViewOpen = !addViewOpen)} aria-label="Add a view" title="Add a view">
+			<button type="button" class="db-tab db-tab-add" bind:this={addViewBtn} onclick={() => (addViewOpen = !addViewOpen)} aria-label={$t('Add a view')} title={$t('Add a view')}>
 				<Plus class="h-3.5 w-3.5" />
 			</button>
 			<span class="flex-1"></span>
-			<button type="button" class="k-icon-btn" bind:this={viewMenuBtn} onclick={() => (viewMenuOpen = !viewMenuOpen)} aria-label="View options">
+			<button type="button" class="k-icon-btn" bind:this={viewMenuBtn} onclick={() => (viewMenuOpen = !viewMenuOpen)} aria-label={$t('View options')}>
 				<MoreHorizontal class="h-4 w-4" />
 			</button>
 		</div>
@@ -797,51 +798,51 @@
 		<div class="db-toolbar">
 			<label class="db-search">
 				<Search class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
-				<input bind:value={search} placeholder="Search" aria-label="Search rows" />
+				<input bind:value={search} placeholder={$t('Search')} aria-label={$t('Search rows')} />
 			</label>
 			<button type="button" class="k-btn k-btn-ghost" class:is-on={filterCount > 0} bind:this={filterBtn} onclick={() => (filterOpen = !filterOpen)}>
-				<ListFilter class="h-3.5 w-3.5" />Filter{#if filterCount}<span class="k-badge">{filterCount}</span>{/if}
+				<ListFilter class="h-3.5 w-3.5" />{$t('Filter')}{#if filterCount}<span class="k-badge">{filterCount}</span>{/if}
 			</button>
 			<button type="button" class="k-btn k-btn-ghost" bind:this={sortBtn} onclick={() => (sortOpen = !sortOpen)}>
-				<ArrowUpDown class="h-3.5 w-3.5" />Sort
+				<ArrowUpDown class="h-3.5 w-3.5" />{$t('Sort')}
 			</button>
 			<button type="button" class="k-btn k-btn-ghost" bind:this={propsBtn} onclick={() => (propsOpen = !propsOpen)}>
-				<SlidersHorizontal class="h-3.5 w-3.5" />Properties
+				<SlidersHorizontal class="h-3.5 w-3.5" />{$t('Properties')}
 			</button>
 			{#if view.viewType === 'board' && selectProps.length > 0}
-				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.groupField ?? ''} onchange={(e) => patchView({ groupField: e.currentTarget.value || null })} aria-label="Group by">
-					{#each selectProps as p (p.key)}<option value="prop:{p.key}">Group by {p.label}</option>{/each}
+				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.groupField ?? ''} onchange={(e) => patchView({ groupField: e.currentTarget.value || null })} aria-label={$t('Group by')}>
+					{#each selectProps as p (p.key)}<option value="prop:{p.key}">{$t('Group by {name}', { name: p.label })}</option>{/each}
 				</select>
 			{/if}
 			{#if (view.viewType === 'calendar' || view.viewType === 'timeline') && dateProps.length > 0}
-				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.dateField ?? ''} onchange={(e) => patchView({ dateField: e.currentTarget.value || null })} aria-label="Date property">
-					{#each dateProps as p (p.key)}<option value="prop:{p.key}">{view.viewType === 'timeline' ? 'From' : 'By'} {p.label}</option>{/each}
+				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.dateField ?? ''} onchange={(e) => patchView({ dateField: e.currentTarget.value || null })} aria-label={$t('Date property')}>
+					{#each dateProps as p (p.key)}<option value="prop:{p.key}">{view.viewType === 'timeline' ? $t('From {name}', { name: p.label }) : $t('By {name}', { name: p.label })}</option>{/each}
 				</select>
 			{/if}
 			{#if view.viewType === 'timeline' && dateProps.length > 0}
-				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.endDateField ?? ''} onchange={(e) => patchView({ endDateField: e.currentTarget.value || null })} aria-label="End date property">
-					<option value="">No end date</option>
-					{#each dateProps.filter((p) => `prop:${p.key}` !== view.dateField) as p (p.key)}<option value="prop:{p.key}">To {p.label}</option>{/each}
+				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.endDateField ?? ''} onchange={(e) => patchView({ endDateField: e.currentTarget.value || null })} aria-label={$t('End date property')}>
+					<option value="">{$t('No end date')}</option>
+					{#each dateProps.filter((p) => `prop:${p.key}` !== view.dateField) as p (p.key)}<option value="prop:{p.key}">{$t('To {name}', { name: p.label })}</option>{/each}
 				</select>
-				<div class="k-segmented" role="group" aria-label="Scale">
-					<button aria-pressed={timelineScale === 'day'} onclick={() => (timelineScale = 'day')}>Days</button>
-					<button aria-pressed={timelineScale === 'week'} onclick={() => (timelineScale = 'week')}>Weeks</button>
-					<button aria-pressed={timelineScale === 'month'} onclick={() => (timelineScale = 'month')}>Months</button>
+				<div class="k-segmented" role="group" aria-label={$t('Scale')}>
+					<button aria-pressed={timelineScale === 'day'} onclick={() => (timelineScale = 'day')}>{$t('Days')}</button>
+					<button aria-pressed={timelineScale === 'week'} onclick={() => (timelineScale = 'week')}>{$t('Weeks')}</button>
+					<button aria-pressed={timelineScale === 'month'} onclick={() => (timelineScale = 'month')}>{$t('Months')}</button>
 				</div>
 			{/if}
 			{#if (view.viewType === 'table' || view.viewType === 'list') && groupableProps.length > 0}
-				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.groupField ?? ''} onchange={(e) => patchView({ groupField: e.currentTarget.value || null })} aria-label="Group by">
-					<option value="">No grouping</option>
-					{#each groupableProps as p (p.key)}<option value="prop:{p.key}">Group by {p.label}</option>{/each}
+				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.groupField ?? ''} onchange={(e) => patchView({ groupField: e.currentTarget.value || null })} aria-label={$t('Group by')}>
+					<option value="">{$t('No grouping')}</option>
+					{#each groupableProps as p (p.key)}<option value="prop:{p.key}">{$t('Group by {name}', { name: p.label })}</option>{/each}
 				</select>
 			{/if}
 			<span class="flex-1"></span>
-			<span class="text-xs tabular-nums text-[var(--color-text-faint)]">{rows.length}{rows.length !== allRows.length ? ` of ${allRows.length}` : ''}</span>
+			<span class="text-xs tabular-nums text-[var(--color-text-faint)]">{rows.length !== allRows.length ? $t('{shown} of {total}', { shown: String(rows.length), total: String(allRows.length) }) : rows.length}</span>
 			<div class="db-new-split">
 				<button type="button" class="k-btn k-btn-primary" onclick={() => newRow()}>
-					<Plus class="h-3.5 w-3.5" />New
+					<Plus class="h-3.5 w-3.5" />{$t('New')}
 				</button>
-				<button type="button" class="k-btn k-btn-primary db-new-more" bind:this={newMenuBtn} onclick={() => (newMenuOpen = !newMenuOpen)} aria-label="New from a template" title="Templates">
+				<button type="button" class="k-btn k-btn-primary db-new-more" bind:this={newMenuBtn} onclick={() => (newMenuOpen = !newMenuOpen)} aria-label={$t('New from a template')} title={$t('Templates')}>
 					<ChevronDown class="h-3.5 w-3.5" />
 				</button>
 			</div>
@@ -861,7 +862,7 @@
 										onclick={(e) => (headerMenu = { field, anchor: e.currentTarget })}
 									>
 										<span class="truncate">{fieldLabel(field, properties)}</span>
-										{#if prop}<span class="db-th-type">{PROPERTY_TYPES.find((t) => t.type === prop.type)?.label}</span>{/if}
+										{#if prop}<span class="db-th-type">{$t(PROPERTY_TYPES.find((pt) => pt.type === prop.type)?.label ?? '')}</span>{/if}
 										{#if view.sortField === field}
 											{#if view.sortDirection === 'asc'}<ArrowUp class="h-3 w-3 shrink-0" />{:else}<ArrowDown class="h-3 w-3 shrink-0" />{/if}
 										{/if}
@@ -869,7 +870,7 @@
 								</th>
 							{/each}
 							<th class="db-th-add">
-								<button type="button" class="db-th justify-center" onclick={(e) => openAddProperty(e.currentTarget)} aria-label="Add a property" title="Add a property">
+								<button type="button" class="db-th justify-center" onclick={(e) => openAddProperty(e.currentTarget)} aria-label={$t('Add a property')} title={$t('Add a property')}>
 									<Plus class="h-3.5 w-3.5" />
 								</button>
 							</th>
@@ -901,7 +902,7 @@
 									{#each group.rows as memory (memory.id)}{@render tableRow(memory)}{/each}
 									<tr class="db-new-row">
 										<td colspan={columns.length + 1}>
-											<button type="button" class="db-new-btn" onclick={() => newRowIn(group.value)}><Plus class="h-3.5 w-3.5" />New</button>
+											<button type="button" class="db-new-btn" onclick={() => newRowIn(group.value)}><Plus class="h-3.5 w-3.5" />{$t('New')}</button>
 										</td>
 									</tr>
 								{/if}
@@ -911,24 +912,24 @@
 						{/if}
 						<tr class="db-new-row" class:hidden={!!groups}>
 							<td colspan={columns.length + 1}>
-								<button type="button" class="db-new-btn" onclick={() => newRow()}><Plus class="h-3.5 w-3.5" />New</button>
+								<button type="button" class="db-new-btn" onclick={() => newRow()}><Plus class="h-3.5 w-3.5" />{$t('New')}</button>
 							</td>
 						</tr>
 					</tbody>
 				</table>
 			</div>
 			{#if allRows.length === 0}
-				<p class="db-hint">Each row is a note in this folder. Add one with <strong>New</strong>, or add properties with <strong>+</strong> in the header.</p>
+				<p class="db-hint">{@html $t.html('Each row is a note in this folder. Add one with <strong>New</strong>, or add properties with <strong>+</strong> in the header.')}</p>
 			{:else if rows.length === 0}
-				<p class="db-hint">No rows match the search or filters.</p>
+				<p class="db-hint">{$t('No rows match the search or filters.')}</p>
 			{/if}
 		{:else if view.viewType === 'board'}
 			{#if !groupProp}
 				<div class="k-empty">
 					<Kanban />
-					<p class="k-empty-title">A board groups rows by a select property</p>
-					<p>Each option becomes a column; drag cards between them to change it.</p>
-					<button type="button" class="k-btn k-btn-primary mt-2" onclick={addStatusProperty}><Plus class="h-3.5 w-3.5" />Add a Status property</button>
+					<p class="k-empty-title">{$t('A board groups rows by a select property')}</p>
+					<p>{$t('Each option becomes a column; drag cards between them to change it.')}</p>
+					<button type="button" class="k-btn k-btn-primary mt-2" onclick={addStatusProperty}><Plus class="h-3.5 w-3.5" />{$t('Add a Status property')}</button>
 				</div>
 			{:else}
 				<div class="db-board">
@@ -937,7 +938,7 @@
 						<section
 							class="db-lane"
 							class:is-target={dropTarget === laneKey}
-							aria-label={lane.value ?? `No ${groupProp.label}`}
+							aria-label={lane.value ?? $t('No {name}', { name: groupProp.label })}
 							ondragover={(e) => {
 								if (!dragging) return;
 								e.preventDefault();
@@ -950,13 +951,13 @@
 							}}
 						>
 							<header class="db-lane-head">
-								{#if lane.value}<span class="k-chip hue-{optionHue(lane.value)}">{lane.value}</span>{:else}<span class="text-xs text-[var(--color-text-faint)]">No {groupProp.label}</span>{/if}
+								{#if lane.value}<span class="k-chip hue-{optionHue(lane.value)}">{lane.value}</span>{:else}<span class="text-xs text-[var(--color-text-faint)]">{$t('No {name}', { name: groupProp.label })}</span>{/if}
 								<span class="text-xs tabular-nums text-[var(--color-text-faint)]">{lane.rows.length}</span>
 							</header>
 							{#each lane.rows as memory (memory.id)}
 								{@render draggableCard(memory, groupProp.key)}
 							{/each}
-							<button type="button" class="db-new-btn" onclick={() => newRow(lane.value ? { [groupProp!.key]: lane.value } : {})}><Plus class="h-3.5 w-3.5" />New</button>
+							<button type="button" class="db-new-btn" onclick={() => newRow(lane.value ? { [groupProp!.key]: lane.value } : {})}><Plus class="h-3.5 w-3.5" />{$t('New')}</button>
 						</section>
 					{/each}
 				</div>
@@ -967,13 +968,13 @@
 					<a href="/memory/{memory.id}" class="db-card db-gallery-card">
 						<span class="db-card-title">
 							<NoteIcon icon={memory.icon} class="h-4 w-4 text-[var(--color-text-faint)]" />
-							<span class="truncate">{memory.title || 'Untitled'}</span>
+							<span class="truncate">{memory.title || $t('Untitled')}</span>
 						</span>
 						{#if memory.bodyMarkdown.trim()}<p class="db-excerpt">{markdownExcerpt(memory.bodyMarkdown, 160)}</p>{/if}
 						{@render cardFields(memory)}
 					</a>
 				{/each}
-				<button type="button" class="db-card db-gallery-new" onclick={() => newRow()}><Plus class="h-4 w-4" />New</button>
+				<button type="button" class="db-card db-gallery-new" onclick={() => newRow()}><Plus class="h-4 w-4" />{$t('New')}</button>
 			</div>
 		{:else if view.viewType === 'list'}
 			{#snippet listRow(memory: MemoryObject)}
@@ -997,14 +998,14 @@
 			{:else}
 				<ul class="db-list">{#each rows as memory (memory.id)}{@render listRow(memory)}{/each}</ul>
 			{/if}
-			<button type="button" class="db-new-btn" onclick={() => newRow()}><Plus class="h-3.5 w-3.5" />New</button>
+			<button type="button" class="db-new-btn" onclick={() => newRow()}><Plus class="h-3.5 w-3.5" />{$t('New')}</button>
 		{:else if view.viewType === 'timeline'}
 			{#if !dateProp}
 				<div class="k-empty">
 					<ChartGantt />
-					<p class="k-empty-title">A timeline places rows by a date property</p>
-					<p>Add a start date, and an end date for rows that span days. Drag a bar to move it, its end to change how long it runs.</p>
-					<button type="button" class="k-btn k-btn-primary mt-2" onclick={addDateProperty}><Plus class="h-3.5 w-3.5" />Add a Date property</button>
+					<p class="k-empty-title">{$t('A timeline places rows by a date property')}</p>
+					<p>{$t('Add a start date, and an end date for rows that span days. Drag a bar to move it, its end to change how long it runs.')}</p>
+					<button type="button" class="k-btn k-btn-primary mt-2" onclick={addDateProperty}><Plus class="h-3.5 w-3.5" />{$t('Add a Date property')}</button>
 				</div>
 			{:else}
 				{@const px = DAY_PX[timelineScale]}
@@ -1020,18 +1021,18 @@
 							</div>
 						</div>
 						<div class="db-tl-body">
-							<div class="db-tl-today" style="left: calc(14rem + {(isoDay(todayIso) - timelineRange.from) * px + px / 2}px)" title="Today"></div>
+							<div class="db-tl-today" style="left: calc(14rem + {(isoDay(todayIso) - timelineRange.from) * px + px / 2}px)" title={$t('Today')}></div>
 							{#each timelineItems as item (item.memory.id)}
 								{@const span = barSpan(item)}
 								<div class="db-tl-row">
 									<div class="db-tl-label">{@render rowTitle(item.memory)}</div>
 									<div class="db-tl-track" style="width: {width}px">
 										<!-- svelte-ignore a11y_no_static_element_interactions -->
-										<div class="db-tl-bar" class:is-dragging={barDrag?.id === item.memory.id} style="left: {span.left}px; width: {span.width}px" onpointerdown={(e) => onBarDown(e, item, 'move')} title={item.memory.title || 'Untitled'}>
-											<span class="truncate">{item.memory.title || 'Untitled'}</span>
+										<div class="db-tl-bar" class:is-dragging={barDrag?.id === item.memory.id} style="left: {span.left}px; width: {span.width}px" onpointerdown={(e) => onBarDown(e, item, 'move')} title={item.memory.title || $t('Untitled')}>
+											<span class="truncate">{item.memory.title || $t('Untitled')}</span>
 											{#if endProp}
 												<!-- svelte-ignore a11y_no_static_element_interactions -->
-												<span class="db-tl-end" onpointerdown={(e) => onBarDown(e, item, 'end')} title="Drag to change the end"></span>
+												<span class="db-tl-end" onpointerdown={(e) => onBarDown(e, item, 'end')} title={$t('Drag to change the end')}></span>
 											{/if}
 										</div>
 									</div>
@@ -1041,29 +1042,29 @@
 					</div>
 				</div>
 				{#if timelineUndated.length > 0}
-					<p class="db-hint">No {dateProp.label}: {timelineUndated.map((m) => m.title || 'Untitled').join(', ')}</p>
+					<p class="db-hint">{$t('No {name}: {rows}', { name: dateProp.label, rows: timelineUndated.map((m) => m.title || $t('Untitled')).join(', ') })}</p>
 				{/if}
 			{/if}
 		{:else if view.viewType === 'calendar'}
 			{#if !dateProp}
 				<div class="k-empty">
 					<CalendarDays />
-					<p class="k-empty-title">A calendar places rows by a date property</p>
-					<p>Drag a row to another day to change its date.</p>
-					<button type="button" class="k-btn k-btn-primary mt-2" onclick={addDateProperty}><Plus class="h-3.5 w-3.5" />Add a Date property</button>
+					<p class="k-empty-title">{$t('A calendar places rows by a date property')}</p>
+					<p>{$t('Drag a row to another day to change its date.')}</p>
+					<button type="button" class="k-btn k-btn-primary mt-2" onclick={addDateProperty}><Plus class="h-3.5 w-3.5" />{$t('Add a Date property')}</button>
 				</div>
 			{:else}
 				<!-- The same month grid as the Calendar page: title left, Today and the arrows right. -->
 				<div class="db-cal-head">
 					<h2 class="db-cal-title">{formatMonth(month)}</h2>
-					<button type="button" class="k-btn k-btn-sm" onclick={() => (month = new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button>
-					<button type="button" class="k-icon-btn" onclick={() => shiftMonth(-1)} aria-label="Previous month" title="Previous month"><ChevronLeft class="h-4 w-4" /></button>
-					<button type="button" class="k-icon-btn" onclick={() => shiftMonth(1)} aria-label="Next month" title="Next month"><ChevronRight class="h-4 w-4" /></button>
+					<button type="button" class="k-btn k-btn-sm" onclick={() => (month = new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>{$t('Today')}</button>
+					<button type="button" class="k-icon-btn" onclick={() => shiftMonth(-1)} aria-label={$t('Previous month')} title={$t('Previous month')}><ChevronLeft class="h-4 w-4" /></button>
+					<button type="button" class="k-icon-btn" onclick={() => shiftMonth(1)} aria-label={$t('Next month')} title={$t('Next month')}><ChevronRight class="h-4 w-4" /></button>
 				</div>
 				<div class="db-cal-wds" aria-hidden="true">
 					{#each weekdays as wd (wd)}<div>{wd}</div>{/each}
 				</div>
-				<div class="db-cal" role="grid" aria-label="Calendar">
+				<div class="db-cal" role="grid" aria-label={$t('Calendar')}>
 					{#each weeks as week, w (w)}
 						{#each week as day (iso(day))}
 							{@const key = iso(day)}
@@ -1087,7 +1088,7 @@
 							>
 								<div class="db-cal-num">
 									<span>{day.getDate()}</span>
-									<button type="button" class="db-cal-add" onclick={() => newRow({ [dateProp!.key]: key })} aria-label="New row on {key}"><Plus class="h-3 w-3" /></button>
+									<button type="button" class="db-cal-add" onclick={() => newRow({ [dateProp!.key]: key })} aria-label={$t('New row on {date}', { date: key })}><Plus class="h-3 w-3" /></button>
 								</div>
 								{#each byDay.get(key) ?? [] as memory (memory.id)}
 									<a
@@ -1099,7 +1100,7 @@
 											dragging = null;
 											dropTarget = null;
 										}}
-									>{memory.title || 'Untitled'}</a>
+									>{memory.title || $t('Untitled')}</a>
 								{/each}
 							</div>
 						{/each}
@@ -1118,9 +1119,9 @@
 							e.preventDefault();
 							dropOnDay(null);
 						}}
-						aria-label="No date"
+						aria-label={$t('No date')}
 					>
-						<h3 class="mb-2 text-xs font-medium text-[var(--color-text-faint)]">No {dateProp.label} · drag onto a day</h3>
+						<h3 class="mb-2 text-xs font-medium text-[var(--color-text-faint)]">{$t('No {name} · drag onto a day', { name: dateProp.label })}</h3>
 						<div class="flex flex-wrap gap-2">
 							{#each undated as memory (memory.id)}{@render draggableCard(memory, dateProp.key)}{/each}
 						</div>
@@ -1132,18 +1133,18 @@
 
 	<!-- Popovers -->
 	{#if addViewOpen && addViewBtn}
-		<Popover anchor={addViewBtn} onClose={() => (addViewOpen = false)} width="12rem" label="Add a view">
-			<p class="k-menu-label">Add a view</p>
+		<Popover anchor={addViewBtn} onClose={() => (addViewOpen = false)} width="12rem" label={$t('Add a view')}>
+			<p class="k-menu-label">{$t('Add a view')}</p>
 			{#each LAYOUTS as layout (layout.type)}
 				{@const Icon = layout.icon}
-				<button type="button" class="k-menu-item" onclick={() => addView(layout.type)}><Icon class="h-4 w-4" />{layout.label}</button>
+				<button type="button" class="k-menu-item" onclick={() => addView(layout.type)}><Icon class="h-4 w-4" />{$t(layout.label)}</button>
 			{/each}
 		</Popover>
 	{/if}
 
 	{#if viewMenuOpen && viewMenuBtn}
-		<Popover anchor={viewMenuBtn} onClose={() => (viewMenuOpen = false)} width="15rem" label="View options">
-			<p class="k-menu-label">Layout</p>
+		<Popover anchor={viewMenuBtn} onClose={() => (viewMenuOpen = false)} width="15rem" label={$t('View options')}>
+			<p class="k-menu-label">{$t('Layout')}</p>
 			{#each LAYOUTS as layout (layout.type)}
 				{@const Icon = layout.icon}
 				<button
@@ -1158,42 +1159,42 @@
 						viewMenuOpen = false;
 					}}
 				>
-					<Icon class="h-4 w-4" />{layout.label}
+					<Icon class="h-4 w-4" />{$t(layout.label)}
 					{#if view.viewType === layout.type}<span class="ml-auto text-[var(--color-accent)]">✓</span>{/if}
 				</button>
 			{/each}
 			<div class="k-menu-sep"></div>
-			<button type="button" class="k-menu-item" onclick={() => { renamingView = true; viewMenuOpen = false; }}><Pencil class="h-4 w-4" />Rename view</button>
+			<button type="button" class="k-menu-item" onclick={() => { renamingView = true; viewMenuOpen = false; }}><Pencil class="h-4 w-4" />{$t('Rename view')}</button>
 			<button
 				type="button"
 				class="k-menu-item"
 				onclick={() => {
 					void navigator.clipboard?.writeText('```database\nview: ' + view!.id + '\n```\n');
-					showNotice('Copied: paste it into a note to show this database there');
+					showNotice($t('Copied: paste it into a note to show this database there'));
 					viewMenuOpen = false;
 				}}
-			><Copy class="h-4 w-4" />Copy embed for a note</button>
+			><Copy class="h-4 w-4" />{$t('Copy embed for a note')}</button>
 			<button type="button" class="k-menu-item danger" onclick={removeView}>
-				<Trash2 class="h-4 w-4" />{siblings.length > 1 ? 'Delete view' : 'Turn back into a folder'}
+				<Trash2 class="h-4 w-4" />{siblings.length > 1 ? $t('Delete view') : $t('Turn back into a folder')}
 			</button>
 		</Popover>
 	{/if}
 
 	{#if filterOpen && filterBtn}
-		<Popover anchor={filterBtn} onClose={() => (filterOpen = false)} width="26rem" label="Filters">
+		<Popover anchor={filterBtn} onClose={() => (filterOpen = false)} width="26rem" label={$t('Filters')}>
 			{#each view.filters ?? [] as filter, i (i)}
 				{@const prop = propertyOf(filter.field, properties)}
 				<div class="db-filter">
-					<select class="k-input !h-8 !py-0 text-sm" value={filter.field} onchange={(e) => patchFilter(i, { field: e.currentTarget.value })} aria-label="Property">
+					<select class="k-input !h-8 !py-0 text-sm" value={filter.field} onchange={(e) => patchFilter(i, { field: e.currentTarget.value })} aria-label={$t('Property')}>
 						{#each filterFields as f (f.field)}<option value={f.field}>{f.label}</option>{/each}
 					</select>
-					<select class="k-input !h-8 !py-0 text-sm" value={filter.op} onchange={(e) => patchFilter(i, { op: e.currentTarget.value as DatabaseFilter['op'] })} aria-label="Condition">
-						{#each operatorsFor(prop?.type) as op (op)}<option value={op}>{OPERATOR_LABELS[op]}</option>{/each}
+					<select class="k-input !h-8 !py-0 text-sm" value={filter.op} onchange={(e) => patchFilter(i, { op: e.currentTarget.value as DatabaseFilter['op'] })} aria-label={$t('Condition')}>
+						{#each operatorsFor(prop?.type) as op (op)}<option value={op}>{$t(OPERATOR_LABELS[op])}</option>{/each}
 					</select>
 					{#if operatorNeedsValue(filter.op)}
 						{#if prop && (prop.type === 'select' || prop.type === 'multiSelect')}
-							<select class="k-input !h-8 !py-0 text-sm" value={filter.value ?? ''} onchange={(e) => patchFilter(i, { value: e.currentTarget.value })} aria-label="Value">
-								<option value="">Any</option>
+							<select class="k-input !h-8 !py-0 text-sm" value={filter.value ?? ''} onchange={(e) => patchFilter(i, { value: e.currentTarget.value })} aria-label={$t('Value')}>
+								<option value="">{$t('Any')}</option>
 								{#each optionsOf(prop, allRows) as o (o)}<option value={o}>{o}</option>{/each}
 							</select>
 						{:else}
@@ -1202,44 +1203,44 @@
 								type={prop?.type === 'date' ? 'date' : prop?.type === 'number' ? 'number' : 'text'}
 								value={filter.value ?? ''}
 								onchange={(e) => patchFilter(i, { value: e.currentTarget.value })}
-								aria-label="Value"
+								aria-label={$t('Value')}
 							/>
 						{/if}
 					{:else}<span></span>{/if}
-					<button type="button" class="k-icon-btn" onclick={() => setFilters((view?.filters ?? []).filter((_, j) => j !== i))} aria-label="Remove filter"><X class="h-3.5 w-3.5" /></button>
+					<button type="button" class="k-icon-btn" onclick={() => setFilters((view?.filters ?? []).filter((_, j) => j !== i))} aria-label={$t('Remove filter')}><X class="h-3.5 w-3.5" /></button>
 				</div>
 			{:else}
-				<p class="k-menu-label">No filters: every row shows.</p>
+				<p class="k-menu-label">{$t('No filters: every row shows.')}</p>
 			{/each}
-			<button type="button" class="k-menu-item" onclick={addFilter}><Plus class="h-4 w-4" />Add a filter</button>
+			<button type="button" class="k-menu-item" onclick={addFilter}><Plus class="h-4 w-4" />{$t('Add a filter')}</button>
 		</Popover>
 	{/if}
 
 	{#if sortOpen && sortBtn}
-		<Popover anchor={sortBtn} onClose={() => (sortOpen = false)} width="18rem" label="Sort">
+		<Popover anchor={sortBtn} onClose={() => (sortOpen = false)} width="18rem" label={$t('Sort')}>
 			<div class="flex gap-1.5 p-1">
-				<select class="k-input !h-8 !py-0 text-sm" value={view.sortField ?? ''} onchange={(e) => patchView({ sortField: e.currentTarget.value || null })} aria-label="Sort by">
-					<option value="">Manual (newest first)</option>
+				<select class="k-input !h-8 !py-0 text-sm" value={view.sortField ?? ''} onchange={(e) => patchView({ sortField: e.currentTarget.value || null })} aria-label={$t('Sort by')}>
+					<option value="">{$t('Manual (newest first)')}</option>
 					{#each sortFields as f (f.field)}<option value={f.field}>{f.label}</option>{/each}
 				</select>
-				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.sortDirection} onchange={(e) => patchView({ sortDirection: e.currentTarget.value as 'asc' | 'desc' })} aria-label="Direction">
-					<option value="asc">Ascending</option>
-					<option value="desc">Descending</option>
+				<select class="k-input !h-8 !w-auto !py-0 text-sm" value={view.sortDirection} onchange={(e) => patchView({ sortDirection: e.currentTarget.value as 'asc' | 'desc' })} aria-label={$t('Direction')}>
+					<option value="asc">{$t('Ascending')}</option>
+					<option value="desc">{$t('Descending')}</option>
 				</select>
 			</div>
 		</Popover>
 	{/if}
 
 	{#if propsOpen && propsBtn}
-		<Popover anchor={propsBtn} onClose={() => (propsOpen = false)} width="19rem" label="Properties">
-			<p class="k-menu-label">Shown in this view</p>
+		<Popover anchor={propsBtn} onClose={() => (propsOpen = false)} width="19rem" label={$t('Properties')}>
+			<p class="k-menu-label">{$t('Shown in this view')}</p>
 			{#each properties as prop (prop.key)}
 				<div class="db-prop-row">
 					{#if renamingProp === prop.key}
 						<input
 							class="k-input !h-7 flex-1 text-sm"
 							value={prop.label}
-							aria-label="Property name"
+							aria-label={$t('Property name')}
 							onkeydown={(e) => {
 								if (e.key === 'Enter') e.currentTarget.blur();
 								if (e.key === 'Escape') renamingProp = null;
@@ -1257,121 +1258,120 @@
 							<span class="truncate">{prop.label}</span>
 						</button>
 					{/if}
-					<select class="db-type-select" value={prop.type} onchange={(e) => changeType(prop, e.currentTarget.value as PropertyType)} aria-label="Type of {prop.label}">
-						{#each PROPERTY_TYPES as t (t.type)}<option value={t.type}>{t.label}</option>{/each}
+					<select class="db-type-select" value={prop.type} onchange={(e) => changeType(prop, e.currentTarget.value as PropertyType)} aria-label={$t('Type of {name}', { name: prop.label })}>
+						{#each PROPERTY_TYPES as pt (pt.type)}<option value={pt.type}>{$t(pt.label)}</option>{/each}
 					</select>
-					<button type="button" class="k-icon-btn" onclick={() => (renamingProp = prop.key)} aria-label="Rename {prop.label}"><Pencil class="h-3.5 w-3.5" /></button>
-					<button type="button" class="k-icon-btn" onclick={() => { const a = propsBtn!; propsOpen = false; openEditProperty(a, prop); }} aria-label="Settings for {prop.label}" title="Settings"><Settings2 class="h-3.5 w-3.5" /></button>
-					<button type="button" class="k-icon-btn hover:!text-[var(--color-danger)]" onclick={() => deleteProperty(prop)} aria-label="Delete {prop.label}"><Trash2 class="h-3.5 w-3.5" /></button>
+					<button type="button" class="k-icon-btn" onclick={() => (renamingProp = prop.key)} aria-label={$t('Rename {name}', { name: prop.label })}><Pencil class="h-3.5 w-3.5" /></button>
+					<button type="button" class="k-icon-btn" onclick={() => { const a = propsBtn!; propsOpen = false; openEditProperty(a, prop); }} aria-label={$t('Settings for {name}', { name: prop.label })} title={$t('Settings')}><Settings2 class="h-3.5 w-3.5" /></button>
+					<button type="button" class="k-icon-btn hover:!text-[var(--color-danger)]" onclick={() => deleteProperty(prop)} aria-label={$t('Delete {name}', { name: prop.label })}><Trash2 class="h-3.5 w-3.5" /></button>
 				</div>
 			{/each}
 			{#each BUILTIN_FIELDS.filter((b) => b.field !== 'title') as b (b.field)}
 				<button type="button" class="k-menu-item" onclick={() => toggleColumn(b.field)}>
 					{#if isVisible(b.field)}<Eye class="h-4 w-4" />{:else}<EyeOff class="h-4 w-4 text-[var(--color-text-faint)]" />{/if}
-					<span>{b.label}</span>
+					<span>{$t(b.label)}</span>
 				</button>
 			{/each}
 			<div class="k-menu-sep"></div>
-			<button type="button" class="k-menu-item" onclick={() => { const a = propsBtn!; propsOpen = false; openAddProperty(a); }}><Plus class="h-4 w-4" />Add a property</button>
+			<button type="button" class="k-menu-item" onclick={() => { const a = propsBtn!; propsOpen = false; openAddProperty(a); }}><Plus class="h-4 w-4" />{$t('Add a property')}</button>
 		</Popover>
 	{/if}
 
 	{#if newMenuOpen && newMenuBtn}
-		<Popover anchor={newMenuBtn} onClose={() => (newMenuOpen = false)} width="15rem" label="New">
-			<button type="button" class="k-menu-item" onclick={() => { newMenuOpen = false; newRow(); }}><Plus class="h-4 w-4" />Empty row</button>
+		<Popover anchor={newMenuBtn} onClose={() => (newMenuOpen = false)} width="15rem" label={$t('New')}>
+			<button type="button" class="k-menu-item" onclick={() => { newMenuOpen = false; newRow(); }}><Plus class="h-4 w-4" />{$t('Empty row')}</button>
 			{#if templates.length}
-				<p class="k-menu-label">From a template</p>
-				{#each templates as t (t.id)}
-					<button type="button" class="k-menu-item" onclick={() => { newMenuOpen = false; newRow({}, t); }}><FilePlus class="h-4 w-4" /><span class="truncate">{t.name}</span></button>
+				<p class="k-menu-label">{$t('From a template')}</p>
+				{#each templates as tpl (tpl.id)}
+					<button type="button" class="k-menu-item" onclick={() => { newMenuOpen = false; newRow({}, tpl); }}><FilePlus class="h-4 w-4" /><span class="truncate">{tpl.name}</span></button>
 				{/each}
 			{/if}
 			<div class="k-menu-sep"></div>
-			<button type="button" class="k-menu-item" onclick={() => { newMenuOpen = false; if (templates.length) templatesOpen = true; else addTemplate(); }}><Settings2 class="h-4 w-4" />{templates.length ? 'Edit templates' : 'Add a template'}</button>
+			<button type="button" class="k-menu-item" onclick={() => { newMenuOpen = false; if (templates.length) templatesOpen = true; else addTemplate(); }}><Settings2 class="h-4 w-4" />{templates.length ? $t('Edit templates') : $t('Add a template')}</button>
 		</Popover>
 	{/if}
 
 	{#if templatesOpen && newMenuBtn}
-		<Popover anchor={newMenuBtn} onClose={() => { templatesOpen = false; editingTemplate = null; }} width="24rem" label="Templates">
-			<p class="k-menu-label">Templates for new rows · <code>{'{date}'}</code> becomes today’s date</p>
-			{#each templates as t (t.id)}
+		<Popover anchor={newMenuBtn} onClose={() => { templatesOpen = false; editingTemplate = null; }} width="24rem" label={$t('Templates')}>
+			<p class="k-menu-label">{@html $t.html('Templates for new rows · <code>{date}</code> becomes today’s date')}</p>
+			{#each templates as tpl (tpl.id)}
 				<div class="db-template">
 					<div class="flex items-center gap-1">
-						<button type="button" class="k-menu-item flex-1" onclick={() => (editingTemplate = editingTemplate === t.id ? null : t.id)}>
-							<ChevronDown class="h-3.5 w-3.5 transition-transform {editingTemplate === t.id ? '' : '-rotate-90'}" /><span class="truncate">{t.name}</span>
+						<button type="button" class="k-menu-item flex-1" onclick={() => (editingTemplate = editingTemplate === tpl.id ? null : tpl.id)}>
+							<ChevronDown class="h-3.5 w-3.5 transition-transform {editingTemplate === tpl.id ? '' : '-rotate-90'}" /><span class="truncate">{tpl.name}</span>
 						</button>
-						<button type="button" class="k-icon-btn hover:!text-[var(--color-danger)]" onclick={() => saveTemplates(templates.filter((x) => x.id !== t.id))} aria-label="Delete {t.name}"><Trash2 class="h-3.5 w-3.5" /></button>
+						<button type="button" class="k-icon-btn hover:!text-[var(--color-danger)]" onclick={() => saveTemplates(templates.filter((x) => x.id !== tpl.id))} aria-label={$t('Delete {name}', { name: tpl.name })}><Trash2 class="h-3.5 w-3.5" /></button>
 					</div>
-					{#if editingTemplate === t.id}
+					{#if editingTemplate === tpl.id}
 						<div class="db-template-form">
-							<label class="db-field"><span>Name</span><input class="k-input !h-8 text-sm" value={t.name} onchange={(e) => patchTemplate(t.id, { name: e.currentTarget.value.trim() || 'Template' })} /></label>
-							<label class="db-field"><span>Title</span><input class="k-input !h-8 text-sm" placeholder="Weekly review {'{date}'}" value={t.title} onchange={(e) => patchTemplate(t.id, { title: e.currentTarget.value })} /></label>
-							<label class="db-field db-field-top"><span>Body</span><textarea class="k-input db-formula" rows="4" placeholder="## Notes" value={t.body} onchange={(e) => patchTemplate(t.id, { body: e.currentTarget.value })}></textarea></label>
+							<label class="db-field"><span>{$t('Name')}</span><input class="k-input !h-8 text-sm" value={tpl.name} onchange={(e) => patchTemplate(tpl.id, { name: e.currentTarget.value.trim() || 'Template' })} /></label>
+							<label class="db-field"><span>{$t('Title')}</span><input class="k-input !h-8 text-sm" placeholder={$t('Weekly review {date}')} value={tpl.title} onchange={(e) => patchTemplate(tpl.id, { title: e.currentTarget.value })} /></label>
+							<label class="db-field db-field-top"><span>{$t('Body')}</span><textarea class="k-input db-formula" rows="4" placeholder={$t('## Notes')} value={tpl.body} onchange={(e) => patchTemplate(tpl.id, { body: e.currentTarget.value })}></textarea></label>
 							{#each properties.filter((p) => !isComputed(p.type) && p.type !== 'relation') as prop (prop.key)}
 								<div class="db-field"><span class="truncate">{prop.label}</span>
-									<PropertyValue {prop} value={t.props[prop.key]} options={optionsOf(prop, allRows)} onChange={(v) => setTemplateProp(t.id, prop.key, v)} onAddOption={(o) => addOption(prop, o)} />
+									<PropertyValue {prop} value={tpl.props[prop.key]} options={optionsOf(prop, allRows)} onChange={(v) => setTemplateProp(tpl.id, prop.key, v)} onAddOption={(o) => addOption(prop, o)} />
 								</div>
 							{/each}
 						</div>
 					{/if}
 				</div>
 			{/each}
-			<button type="button" class="k-menu-item" onclick={addTemplate}><Plus class="h-4 w-4" />Add a template</button>
+			<button type="button" class="k-menu-item" onclick={addTemplate}><Plus class="h-4 w-4" />{$t('Add a template')}</button>
 		</Popover>
 	{/if}
 
 	{#if addPropAnchor}
-		<Popover anchor={addPropAnchor} onClose={() => (addPropAnchor = null)} width="19rem" label={editor.key ? 'Property settings' : 'Add a property'}>
+		<Popover anchor={addPropAnchor} onClose={() => (addPropAnchor = null)} width="19rem" label={editor.key ? $t('Property settings') : $t('Add a property')}>
 			<form class="flex flex-col gap-2 p-1" onsubmit={(e) => { e.preventDefault(); submitProperty(); }}>
-				<input class="k-input !h-8 text-sm" placeholder="Property name" bind:value={editor.name} aria-label="Property name" use:focusSelect />
-				<div class="db-type-grid" role="radiogroup" aria-label="Type">
-					{#each PROPERTY_TYPES as t (t.type)}
-						<button type="button" role="radio" aria-checked={editor.type === t.type} class="db-type-opt" onclick={() => (editor.type = t.type)}>{t.label}</button>
+				<input class="k-input !h-8 text-sm" placeholder={$t('Property name')} bind:value={editor.name} aria-label={$t('Property name')} use:focusSelect />
+				<div class="db-type-grid" role="radiogroup" aria-label={$t('Type')}>
+					{#each PROPERTY_TYPES as pt (pt.type)}
+						<button type="button" role="radio" aria-checked={editor.type === pt.type} class="db-type-opt" onclick={() => (editor.type = pt.type)}>{$t(pt.label)}</button>
 					{/each}
 				</div>
 				{#if editor.type === 'relation'}
 					<label class="db-field">
-						<span>Links to</span>
+						<span>{$t('Links to')}</span>
 						<select class="k-input !h-8 !py-0 text-sm" bind:value={editor.relationTo}>
-							<option value={null}>Any note</option>
-							{#each databases as d (d.folderId)}<option value={d.folderId}>{d.name}{d.folderId === view.folderId ? ' (this database)' : ''}</option>{/each}
+							<option value={null}>{$t('Any note')}</option>
+							{#each databases as d (d.folderId)}<option value={d.folderId}>{d.folderId === view.folderId ? $t('{name} (this database)', { name: d.name }) : d.name}</option>{/each}
 						</select>
 					</label>
 				{:else if editor.type === 'rollup'}
 					{#if relationProps.length === 0}
-						<p class="db-help">A rollup summarizes a relation. Add a relation property first.</p>
+						<p class="db-help">{$t('A rollup summarizes a relation. Add a relation property first.')}</p>
 					{:else}
 						<label class="db-field">
-							<span>Relation</span>
+							<span>{$t('Relation')}</span>
 							<select class="k-input !h-8 !py-0 text-sm" bind:value={editor.rollupRelation}>
-								<option value="" disabled>Pick a relation</option>
+								<option value="" disabled>{$t('Pick a relation')}</option>
 								{#each relationProps as p (p.key)}<option value={p.key}>{p.label}</option>{/each}
 							</select>
 						</label>
 						<label class="db-field">
-							<span>Property</span>
+							<span>{$t('Property')}</span>
 							<select class="k-input !h-8 !py-0 text-sm" bind:value={editor.rollupProperty}>
-								<option value="title">Title</option>
+								<option value="title">{$t('Title')}</option>
 								{#each rollupTargetProps as p (p.key)}<option value={p.key}>{p.label}</option>{/each}
 							</select>
 						</label>
 						<label class="db-field">
-							<span>Show</span>
+							<span>{$t('Show')}</span>
 							<select class="k-input !h-8 !py-0 text-sm" bind:value={editor.rollupFn}>
-								{#each ROLLUP_FNS as f (f.fn)}<option value={f.fn}>{f.label}</option>{/each}
+								{#each ROLLUP_FNS as f (f.fn)}<option value={f.fn}>{$t(f.label)}</option>{/each}
 							</select>
 						</label>
 					{/if}
 				{:else if editor.type === 'formula'}
-					<textarea class="k-input db-formula" rows="3" spellcheck="false" placeholder={'if(prop("Done"), "✓", prop("Due"))'} bind:value={editor.formula} aria-label="Formula"></textarea>
+					<textarea class="k-input db-formula" rows="3" spellcheck="false" placeholder={'if(prop("Done"), "✓", prop("Due"))'} bind:value={editor.formula} aria-label={$t('Formula')}></textarea>
 					<p class="db-help">
-						<code>prop("Name")</code> reads a property. Also: <code>if</code>, <code>concat</code>, <code>round</code>,
-						<code>dateBetween</code>, <code>today()</code>, + − * / and comparisons.
+						{@html $t.html('<code>prop("Name")</code> reads a property. Also: <code>if</code>, <code>concat</code>, <code>round</code>, <code>dateBetween</code>, <code>today()</code>, + − * / and comparisons.')}
 					</p>
 					{#if formulaPreview}
 						<p class="db-help" class:db-error={formulaPreview.error}>{formulaPreview.row}: {formulaPreview.text}</p>
 					{/if}
 				{/if}
-				<button type="submit" class="k-btn k-btn-primary" disabled={editor.type === 'rollup' && !editor.rollupRelation}>{editor.key ? 'Save' : 'Add'}</button>
+				<button type="submit" class="k-btn k-btn-primary" disabled={editor.type === 'rollup' && !editor.rollupRelation}>{editor.key ? $t('Save') : $t('Add')}</button>
 			</form>
 		</Popover>
 	{/if}
@@ -1379,24 +1379,24 @@
 	{#if headerMenu}
 		{@const prop = propertyOf(headerMenu.field, properties)}
 		<Popover anchor={headerMenu.anchor} onClose={() => (headerMenu = null)} width="13rem" label={fieldLabel(headerMenu.field, properties)}>
-			<button type="button" class="k-menu-item" onclick={() => { sortBy(headerMenu!.field, 'asc'); headerMenu = null; }}><ArrowUp class="h-4 w-4" />Sort ascending</button>
-			<button type="button" class="k-menu-item" onclick={() => { sortBy(headerMenu!.field, 'desc'); headerMenu = null; }}><ArrowDown class="h-4 w-4" />Sort descending</button>
+			<button type="button" class="k-menu-item" onclick={() => { sortBy(headerMenu!.field, 'asc'); headerMenu = null; }}><ArrowUp class="h-4 w-4" />{$t('Sort ascending')}</button>
+			<button type="button" class="k-menu-item" onclick={() => { sortBy(headerMenu!.field, 'desc'); headerMenu = null; }}><ArrowDown class="h-4 w-4" />{$t('Sort descending')}</button>
 			{#if headerMenu.field !== 'title'}
-				<button type="button" class="k-menu-item" onclick={() => { toggleColumn(headerMenu!.field); headerMenu = null; }}><EyeOff class="h-4 w-4" />Hide</button>
+				<button type="button" class="k-menu-item" onclick={() => { toggleColumn(headerMenu!.field); headerMenu = null; }}><EyeOff class="h-4 w-4" />{$t('Hide')}</button>
 			{/if}
 			{#if prop}
 				<div class="k-menu-sep"></div>
-				<button type="button" class="k-menu-item" onclick={() => { const a = headerMenu!.anchor; headerMenu = null; openEditProperty(a, prop); }}><Settings2 class="h-4 w-4" />Edit property</button>
-				<button type="button" class="k-menu-item danger" onclick={() => { deleteProperty(prop); headerMenu = null; }}><Trash2 class="h-4 w-4" />Delete property</button>
+				<button type="button" class="k-menu-item" onclick={() => { const a = headerMenu!.anchor; headerMenu = null; openEditProperty(a, prop); }}><Settings2 class="h-4 w-4" />{$t('Edit property')}</button>
+				<button type="button" class="k-menu-item danger" onclick={() => { deleteProperty(prop); headerMenu = null; }}><Trash2 class="h-4 w-4" />{$t('Delete property')}</button>
 			{/if}
 		</Popover>
 	{/if}
 {:else}
 	<div class="k-empty">
 		<Database />
-		<p class="k-empty-title">Database not found</p>
-		<p>It may have been deleted, or be in another vault.</p>
-		<a href="/" class="k-btn mt-2">Back to home</a>
+		<p class="k-empty-title">{$t('Database not found')}</p>
+		<p>{$t('It may have been deleted, or be in another vault.')}</p>
+		<a href="/" class="k-btn mt-2">{$t('Back to home')}</a>
 	</div>
 {/if}
 

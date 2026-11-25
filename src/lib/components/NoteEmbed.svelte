@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { memoryObjects } from '$lib/db';
 	import { parseWikilink, markdownSection, markdownBlock, stripBlockIds, editablePart, replacePart } from '$lib/wikilinks';
 	import { updateMemoryObject, vaultLinkResolver } from '$lib/db';
@@ -64,16 +65,16 @@
 <div class="note-embed" contenteditable="false">
 	{#if target}
 		<div class="note-embed-bar">
-		<button class="note-embed-title" onclick={open} title="Open note">
+		<button class="note-embed-title" onclick={open} title={$t('Open note')}>
 			<NoteIcon icon={target.icon} class="h-4 w-4" />
-			<span class="truncate">{target.title || 'Untitled'}{link.heading ? ` › ${link.heading}` : ''}</span>
+			<span class="truncate">{target.title || $t('Untitled')}{link.heading ? ` › ${link.heading}` : ''}</span>
 			<ArrowUpRight class="h-3.5 w-3.5 opacity-60" />
 		</button>
 		{#if part !== null}
 			{#if editing}
-				<button class="note-embed-edit" onclick={save} title="Save to {target.title || 'Untitled'}"><Check class="h-3.5 w-3.5" />Done</button>
+				<button class="note-embed-edit" onclick={save} title={$t('Save to {title}', { title: target.title || $t('Untitled') })}><Check class="h-3.5 w-3.5" />{$t('Done')}</button>
 			{:else}
-				<button class="note-embed-edit" onclick={startEdit} title="Edit here: changes go to {target.title || 'Untitled'} and everywhere it's embedded"><Pencil class="h-3.5 w-3.5" />Edit</button>
+				<button class="note-embed-edit" onclick={startEdit} title={$t('Edit here: changes go to {title} and everywhere it\'s embedded', { title: target.title || $t('Untitled') })}><Pencil class="h-3.5 w-3.5" />{$t('Edit')}</button>
 			{/if}
 		{/if}
 		</div>
@@ -91,21 +92,21 @@
 						save();
 					}
 				}}
-				aria-label="Edit {target.title || 'Untitled'} here"
+				aria-label={$t('Edit {title} here', { title: target.title || $t('Untitled') })}
 				use:grow
 			></textarea>
-			<p class="note-embed-hint">Synced: saving changes “{target.title || 'Untitled'}” and every note embedding it. Esc cancels.</p>
+			<p class="note-embed-hint">{$t('Synced: saving changes “{title}” and every note embedding it. Esc cancels.', { title: target.title || $t('Untitled') })}</p>
 		{:else if part === null}
-			<p class="note-embed-empty">{link.heading ? `No heading “${link.heading}” in this note.` : 'That block isn’t in this note any more.'}</p>
+			<p class="note-embed-empty">{link.heading ? $t('No heading “{heading}” in this note.', { heading: link.heading }) : $t('That block isn’t in this note any more.')}</p>
 		{:else if body.trim()}
 			<div class="note-embed-body">
 				<MarkdownRenderer content={body} noteId={target?.id} />
 			</div>
 		{:else}
-			<p class="note-embed-empty">Empty note</p>
+			<p class="note-embed-empty">{$t('Empty note')}</p>
 		{/if}
 	{:else}
-		<p class="note-embed-empty">No note called “{title}” yet.</p>
+		<p class="note-embed-empty">{$t('No note called “{title}” yet.', { title })}</p>
 	{/if}
 </div>
 

@@ -10,11 +10,12 @@
 	import FirstSteps from '$lib/components/FirstSteps.svelte';
 	import { vaults, setCurrentVault } from '$lib/db';
 	import { createExampleVault, EXAMPLE_VAULT_NAME } from '$lib/example-vault';
-	import { DOCS_URL, guides } from '$lib/guide';
+	import { DOCS_URL, GUIDES } from '$lib/guide';
+	import { t } from '$lib/i18n';
+	import { reportDialog } from '$lib/diagnostics';
 	import { runGuideAction } from '$lib/guide-actions';
 
 	const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
-	const list = guides(mod);
 	// /help?guide=devices opens that one
 	const opened = $page.url.searchParams.get('guide');
 
@@ -27,42 +28,41 @@
 	}
 </script>
 
-<svelte:head><title>Guide · Kurumi</title></svelte:head>
+<svelte:head><title>{$t('Guide')} · Kurumi</title></svelte:head>
 
 <div class="k-page" data-testid="help-page">
 	<header class="k-page-header">
 		<div>
-			<h1 class="k-page-title">Guide</h1>
+			<h1 class="k-page-title">{$t('Guide')}</h1>
 			<p class="mt-1 text-sm text-[var(--color-text-muted)]">
-				Kurumi is a place to put a thought down fast and find it again later. Start with the first steps; open a
-				how-to when you want to know more.
+				{$t('Kurumi is a place to put a thought down fast and find it again later. Start with the first steps; open a how-to when you want to know more.')}
 			</p>
 		</div>
 	</header>
 
 	<FirstSteps />
 
-	<h2 class="mb-2 mt-8 text-sm font-semibold text-[var(--color-text)]">How do I…</h2>
+	<h2 class="mb-2 mt-8 text-sm font-semibold text-[var(--color-text)]">{$t('How do I…')}</h2>
 	<div class="guides">
-		{#each list as guide (guide.id)}
+		{#each GUIDES as guide (guide.id)}
 			<details open={guide.id === opened} data-guide={guide.id}>
 				<summary>
 					<ChevronRight class="chevron h-4 w-4 shrink-0" />
 					<span class="min-w-0 flex-1">
-						<span class="guide-title">{guide.title}</span>
-						<span class="guide-summary">{guide.summary}</span>
+						<span class="guide-title">{$t(guide.title)}</span>
+						<span class="guide-summary">{$t(guide.summary)}</span>
 					</span>
 				</summary>
 				<div class="guide-body">
 					<ol>
-						{#each guide.steps as step}<li>{step}</li>{/each}
+						{#each guide.steps as step}<li>{$t(step, { mod })}</li>{/each}
 					</ol>
 					<div class="flex flex-wrap items-center gap-2">
 						{#each guide.actions as item, i (item.action)}
-							<button class="k-btn k-btn-sm {i === 0 ? 'k-btn-primary' : ''}" onclick={() => runGuideAction(item.action)}>{item.label}</button>
+							<button class="k-btn k-btn-sm {i === 0 ? 'k-btn-primary' : ''}" onclick={() => runGuideAction(item.action)}>{$t(item.label)}</button>
 						{/each}
 						<a class="k-btn k-btn-ghost k-btn-sm no-underline" href="{DOCS_URL}/{guide.doc}" target="_blank" rel="noopener noreferrer">
-							Full guide <ArrowUpRight class="h-3.5 w-3.5" />
+							{$t('Full guide (in English)')} <ArrowUpRight class="h-3.5 w-3.5" />
 						</a>
 					</div>
 				</div>
@@ -71,10 +71,11 @@
 	</div>
 
 	<div class="mt-8 flex flex-wrap items-center gap-2 text-sm text-[var(--color-text-muted)]">
-		<button class="k-btn" onclick={exploreExample}><Compass class="h-4 w-4" />Explore the example vault</button>
-		<a class="k-btn k-btn-ghost no-underline" href="/settings/shortcuts">Keyboard shortcuts</a>
+		<button class="k-btn" onclick={exploreExample}><Compass class="h-4 w-4" />{$t('Explore the example vault')}</button>
+		<a class="k-btn k-btn-ghost no-underline" href="/settings/shortcuts">{$t('Keyboard shortcuts')}</a>
+		<button class="k-btn k-btn-ghost" onclick={() => reportDialog.set(true)}>{$t('Report a problem')}</button>
 		<a class="k-btn k-btn-ghost no-underline" href="{DOCS_URL}/troubleshooting.md" target="_blank" rel="noopener noreferrer">
-			Something not working? <ArrowUpRight class="h-3.5 w-3.5" />
+			{$t('Troubleshooting (in English)')} <ArrowUpRight class="h-3.5 w-3.5" />
 		</a>
 	</div>
 </div>

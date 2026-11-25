@@ -14,6 +14,7 @@
 	import { pushUndo } from '$lib/stores/undo';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import { t } from '$lib/i18n';
 	import { Tag, GitMerge, ArrowRight, Pencil, Check, X, ChevronRight } from 'lucide-svelte';
 
 	// Re-derive every time memory objects change (edits to bodyMarkdown).
@@ -58,7 +59,7 @@
 		const snapshot = renameTag(renamingTag, trimmed);
 		if (snapshot) {
 			pushUndo({
-				label: `Renamed #${from} → #${trimmed}`,
+				label: $t('Renamed #{from} → #{to}', { from, to: trimmed }),
 				undo: () => restoreFromTagRenameSnapshot(snapshot)
 			});
 		}
@@ -140,7 +141,7 @@
 		const snapshot = mergeTags(source, target);
 		if (snapshot) {
 			pushUndo({
-				label: `Merged #${source} → #${target}`,
+				label: $t('Merged #{source} → #{target}', { source, target }),
 				undo: () => restoreFromTagRenameSnapshot(snapshot)
 			});
 		}
@@ -148,22 +149,22 @@
 </script>
 
 <svelte:head>
-	<title>Tags - Kurumi</title>
+	<title>{$t('Tags')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">Tags</h1>
+			<h1 class="k-page-title">{$t('Tags')}</h1>
 			<p class="k-page-subtitle">
-				{allTags.length} {allTags.length === 1 ? 'tag' : 'tags'} in use
+				{$t.n(allTags.length, '{n} tag in use', '{n} tags in use')}
 			</p>
 		</div>
 		{#if allTags.length > 0}
 			<KeyHints>
-				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> next, previous</span>
-				<span><kbd class="k-kbd">↵</kbd> open</span>
-				<span><kbd class="k-kbd">r</kbd> rename</span>
+				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> {$t('next, previous')}</span>
+				<span><kbd class="k-kbd">↵</kbd> {$t('open')}</span>
+				<span><kbd class="k-kbd">r</kbd> {$t('rename')}</span>
 			</KeyHints>
 		{/if}
 	</header>
@@ -171,8 +172,8 @@
 	{#if allTags.length === 0}
 		<div class="k-empty">
 			<Tag />
-			<p class="k-empty-title">No tags yet</p>
-			<p>Add #tag-name to any note to start categorizing.</p>
+			<p class="k-empty-title">{$t('No tags yet')}</p>
+			<p>{$t('Add #tag-name to any note to start categorizing.')}</p>
 		</div>
 	{:else}
 		<section>
@@ -186,7 +187,7 @@
 								onkeydown={handleRenameKeydown}
 								onblur={submitRename}
 								class="k-input !h-7 flex-1 !px-2"
-								aria-label="New name for #{tag}"
+								aria-label={$t('New name for #{tag}', { tag })}
 								use:autofocus
 							/>
 							<!-- mousedown preventDefault keeps the input focused so
@@ -195,8 +196,8 @@
 								class="k-icon-btn hover:!text-[var(--color-accent)]"
 								onmousedown={(e) => e.preventDefault()}
 								onclick={submitRename}
-								aria-label="Save"
-								title="Save"
+								aria-label={$t('Save')}
+								title={$t('Save')}
 							>
 								<Check class="h-4 w-4" />
 							</button>
@@ -204,8 +205,8 @@
 								class="k-icon-btn"
 								onmousedown={(e) => e.preventDefault()}
 								onclick={cancelRename}
-								aria-label="Cancel"
-								title="Cancel"
+								aria-label={$t('Cancel')}
+								title={$t('Cancel')}
 							>
 								<X class="h-4 w-4" />
 							</button>
@@ -213,12 +214,12 @@
 							<a href="/read/tag/{encodeURIComponent(tag)}" class="min-w-0 flex-1 truncate">
 								<span class="text-[var(--color-text-faint)]">#</span>{tag}
 							</a>
-							<span class="k-badge" title="{count} note{count === 1 ? '' : 's'}">{count}</span>
+							<span class="k-badge" title={$t.n(count, '{n} note', '{n} notes')}>{count}</span>
 							<button
 								class="k-icon-btn row-action"
 								onclick={() => startRename(tag)}
-								aria-label="Rename #{tag}"
-								title="Rename"
+								aria-label={$t('Rename #{tag}', { tag })}
+								title={$t('Rename')}
 							>
 								<Pencil class="h-4 w-4" />
 							</button>
@@ -234,7 +235,7 @@
 		<section class="tidy">
 			<button type="button" class="tidy-toggle" aria-expanded={showTidy} aria-controls="tags-tidy" onclick={() => (showTidy = !showTidy)}>
 				<ChevronRight class="h-3.5 w-3.5 k-chevron {showTidy ? 'rotate-90' : ''}" aria-hidden="true" />
-				Tidy up
+				{$t('Tidy up')}
 				<span class="tabular-nums font-normal">{proposals.length + lowValue.length}</span>
 			</button>
 			{#if showTidy}
@@ -244,7 +245,7 @@
 					<section class="mb-6">
 						<h2 class="k-section-title">
 							<GitMerge class="h-3.5 w-3.5" />
-							Possible duplicates
+							{$t('Possible duplicates')}
 							<span class="k-badge">{proposals.length}</span>
 						</h2>
 						<ul class="merge-group">
@@ -256,9 +257,9 @@
 									<button
 										class="k-btn k-btn-primary k-btn-sm"
 										onclick={() => handleMerge(source, target)}
-										title="Rewrite every #{source} to #{target}"
+										title={$t('Rewrite every #{source} to #{target}', { source, target })}
 									>
-										Merge
+										{$t('Merge')}
 									</button>
 								</li>
 							{/each}
@@ -269,12 +270,11 @@
 				{#if lowValue.length > 0}
 					<section class="mb-6">
 						<h2 class="k-section-title">
-							Used once
+							{$t('Used once')}
 							<span class="k-badge">{lowValue.length}</span>
 						</h2>
 						<p class="mb-2.5 px-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
-							Each of these appears in a single note. Rename them into a shared tag,
-							or drop them if the category isn't useful.
+							{$t("Each of these appears in a single note. Rename them into a shared tag, or drop them if the category isn't useful.")}
 						</p>
 						<div class="flex flex-wrap gap-1.5 px-1">
 							{#each lowValue as { tag } (tag)}

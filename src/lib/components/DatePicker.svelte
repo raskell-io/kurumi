@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Calendar } from 'lucide-svelte';
+	import { t, msg } from '$lib/i18n';
 	import { placePopup } from '$lib/editor/datePeopleAutocomplete';
 
 	interface Props {
@@ -37,12 +38,12 @@
 		const today = new Date();
 		const nextMonth = new Date(today);
 		nextMonth.setMonth(nextMonth.getMonth() + 1);
-		const list = [
-			{ label: 'Today', date: toIso(today) },
-			{ label: 'Tomorrow', date: toIso(addDays(today, 1)) },
-			{ label: 'Yesterday', date: toIso(addDays(today, -1)) },
-			{ label: 'Next week', date: toIso(addDays(today, 7)) },
-			{ label: 'Next month', date: toIso(nextMonth) }
+		const list: { label: string; date: string }[] = [
+			{ label: msg('Today'), date: toIso(today) },
+			{ label: msg('Tomorrow'), date: toIso(addDays(today, 1)) },
+			{ label: msg('Yesterday'), date: toIso(addDays(today, -1)) },
+			{ label: msg('Next week'), date: toIso(addDays(today, 7)) },
+			{ label: msg('Next month'), date: toIso(nextMonth) }
 		];
 		for (let i = 2; i <= 7; i++) {
 			const day = addDays(today, i);
@@ -120,10 +121,10 @@
 	bind:offsetWidth={popupWidth}
 	bind:offsetHeight={popupHeight}
 	role="listbox"
-	aria-label="Insert date"
+	aria-label={$t('Insert date')}
 >
 	<div class="header">
-		<span>Date</span>
+		<span>{$t('Date')}</span>
 		{#if query.trim()}
 			<span class="query">· {query}</span>
 		{/if}
@@ -132,7 +133,7 @@
 	<div class="results">
 		{#if options.length === 0}
 			<div class="empty">
-				<span>Keep typing YYYY-MM-DD</span>
+				<span>{$t('Keep typing YYYY-MM-DD')}</span>
 			</div>
 		{:else}
 			{#each options as option, i (option.value + option.label)}
@@ -150,7 +151,7 @@
 					tabindex="-1"
 				>
 					<Calendar class="h-4 w-4 shrink-0 text-[var(--color-ref-date)]" />
-					<span class="item-name">{option.label}</span>
+					<span class="item-name">{$t(option.label)}</span>
 					<span class="item-count">{formatDisplayDate(option.value)}</span>
 				</button>
 			{/each}
@@ -158,9 +159,9 @@
 	</div>
 
 	<div class="footer">
-		<span><kbd>↑↓</kbd> navigate</span>
-		<span><kbd>↵</kbd> insert</span>
-		<span><kbd>esc</kbd> dismiss</span>
+		<span><kbd>↑↓</kbd> {$t('navigate')}</span>
+		<span><kbd>↵</kbd> {$t('insert')}</span>
+		<span><kbd>esc</kbd> {$t('dismiss')}</span>
 	</div>
 </div>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { wikilinkLabel } from '$lib/wikilinks';
+	import { t, tr } from '$lib/i18n';
 	import { onMount, onDestroy, tick, untrack } from 'svelte';
 	import { memoryObjects, folders, extractWikilinks, vaultLinkResolver, type MemoryObject, type Folder } from '$lib/db';
 	import { goto } from '$app/navigation';
@@ -195,7 +196,7 @@
 			const backlinkCount = backlinkCounts.get(memory.id) || 0;
 			return {
 				id: memory.id,
-				name: memory.title || 'Untitled',
+				name: memory.title || tr('Untitled'),
 				val: Math.max(2, linkCount + backlinkCount + 1),
 				content: memory.bodyMarkdown,
 				folderId: memory.folderId,
@@ -221,9 +222,9 @@
 	}
 
 	function getFolderName(folderId: string | null): string {
-		if (!folderId) return 'No folder';
+		if (!folderId) return $t('No folder');
 		const folder = foldersData.find((f) => f.id === folderId);
-		return folder?.name || 'Unknown';
+		return folder?.name || $t('Unknown');
 	}
 
 	// Generate a consistent color for a folder based on its ID
@@ -295,7 +296,7 @@
 			text = text.slice(0, maxLength).trim() + '...';
 		}
 
-		return text || 'No content';
+		return text || $t('No content');
 	}
 
 	// ---- Rendering state (read by canvas accessors each frame) ----
@@ -675,7 +676,7 @@
 		const all = [...counts.entries()]
 			.map(([id, count]) => ({
 				id,
-				name: id ? (foldersData.find((f) => f.id === id)?.name ?? 'Folder') : 'Not in a folder',
+				name: id ? (foldersData.find((f) => f.id === id)?.name ?? $t('Folder')) : $t('Not in a folder'),
 				color: getFolderColor(id),
 				count
 			}))
@@ -746,11 +747,11 @@
 	<div bind:this={containerRef} class="h-full w-full"></div>
 
 	{#if legend.items.length > 1}
-		<ul class="graph-legend" aria-label="Colors: the folder a note is in">
+		<ul class="graph-legend" aria-label={$t('Colors: the folder a note is in')}>
 			{#each legend.items as item (item.id)}
 				<li><span class="legend-dot" style="background: {item.color}"></span>{item.name}</li>
 			{/each}
-			{#if legend.more > 0}<li class="legend-more">{legend.more} more {legend.more === 1 ? 'folder' : 'folders'}</li>{/if}
+			{#if legend.more > 0}<li class="legend-more">{$t.n(legend.more, '{n} more folder', '{n} more folders')}</li>{/if}
 		</ul>
 	{/if}
 
@@ -762,19 +763,19 @@
 				class:toolbar-active={showSearch}
 				onclick={toggleSearch}
 				aria-pressed={showSearch}
-				aria-label="Search graph"
-				title="Search graph (/)"
+				aria-label={$t('Search graph')}
+				title={$t('Search graph (/)')}
 			>
 				<Search class="h-4 w-4" />
 			</button>
 			<span class="mx-0.5 h-4 w-px bg-[var(--color-border)]" aria-hidden="true"></span>
-			<button class="k-icon-btn" onclick={() => zoomBy(1.4)} aria-label="Zoom in" title="Zoom in">
+			<button class="k-icon-btn" onclick={() => zoomBy(1.4)} aria-label={$t('Zoom in')} title={$t('Zoom in')}>
 				<ZoomIn class="h-4 w-4" />
 			</button>
-			<button class="k-icon-btn" onclick={() => zoomBy(1 / 1.4)} aria-label="Zoom out" title="Zoom out">
+			<button class="k-icon-btn" onclick={() => zoomBy(1 / 1.4)} aria-label={$t('Zoom out')} title={$t('Zoom out')}>
 				<ZoomOut class="h-4 w-4" />
 			</button>
-			<button class="k-icon-btn" onclick={zoomToFit} aria-label="Fit to screen" title="Fit to screen">
+			<button class="k-icon-btn" onclick={zoomToFit} aria-label={$t('Fit to screen')} title={$t('Fit to screen')}>
 				<Maximize class="h-4 w-4" />
 			</button>
 		</div>
@@ -787,16 +788,16 @@
 						bind:this={searchInputRef}
 						bind:value={searchQuery}
 						type="text"
-						placeholder="Search notes…"
+						placeholder={$t('Search notes…')}
 						class="k-input !h-8 !pr-8 !pl-8"
-						aria-label="Search notes in graph"
+						aria-label={$t('Search notes in graph')}
 						onkeydown={handleSearchKeydown}
 					/>
 					{#if searchQuery}
 						<button
 							class="k-icon-btn absolute top-1/2 right-1 !h-6 !w-6 -translate-y-1/2"
 							onclick={() => (searchQuery = '')}
-							aria-label="Clear search"
+							aria-label={$t('Clear search')}
 						>
 							<X class="h-3.5 w-3.5" />
 						</button>
@@ -804,17 +805,17 @@
 				</div>
 
 				<div class="flex items-center justify-between gap-2">
-					<div class="k-segmented" role="group" aria-label="Search mode">
+					<div class="k-segmented" role="group" aria-label={$t('Search mode')}>
 						<button aria-pressed={filterMode === 'highlight'} onclick={() => (filterMode = 'highlight')}>
-							Highlight
+							{$t('Highlight')}
 						</button>
 						<button aria-pressed={filterMode === 'filter'} onclick={() => (filterMode = 'filter')}>
-							Filter
+							{$t('Filter')}
 						</button>
 					</div>
 					{#if searchQuery.trim()}
 						<span class="text-xs tabular-nums text-[var(--color-text-faint)]">
-							{matchCount} {matchCount === 1 ? 'match' : 'matches'}
+							{$t.n(matchCount, '{n} match', '{n} matches')}
 						</span>
 					{/if}
 				</div>
@@ -836,7 +837,7 @@
 					<h3 class="truncate text-sm font-semibold text-[var(--color-text)]">{selectedNode.name}</h3>
 					<p class="mt-0.5 truncate text-xs text-[var(--color-text-faint)]">{getFolderName(selectedNode.folderId)}</p>
 				</div>
-				<button class="k-icon-btn -mt-1 -mr-1" onclick={closePopup} aria-label="Close">
+				<button class="k-icon-btn -mt-1 -mr-1" onclick={closePopup} aria-label={$t('Close')}>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
@@ -847,12 +848,12 @@
 
 			<div class="flex items-center justify-between gap-2">
 				<span class="truncate text-xs tabular-nums text-[var(--color-text-faint)]">
-					{getWordCount(selectedNode.content)} words · {selectedNode.linkCount} links · {selectedNode.backlinkCount} backlinks
+					{$t('{words} words · {links} links · {backlinks} backlinks', { words: getWordCount(selectedNode.content), links: selectedNode.linkCount, backlinks: selectedNode.backlinkCount })}
 					<br />
-					Modified {formatDate(selectedNode.modified)}
+					{$t('Modified {date}', { date: formatDate(selectedNode.modified) })}
 				</span>
 				<button class="k-btn k-btn-primary k-btn-sm shrink-0" onclick={handleOpenNote}>
-					Open
+					{$t('Open')}
 					<ArrowRight class="h-3.5 w-3.5" />
 				</button>
 			</div>

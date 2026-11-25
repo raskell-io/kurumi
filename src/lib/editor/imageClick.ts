@@ -7,7 +7,7 @@
 import { $prose } from '@milkdown/kit/utils';
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 import { openImageFromContainer, isViewable } from '$lib/stores/imageViewer';
-import { canCropIn, cropImage } from './imageTools';
+import { canCropIn, cropImage, setImageWidth } from './imageTools';
 
 export const imageClickPlugin = $prose(
 	() =>
@@ -20,7 +20,12 @@ export const imageClickPlugin = $prose(
 					if (!(img instanceof HTMLImageElement) || !isViewable(img)) return false;
 					// The viewer offers Crop too: the way to it on a touch screen, and for
 					// whoever clicks a picture to do something with it.
-					openImageFromContainer(view.dom, img, canCropIn(view) ? (image) => void cropImage(view, image) : undefined);
+					openImageFromContainer(
+						view.dom,
+						img,
+						canCropIn(view) ? (image) => void cropImage(view, image) : undefined,
+						view.editable ? (image, width) => setImageWidth(view, image, width) : undefined
+					);
 					return true;
 				}
 			}

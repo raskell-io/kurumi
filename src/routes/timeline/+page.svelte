@@ -3,6 +3,7 @@
 	import { formatDayLong, formatTime as formatTimeOfDay } from '$lib/dates/format';
 	import { memoryObjects, getAllPeople, getAllTags, todayIso } from '$lib/db';
 	import type { MemoryObject } from '$lib/db/types';
+	import { t } from '$lib/i18n';
 	import { Clock, FileText, Mic, Users, ListFilter, X } from 'lucide-svelte';
 
 	// Filters
@@ -26,8 +27,8 @@
 		const today = todayIso();
 		const y = new Date();
 		y.setDate(y.getDate() - 1);
-		if (iso === today) return 'Today';
-		if (iso === localIso(y)) return 'Yesterday';
+		if (iso === today) return $t('Today');
+		if (iso === localIso(y)) return $t('Yesterday');
 		return formatDayLong(d);
 	}
 
@@ -82,22 +83,22 @@
 </script>
 
 <svelte:head>
-	<title>Timeline - Kurumi</title>
+	<title>{$t('Timeline')} - Kurumi</title>
 </svelte:head>
 
 <div class="h-full overflow-y-auto">
 	<div class="k-page">
 		<header class="k-page-header">
 			<div class="min-w-0">
-				<h1 class="k-page-title">Timeline</h1>
+				<h1 class="k-page-title">{$t('Timeline')}</h1>
 				<p class="k-page-subtitle">
-					{totalShown} {totalShown === 1 ? 'note' : 'notes'}{activeFilters > 0 ? ' matching filters' : ''}
+					{activeFilters > 0 ? $t.n(totalShown, '{n} note matching filters', '{n} notes matching filters') : $t.n(totalShown, '{n} note', '{n} notes')}
 				</p>
 			</div>
 			<div class="tl-controls">
 				{#if activeFilters > 0}
 					<button class="k-btn k-btn-sm k-btn-ghost" onclick={clearFilters}>
-						<X class="h-3.5 w-3.5" /> Clear
+						<X class="h-3.5 w-3.5" /> {$t('Clear')}
 					</button>
 				{/if}
 				<button
@@ -108,7 +109,7 @@
 					aria-controls="tl-filters"
 				>
 					<ListFilter class="h-3.5 w-3.5" />
-					Filter
+					{$t('Filter')}
 					{#if activeFilters > 0}
 						<span class="k-badge k-badge-accent">{activeFilters}</span>
 					{/if}
@@ -119,27 +120,27 @@
 		{#if showFilters}
 			<div class="tl-filters" id="tl-filters">
 				<div class="filter-group">
-					<label class="k-label" for="tl-type-filter">Type</label>
+					<label class="k-label" for="tl-type-filter">{$t('Type')}</label>
 					<select id="tl-type-filter" class="k-input" bind:value={typeFilter}>
-						<option value={null}>All types</option>
-						<option value="note">Notes</option>
-						<option value="voice-memo">Voice memos</option>
-						<option value="meeting">Meetings</option>
+						<option value={null}>{$t('All types')}</option>
+						<option value="note">{$t('Notes')}</option>
+						<option value="voice-memo">{$t('Voice memos')}</option>
+						<option value="meeting">{$t('Meetings')}</option>
 					</select>
 				</div>
 				<div class="filter-group">
-					<label class="k-label" for="tl-person-filter">Person</label>
+					<label class="k-label" for="tl-person-filter">{$t('Person')}</label>
 					<select id="tl-person-filter" class="k-input" bind:value={personFilter}>
-						<option value={null}>All people</option>
+						<option value={null}>{$t('All people')}</option>
 						{#each people.slice(0, 30) as p}
 							<option value={p.name}>{p.name} ({p.count})</option>
 						{/each}
 					</select>
 				</div>
 				<div class="filter-group">
-					<label class="k-label" for="tl-tag-filter">Tag</label>
+					<label class="k-label" for="tl-tag-filter">{$t('Tag')}</label>
 					<select id="tl-tag-filter" class="k-input" bind:value={tagFilter}>
-						<option value={null}>All tags</option>
+						<option value={null}>{$t('All tags')}</option>
 						{#each tags.slice(0, 30) as t}
 							<option value={t.tag}>#{t.tag} ({t.count})</option>
 						{/each}
@@ -152,12 +153,12 @@
 			<div class="k-empty">
 				<Clock />
 				{#if activeFilters > 0}
-					<div class="k-empty-title">No matches</div>
-					<p>No notes match these filters.</p>
-					<button class="k-btn" onclick={clearFilters}>Clear filters</button>
+					<div class="k-empty-title">{$t('No matches')}</div>
+					<p>{$t('No notes match these filters.')}</p>
+					<button class="k-btn" onclick={clearFilters}>{$t('Clear filters')}</button>
 				{:else}
-					<div class="k-empty-title">Nothing here yet</div>
-					<p>Notes, voice memos and meetings will appear here as you capture them.</p>
+					<div class="k-empty-title">{$t('Nothing here yet')}</div>
+					<p>{$t('Notes, voice memos and meetings will appear here as you capture them.')}</p>
 				{/if}
 			</div>
 		{:else}
@@ -171,7 +172,7 @@
 								<a class="k-row tl-row" href="/memory/{m.id}">
 									<Icon class="tl-icon h-4 w-4 shrink-0" />
 									<div class="min-w-0 flex-1">
-										<div class="tl-title">{m.title || 'Untitled'}</div>
+										<div class="tl-title">{m.title || $t('Untitled')}</div>
 										{#if notePreview(m, 120)}
 											<p class="tl-summary">{notePreview(m, 120)}</p>
 										{/if}

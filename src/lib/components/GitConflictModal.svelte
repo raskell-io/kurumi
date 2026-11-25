@@ -4,6 +4,7 @@
 	import { gitSyncState, clearGitConflicts, type MemoryConflict } from '$lib/git/status';
 	import { updateMemoryObject } from '$lib/db';
 	import { sync } from '$lib/sync';
+	import { t } from '$lib/i18n';
 	import { X, Check, ChevronLeft, ChevronRight } from 'lucide-svelte';
 
 	interface Props {
@@ -90,15 +91,14 @@
 			<div class="header">
 				<div class="min-w-0">
 					<h2 id="git-conflict-title">
-						Sync conflict
-						{#if remaining > 1}<span class="count">{currentIndex + 1} of {remaining}</span>{/if}
+						{$t('Sync conflict')}
+						{#if remaining > 1}<span class="count">{$t('{index} of {total}', { index: currentIndex + 1, total: remaining })}</span>{/if}
 					</h2>
 					<p class="intro">
-						<strong>{current.title}</strong> changed on this device and on the remote since the
-						last sync. Keep one version — the other is overwritten.
+						{@html $t.html('<strong>{title}</strong> changed on this device and on the remote since the last sync. Keep one version — the other is overwritten.', { title: current.title })}
 					</p>
 				</div>
-				<button type="button" class="k-icon-btn" onclick={skip} aria-label="Close">
+				<button type="button" class="k-icon-btn" onclick={skip} aria-label={$t('Close')}>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
@@ -106,24 +106,24 @@
 			<div class="diff">
 				<div class="side">
 					<div class="side-header">
-						<span class="label">This device</span>
+						<span class="label">{$t('This device')}</span>
 						<span class="time">{formatTime(current.localUpdatedAt)}</span>
 					</div>
-					<pre class="body">{current.localBody || '(empty)'}</pre>
+					<pre class="body">{current.localBody || $t('(empty)')}</pre>
 					<button type="button" class="k-btn" onclick={acceptLocal}>
 						<Check class="h-3.5 w-3.5" />
-						Keep local
+						{$t('Keep local')}
 					</button>
 				</div>
 				<div class="side">
 					<div class="side-header">
-						<span class="label">Remote</span>
+						<span class="label">{$t('Remote')}</span>
 						<span class="time">{formatTime(current.remoteUpdatedAt)}</span>
 					</div>
-					<pre class="body">{current.remoteBody || '(empty)'}</pre>
+					<pre class="body">{current.remoteBody || $t('(empty)')}</pre>
 					<button type="button" class="k-btn" onclick={acceptRemote}>
 						<Check class="h-3.5 w-3.5" />
-						Keep remote
+						{$t('Keep remote')}
 					</button>
 				</div>
 			</div>
@@ -136,7 +136,7 @@
 							class="k-icon-btn"
 							disabled={currentIndex === 0}
 							onclick={() => currentIndex--}
-							aria-label="Previous conflict"
+							aria-label={$t('Previous conflict')}
 						>
 							<ChevronLeft class="h-4 w-4" />
 						</button>
@@ -146,7 +146,7 @@
 							class="k-icon-btn"
 							disabled={currentIndex === conflicts.length - 1}
 							onclick={() => currentIndex++}
-							aria-label="Next conflict"
+							aria-label={$t('Next conflict')}
 						>
 							<ChevronRight class="h-4 w-4" />
 						</button>
@@ -154,7 +154,7 @@
 				{:else}
 					<span></span>
 				{/if}
-				<button type="button" class="k-btn k-btn-ghost" onclick={skip}>Decide later</button>
+				<button type="button" class="k-btn k-btn-ghost" onclick={skip}>{$t('Decide later')}</button>
 			</div>
 		</div>
 	</div>
@@ -215,7 +215,7 @@
 		color: var(--color-text-muted);
 	}
 
-	.intro strong {
+	.intro :global(strong) {
 		font-weight: 500;
 		color: var(--color-text);
 	}

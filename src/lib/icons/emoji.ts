@@ -2,6 +2,8 @@
 // "emoji keywords…" so search can match on names. Anything not listed can
 // still be pasted or typed into the picker's search box.
 
+import { msg } from '$lib/i18n';
+
 export interface EmojiGroup {
 	name: string;
 	items: { emoji: string; keywords: string }[];
@@ -171,6 +173,9 @@ const RAW: Record<string, string[]> = {
 		'⛔ no entry blocked'
 	]
 };
+
+// The group names, for the translation catalog (the picker shows them with $t).
+export const EMOJI_GROUP_NAMES = [msg('Work'), msg('Objects'), msg('Nature'), msg('Life'), msg('Symbols')];
 
 export const emojiGroups: EmojiGroup[] = Object.entries(RAW).map(([name, entries]) => ({
 	name,

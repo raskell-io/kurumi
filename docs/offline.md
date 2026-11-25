@@ -66,6 +66,25 @@ asks again. Installed apps usually get it automatically.
 Even so, a browser profile is not a backup: [sync](sync.md) to another
 device or storage, or export regularly ([Import & export](import-export.md)).
 
+## Snapshots
+
+Once a day, shortly after you open it, Kurumi keeps a copy of everything
+on this device, for a week (Settings → Data → **Snapshots**). If notes go
+missing, whatever the cause, *Bring back missing notes* on a snapshot adds
+back the notes, folders, to-dos and other records it has that are gone
+now. Nothing you have now is changed, and with sync on, what comes back
+reaches your other devices as usual. *Take one now* makes a copy by hand,
+before a big clean-up for instance; Kurumi also takes one before a device
+with notes of its own is connected to another.
+
+Snapshots live in the same browser storage as your notes. They help when
+notes disappear; they don't help when the storage itself is gone (a
+cleared browser, a lost device). For that, sync or keep a backup file.
+
+When your notes exist only in a browser tab without sync, the home screen
+says so, with the ways out: set up sync, save a backup file, or install
+Kurumi. *Not now* puts the reminder away for a month.
+
 ## Optimize a big vault
 
 **Startup** shows how long the database took to load and how much text it

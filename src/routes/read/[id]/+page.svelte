@@ -3,6 +3,7 @@
 	import { formatDay } from '$lib/dates/format';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
+	import { t } from '$lib/i18n';
 	import {
 		getMemoryObject,
 		getFolder,
@@ -162,20 +163,20 @@
 </script>
 
 <svelte:head>
-	<title>{memory?.title || 'Note'} - Kurumi</title>
+	<title>{memory?.title || $t('Note')} - Kurumi</title>
 </svelte:head>
 
 <ReadNav
 	noteId={memory?.id}
 	{breadcrumbs}
-	title={memory ? memory.title || 'Untitled' : undefined}
+	title={memory ? memory.title || $t('Untitled') : undefined}
 	showSearch={false}
 />
 
 {#if memory}
 	<article class="reader" bind:this={readerEl}>
 		<header class="reader-header">
-			<h1 class="reader-title">{memory.title || 'Untitled'}</h1>
+			<h1 class="reader-title">{memory.title || $t('Untitled')}</h1>
 
 			<div class="reader-meta">
 				<time datetime={new Date(memory.updatedAt).toISOString()}>{formatDate(memory.updatedAt)}</time>
@@ -206,7 +207,7 @@
 					<section>
 						<h2 class="k-section-title">
 							<CornerDownRight class="h-3.5 w-3.5" />
-							Links to {outgoingLinks.length} note{outgoingLinks.length === 1 ? '' : 's'}
+							{$t.n(outgoingLinks.length, 'Links to {n} note', 'Links to {n} notes')}
 						</h2>
 						<ul class="link-list">
 							{#each outgoingLinks as link (link.id)}
@@ -224,13 +225,13 @@
 					<section>
 						<h2 class="k-section-title">
 							<Link2 class="h-3.5 w-3.5" />
-							{backlinks.length} backlink{backlinks.length === 1 ? '' : 's'}
+							{$t.n(backlinks.length, '{n} backlink', '{n} backlinks')}
 						</h2>
 						<ul class="link-list">
 							{#each backlinks as backlink (backlink.id)}
 								<li>
 									<a href="/read/{backlink.id}" class="k-row link-row">
-										<span class="link-title">{backlink.title || 'Untitled'}</span>
+										<span class="link-title">{backlink.title || $t('Untitled')}</span>
 										<span class="link-preview">{notePreview(backlink, 140)}</span>
 									</a>
 								</li>
@@ -244,13 +245,13 @@
 					<section>
 						<h2 class="k-section-title">
 							<Sparkles class="h-3.5 w-3.5" />
-							Related memories
+							{$t('Related memories')}
 						</h2>
 						<ul class="link-list">
 							{#each semanticLinks as { memory: related } (related.id)}
 								<li>
 									<a href="/read/{related.id}" class="k-row link-row">
-										<span class="link-title">{related.title || 'Untitled'}</span>
+										<span class="link-title">{related.title || $t('Untitled')}</span>
 										<span class="link-preview">{notePreview(related, 140)}</span>
 									</a>
 								</li>
@@ -262,11 +263,11 @@
 		{/if}
 
 		<!-- Previous / next -->
-		<nav class="pager" aria-label="More notes">
+		<nav class="pager" aria-label={$t('More notes')}>
 			{#if prevNext.prev}
 				<a href="/read/{prevNext.prev.id}" class="pager-link">
-					<span class="pager-label"><ArrowLeft class="h-3 w-3" /> Previous</span>
-					<span class="pager-title">{prevNext.prev.title || 'Untitled'}</span>
+					<span class="pager-label"><ArrowLeft class="h-3 w-3" /> {$t('Previous')}</span>
+					<span class="pager-title">{prevNext.prev.title || $t('Untitled')}</span>
 				</a>
 			{:else}
 				<span></span>
@@ -274,19 +275,19 @@
 
 			{#if prevNext.next}
 				<a href="/read/{prevNext.next.id}" class="pager-link next">
-					<span class="pager-label">Next <ArrowRight class="h-3 w-3" /></span>
-					<span class="pager-title">{prevNext.next.title || 'Untitled'}</span>
+					<span class="pager-label">{$t('Next')} <ArrowRight class="h-3 w-3" /></span>
+					<span class="pager-title">{prevNext.next.title || $t('Untitled')}</span>
 				</a>
 			{/if}
 		</nav>
 
 		<div class="all-notes">
-			<a href="/read" class="k-btn k-btn-ghost k-btn-sm">All notes</a>
+			<a href="/read" class="k-btn k-btn-ghost k-btn-sm">{$t('All notes')}</a>
 		</div>
 	</article>
 
 	{#if showBackToTop}
-		<button class="back-to-top" onclick={scrollToTop} aria-label="Back to top" title="Back to top">
+		<button class="back-to-top" onclick={scrollToTop} aria-label={$t('Back to top')} title={$t('Back to top')}>
 			<ArrowUp class="h-4 w-4" />
 		</button>
 	{/if}
@@ -294,9 +295,9 @@
 	<div class="k-page">
 		<div class="k-empty">
 			<FileQuestion />
-			<p class="k-empty-title">Note not found</p>
-			<p>This note doesn't exist or has been deleted.</p>
-			<a href="/read" class="k-btn mt-2">Back to all notes</a>
+			<p class="k-empty-title">{$t('Note not found')}</p>
+			<p>{$t("This note doesn't exist or has been deleted.")}</p>
+			<a href="/read" class="k-btn mt-2">{$t('Back to all notes')}</a>
 		</div>
 	</div>
 {/if}

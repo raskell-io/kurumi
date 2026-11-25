@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { Mic, Square, Pause, Play, AlertCircle } from 'lucide-svelte';
 	import { onDestroy, tick } from 'svelte';
+	import { t } from '$lib/i18n';
 
 	export type AudioSources = 'mic' | 'mic+tab';
 
@@ -83,8 +84,8 @@
 			recorderState = 'error';
 			errorMessage =
 				err instanceof Error && err.name === 'NotAllowedError'
-					? 'Microphone permission denied. Allow access in your browser settings and try again.'
-					: 'Could not access microphone.';
+					? $t('Microphone permission denied. Allow access in your browser settings and try again.')
+					: $t('Could not access microphone.');
 			return;
 		}
 
@@ -102,8 +103,8 @@
 				recorderState = 'error';
 				errorMessage =
 					err instanceof Error && err.name === 'NotAllowedError'
-						? 'Tab/window audio permission denied or canceled.'
-						: 'Could not capture tab/window audio.';
+						? $t('Tab/window audio permission denied or canceled.')
+						: $t('Could not capture tab/window audio.');
 				return;
 			}
 
@@ -112,7 +113,7 @@
 				cleanupAll();
 				recorderState = 'error';
 				errorMessage =
-					'No audio shared. When picking the tab/window, make sure to check "Share tab audio" (or the equivalent option in your browser).';
+					$t('No audio shared. When picking the tab/window, make sure to check "Share tab audio" (or the equivalent option in your browser).');
 				return;
 			}
 
@@ -133,7 +134,7 @@
 				const Ctx =
 					window.AudioContext ||
 					(window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-				if (!Ctx) throw new Error('Web Audio API not available');
+				if (!Ctx) throw new Error($t('Web Audio API not available'));
 
 				audioContext = new Ctx();
 				const micSource = audioContext.createMediaStreamSource(micStream);
@@ -154,8 +155,8 @@
 				recorderState = 'error';
 				errorMessage =
 					err instanceof Error
-						? `Failed to mix audio sources: ${err.message}`
-						: 'Failed to mix audio sources.';
+						? $t('Failed to mix audio sources: {message}', { message: err.message })
+						: $t('Failed to mix audio sources.');
 				return;
 			}
 		} else {
@@ -184,7 +185,7 @@
 			mediaRecorder = new MediaRecorder(recordStream!);
 		} catch {
 			recorderState = 'error';
-			errorMessage = 'Recording is not supported in this browser.';
+			errorMessage = $t('Recording is not supported in this browser.');
 			cleanupAll();
 			return;
 		}
@@ -342,20 +343,20 @@
 			bind:this={startButton}
 			onclick={startRecording}
 			class="record-btn flex h-16 w-16 items-center justify-center rounded-full text-white"
-			title="Start recording"
-			aria-label="Start recording"
+			title={$t('Start recording')}
+			aria-label={$t('Start recording')}
 		>
 			<Mic class="h-7 w-7" />
 		</button>
-		<p class="text-xs text-[var(--color-text-faint)]">Click or press Enter to start recording</p>
+		<p class="text-xs text-[var(--color-text-faint)]">{$t('Click or press Enter to start recording')}</p>
 	{:else if recorderState === 'requesting'}
 		<div class="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-hover)]">
 			<div class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--color-accent)] border-t-transparent"></div>
 		</div>
 		<p class="text-xs text-[var(--color-text-muted)]">
 			{audioSources === 'mic+tab'
-				? 'Requesting microphone + tab/window audio…'
-				: 'Requesting microphone…'}
+				? $t('Requesting microphone + tab/window audio…')
+				: $t('Requesting microphone…')}
 		</p>
 	{:else if recorderState === 'recording' || recorderState === 'paused'}
 		<canvas
@@ -372,35 +373,35 @@
 			{formatElapsed(elapsedMs)}
 		</div>
 		<p class="-mt-2 text-xs text-[var(--color-text-faint)]">
-			{recorderState === 'paused' ? 'Paused' : 'Recording…'}
+			{recorderState === 'paused' ? $t('Paused') : $t('Recording…')}
 		</p>
 
 		<div class="mt-1 flex items-center gap-2">
 			{#if recorderState === 'recording'}
-				<button type="button" onclick={pauseRecording} class="k-btn" title="Pause" aria-label="Pause recording">
+				<button type="button" onclick={pauseRecording} class="k-btn" title={$t('Pause')} aria-label={$t('Pause recording')}>
 					<Pause class="h-3.5 w-3.5" />
-					Pause
+					{$t('Pause')}
 				</button>
 			{:else}
-				<button type="button" onclick={resumeRecording} class="k-btn" title="Resume" aria-label="Resume recording">
+				<button type="button" onclick={resumeRecording} class="k-btn" title={$t('Resume')} aria-label={$t('Resume recording')}>
 					<Play class="h-3.5 w-3.5" />
-					Resume
+					{$t('Resume')}
 				</button>
 			{/if}
-			<button type="button" onclick={stopRecording} class="k-btn k-btn-primary" title="Stop and save" aria-label="Stop recording">
+			<button type="button" onclick={stopRecording} class="k-btn k-btn-primary" title={$t('Stop and save')} aria-label={$t('Stop recording')}>
 				<Square class="h-3 w-3 fill-current" />
-				Stop &amp; save
+				{$t('Stop & save')}
 			</button>
 		</div>
 	{:else if recorderState === 'stopped'}
-		<p class="text-sm text-[var(--color-text-muted)]">Saving…</p>
+		<p class="text-sm text-[var(--color-text-muted)]">{$t('Saving…')}</p>
 	{:else if recorderState === 'error'}
 		<div class="flex flex-col items-center gap-3 text-center">
 			<AlertCircle class="h-6 w-6 text-[var(--color-danger)]" />
 			<p class="max-w-xs text-sm text-[var(--color-text)]">{errorMessage}</p>
 			<div class="flex gap-2">
 				{#if onCancel}
-					<button type="button" onclick={onCancel} class="k-btn k-btn-ghost">Cancel</button>
+					<button type="button" onclick={onCancel} class="k-btn k-btn-ghost">{$t('Cancel')}</button>
 				{/if}
 				<button
 					type="button"
@@ -410,7 +411,7 @@
 					}}
 					class="k-btn"
 				>
-					Try again
+					{$t('Try again')}
 				</button>
 			</div>
 		</div>

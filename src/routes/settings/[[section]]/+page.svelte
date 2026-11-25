@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, msg } from '$lib/i18n';
 	import { dialog } from '$lib/actions/overlay';
 	import { switchInstantly } from '$lib/motion';
 	import { formatDay } from '$lib/dates/format';
@@ -112,6 +113,10 @@
 	import { decodePairing } from '$lib/sync/pairing';
 	import { deviceDialog, pendingPairing, pairingApplied, pairingForThisDevice } from '$lib/sync/devices';
 	import { enableEncryption, disableEncryption, unlockSync, isLockMessage } from '$lib/sync/crypto';
+	import LanguageSetting from '$lib/components/LanguageSetting.svelte';
+	import SnapshotSettings from '$lib/components/SnapshotSettings.svelte';
+	import DeviceList from '$lib/components/DeviceList.svelte';
+	import { reportDialog } from '$lib/diagnostics';
 	import { goto } from '$app/navigation';
 	import {
 		offlineInfo,
@@ -157,12 +162,12 @@
 	// One name per sync method, everywhere on this page (the choice and the
 	// "also copy to" list).
 	const SYNC_METHOD_LABELS: Record<Exclude<SyncMethod, null>, string> = {
-		r2: 'Kurumi server',
-		git: 'Git repository',
-		s3: 'S3 storage',
-		webdav: 'WebDAV',
-		'local-fs': 'A folder on this computer',
-		'azure-blob': 'Azure storage'
+		r2: msg('Kurumi server'),
+		git: msg('Git repository'),
+		s3: msg('S3 storage'),
+		webdav: msg('WebDAV'),
+		'local-fs': msg('A folder on this computer'),
+		'azure-blob': msg('Azure storage')
 	};
 	// Mirror sync methods
 	let mirrorMethods = $state<SyncMethod[]>([]);
@@ -333,14 +338,14 @@
 	// The default follows the colour theme (each has its own accent); the
 	// others are the same everywhere. Shades as in app.css (accent-*).
 	const ACCENTS = [
-		{ id: 'theme', label: 'Theme color', light: 'var(--theme-accent)', dark: 'var(--theme-accent)' },
-		{ id: 'lavender', label: 'Lavender', light: '#2f4efc', dark: '#b4befe' },
-		{ id: 'blue', label: 'Blue', light: '#0b57ee', dark: '#89b4fa' },
-		{ id: 'sapphire', label: 'Sapphire', light: '#166f7f', dark: '#74c7ec' },
-		{ id: 'teal', label: 'Teal', light: '#127076', dark: '#94e2d5' },
-		{ id: 'green', label: 'Green', light: '#2e731f', dark: '#a6e3a1' },
-		{ id: 'peach', label: 'Peach', light: '#b14101', dark: '#fab387' },
-		{ id: 'mauve', label: 'Mauve', light: '#822fee', dark: '#cba6f7' }
+		{ id: 'theme', label: msg('Theme color'), light: 'var(--theme-accent)', dark: 'var(--theme-accent)' },
+		{ id: 'lavender', label: msg('Lavender'), light: '#2f4efc', dark: '#b4befe' },
+		{ id: 'blue', label: msg('Blue'), light: '#0b57ee', dark: '#89b4fa' },
+		{ id: 'sapphire', label: msg('Sapphire'), light: '#166f7f', dark: '#74c7ec' },
+		{ id: 'teal', label: msg('Teal'), light: '#127076', dark: '#94e2d5' },
+		{ id: 'green', label: msg('Green'), light: '#2e731f', dark: '#a6e3a1' },
+		{ id: 'peach', label: msg('Peach'), light: '#b14101', dark: '#fab387' },
+		{ id: 'mauve', label: msg('Mauve'), light: '#822fee', dark: '#cba6f7' }
 	] as const;
 	let accent = $state<string>(
 		typeof localStorage === 'undefined' ? 'theme' : (localStorage.getItem('kurumi-accent') ?? 'theme')
@@ -472,7 +477,10 @@
 			const { beforeBytes, afterBytes } = await optimizeVault();
 			optimized = true;
 			canUndoOptimize = true;
-			optimizeNote = `Optimized: ${formatBytes(beforeBytes)} → ${formatBytes(afterBytes)}. The next start loads the faster format; synced devices switch on their next sync.`;
+			optimizeNote = $t('Optimized: {before} → {after}. The next start loads the faster format; synced devices switch on their next sync.', {
+					before: formatBytes(beforeBytes),
+					after: formatBytes(afterBytes)
+				});
 			if (isSyncConfigured()) void sync();
 		} catch (err) {
 			optimizeError = err instanceof Error ? err.message : String(err);
@@ -487,7 +495,7 @@
 			await undoOptimizeVault();
 			optimized = isVaultOptimized();
 			canUndoOptimize = false;
-			optimizeNote = 'Back to the previous format; edits made since were kept.';
+			optimizeNote = $t('Back to the previous format; edits made since were kept.');
 			if (isSyncConfigured()) void sync();
 		} catch (err) {
 			optimizeError = err instanceof Error ? err.message : String(err);
@@ -565,7 +573,7 @@
 			if (Notification.permission !== 'granted') {
 				const perm = await requestNotificationPermission();
 				if (perm !== 'granted') {
-					bgNotifError = 'Notification permission required';
+					bgNotifError = $t('Notification permission required');
 					return;
 				}
 				notifPermission = perm;
@@ -573,7 +581,7 @@
 			const ok = await ensurePeriodicSyncRegistered();
 			if (!ok) {
 				bgNotifError =
-					'Background notifications need an installed PWA and browser support (currently Chromium-only).';
+					$t('Background notifications need an installed PWA and browser support (currently Chromium-only).');
 				return;
 			}
 			setBackgroundNotificationsEnabled(true);
@@ -669,20 +677,20 @@
 
 	// In-page section nav (sticky on wide screens); highlights the section in view
 	const navSections = [
-		{ id: 'appearance', label: 'Appearance' },
-		{ id: 'profile', label: 'Profile' },
-		{ id: 'sync', label: 'Sync' },
-		{ id: 'local-ai', label: 'Local AI' },
-		{ id: 'ai', label: 'AI assistant' },
-		{ id: 'notifications', label: 'Notifications' },
-		{ id: 'shortcuts', label: 'Keyboard shortcuts', desktopOnly: true },
-		{ id: 'data', label: 'Data' },
-		{ id: 'offline', label: 'Offline & storage' },
-		{ id: 'desktop', label: 'Desktop app', desktopOnly: true },
-		{ id: 'plugins', label: 'Plugins' },
-		{ id: 'labs', label: 'Labs' },
-		{ id: 'about', label: 'About' },
-		{ id: 'danger', label: 'Danger zone' }
+		{ id: 'appearance', label: msg('Appearance') },
+		{ id: 'profile', label: msg('Profile') },
+		{ id: 'sync', label: msg('Sync') },
+		{ id: 'local-ai', label: msg('Local AI') },
+		{ id: 'ai', label: msg('AI assistant') },
+		{ id: 'notifications', label: msg('Notifications') },
+		{ id: 'shortcuts', label: msg('Keyboard shortcuts'), desktopOnly: true },
+		{ id: 'data', label: msg('Data') },
+		{ id: 'offline', label: msg('Offline & storage') },
+		{ id: 'desktop', label: msg('Desktop app'), desktopOnly: true },
+		{ id: 'plugins', label: msg('Plugins') },
+		{ id: 'labs', label: msg('Labs') },
+		{ id: 'about', label: msg('About') },
+		{ id: 'danger', label: msg('Danger zone') }
 	];
 	// Each section is its own page: /settings/<section>. Without one, wide
 	// screens show the first section and narrow screens the section list.
@@ -814,7 +822,7 @@
 			pendingPairing.set(pairing);
 			deviceDialog.set('connect');
 		} else {
-			pairError = "That pairing link isn't valid. Copy it again from the device that already syncs.";
+			pairError = $t("That pairing link isn't valid. Copy it again from the device that already syncs.");
 		}
 		// The link holds the token: keep it out of the address bar and history.
 		goto('/settings/sync', { replaceState: true });
@@ -856,7 +864,7 @@
 			passphrase = '';
 			const result = await sync();
 			if (result.success) encNote = done;
-			else encError = result.error ?? 'Sync failed';
+			else encError = result.error ?? $t('Sync failed');
 		} catch (err) {
 			encError = err instanceof Error ? err.message : String(err);
 		} finally {
@@ -933,10 +941,10 @@
 		const diffHours = Math.floor(diffMs / 3600000);
 		const diffDays = Math.floor(diffMs / 86400000);
 
-		if (diffMins < 1) return 'Just now';
-		if (diffMins < 60) return `${diffMins} minute${diffMins === 1 ? '' : 's'} ago`;
-		if (diffHours < 24) return `${diffHours} hour${diffHours === 1 ? '' : 's'} ago`;
-		if (diffDays < 7) return `${diffDays} day${diffDays === 1 ? '' : 's'} ago`;
+		if (diffMins < 1) return $t('Just now');
+		if (diffMins < 60) return $t.n(diffMins, '{n} minute ago', '{n} minutes ago');
+		if (diffHours < 24) return $t.n(diffHours, '{n} hour ago', '{n} hours ago');
+		if (diffDays < 7) return $t.n(diffDays, '{n} day ago', '{n} days ago');
 
 		return formatDay(date);
 	}
@@ -1023,7 +1031,7 @@
 			importFileContent = null;
 			importAnalysis = null;
 		} else {
-			importError = result.error || 'Import failed';
+			importError = result.error || $t('Import failed');
 		}
 	}
 
@@ -1042,7 +1050,7 @@
 	// vault, never into a linked folder.
 	function importsBlocked(): boolean {
 		if ($currentVault?.kind !== 'linked') return false;
-		showNotice(`Imports go into Kurumi vaults. Switch from “${$currentVault.name}” to a Kurumi vault first.`);
+		showNotice($t('Imports go into Kurumi vaults. Switch from “{name}” to a Kurumi vault first.', { name: $currentVault.name }));
 		return true;
 	}
 
@@ -1175,7 +1183,7 @@
 		{:else}
 			<p class="flex items-start gap-1.5 text-xs text-[var(--color-danger)]" role="alert">
 				<AlertTriangle class="mt-px h-3.5 w-3.5 shrink-0" />
-				<span>{result.error || 'Connection failed'}</span>
+				<span>{result.error || $t('Connection failed')}</span>
 			</p>
 		{/if}
 	{/if}
@@ -1184,23 +1192,23 @@
 {#snippet modelStatusLine(status: ModelStatus, onDownload: () => void)}
 	<div class="mt-2 flex flex-wrap items-center gap-2">
 		{#if status.state === 'ready'}
-			<span class="k-badge k-badge-success">Ready</span>
+			<span class="k-badge k-badge-success">{$t('Ready')}</span>
 		{:else if status.state === 'loading'}
 			<span class="k-badge k-badge-accent">
 				{@render spinner()}
-				Downloading {Math.round(status.progress)}%
+				{$t('Downloading {n}%', { n: Math.round(status.progress) })}
 			</span>
 			<span class="text-xs text-[var(--color-text-faint)]">{status.phase}</span>
 		{:else if status.state === 'error'}
-			<span class="k-badge k-badge-danger">Error</span>
+			<span class="k-badge k-badge-danger">{$t('Error')}</span>
 			<span class="min-w-0 text-xs text-[var(--color-danger)]">{status.error}</span>
 		{:else}
-			<span class="k-badge">Not downloaded</span>
+			<span class="k-badge">{$t('Not downloaded')}</span>
 		{/if}
 		{#if status.state !== 'loading' && status.state !== 'ready'}
 			<button type="button" onclick={onDownload} class="k-btn k-btn-sm">
 				<Download class="h-3.5 w-3.5" />
-				Download now
+				{$t('Download now')}
 			</button>
 		{/if}
 	</div>
@@ -1210,7 +1218,7 @@
 	{#if result}
 		{#if result.success}
 			<p class="mt-2 flex items-start gap-1.5 text-xs text-[var(--color-text-muted)]" role="status">
-				<span class="k-badge k-badge-success shrink-0"><Check class="h-3 w-3" />Done</span>
+				<span class="k-badge k-badge-success shrink-0"><Check class="h-3 w-3" />{$t('Done')}</span>
 				<span class="pt-0.5">{okText}{#if detail} · {detail}{/if}</span>
 			</p>
 		{:else if result.error}
@@ -1223,7 +1231,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{section ? `${navSections.find((n) => n.id === section)?.label} · Settings` : 'Settings'} - Kurumi</title>
+	<title>{section ? $t('{section} · Settings', { section: $t(navSections.find((n) => n.id === section)?.label ?? '') }) : $t('Settings')} - Kurumi</title>
 </svelte:head>
 
 <div class="h-full overflow-y-auto overscroll-contain" bind:this={scrollEl}>
@@ -1231,11 +1239,11 @@
 		<div class="settings-layout" class:show-index={!section}>
 			{#if section}
 				<!-- The page's heading for screen readers; the section's own title is its h2. -->
-				<h1 class="sr-only">Settings</h1>
+				<h1 class="sr-only">{$t('Settings')}</h1>
 			{/if}
 			<!-- Section nav: a sidebar on wide screens, the index page on narrow ones -->
-			<nav class="settings-nav" aria-label="Settings sections">
-				<h1 class="settings-index-title">Settings</h1>
+			<nav class="settings-nav" aria-label={$t('Settings sections')}>
+				<h1 class="settings-index-title">{$t('Settings')}</h1>
 				{#each navSections as s (s.id)}
 					<a
 						href="/settings/{s.id}"
@@ -1244,46 +1252,47 @@
 						class:desktop-only={'desktopOnly' in s}
 						aria-current={current === s.id ? 'page' : undefined}
 					>
-						{s.label}
+						{$t(s.label)}
 						<ChevronRight class="settings-nav-chevron h-4 w-4" />
 					</a>
 				{/each}
 			</nav>
 
 			<div class="settings-content min-w-0 flex-1">
-				<a href="/settings" class="settings-back"><ChevronLeft class="h-4 w-4" />Settings</a>
+				<a href="/settings" class="settings-back"><ChevronLeft class="h-4 w-4" />{$t('Settings')}</a>
 
 				<!-- Appearance -->
 				{#if current === 'appearance'}
 				<section id="appearance" class="set-section" aria-labelledby="appearance-title">
-					<h2 id="appearance-title" class="set-section-title">Appearance</h2>
-					<p class="set-section-desc">Theme and editor typography. Changes apply instantly.</p>
+					<h2 id="appearance-title" class="set-section-title">{$t('Appearance')}</h2>
+					<p class="set-section-desc">{$t('Theme and editor typography. Changes apply instantly.')}</p>
 					<div class="set-rows">
+						<LanguageSetting />
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label" id="theme-label">Theme</div>
-								<p class="set-row-help">Follow the system or pick a fixed color scheme.</p>
+								<div class="set-row-label" id="theme-label">{$t('Theme')}</div>
+								<p class="set-row-help">{$t('Follow the system or pick a fixed color scheme.')}</p>
 							</div>
 							<div class="k-segmented" role="group" aria-labelledby="theme-label">
 								<button aria-pressed={theme === 'system'} onclick={() => setTheme('system')} class="inline-flex items-center gap-1.5">
 									<Monitor class="h-3.5 w-3.5" />
-									System
+									{$t('System')}
 								</button>
 								<button aria-pressed={theme === 'light'} onclick={() => setTheme('light')} class="inline-flex items-center gap-1.5">
 									<Sun class="h-3.5 w-3.5" />
-									Light
+									{$t('Light')}
 								</button>
 								<button aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')} class="inline-flex items-center gap-1.5">
 									<Moon class="h-3.5 w-3.5" />
-									Dark
+									{$t('Dark')}
 								</button>
 							</div>
 						</div>
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label" id="palette-label">Color theme</div>
-								<p class="set-row-help">Background and text colors, each with a light and a dark version. On this device.</p>
+								<div class="set-row-label" id="palette-label">{$t('Color theme')}</div>
+								<p class="set-row-help">{$t('Background and text colors, each with a light and a dark version. On this device.')}</p>
 							</div>
 							<div class="palette-options" role="radiogroup" aria-labelledby="palette-label">
 								{#each PALETTES as option (option.id)}
@@ -1295,8 +1304,8 @@
 										style="--p-light-bg: {option.light[0]}; --p-light-text: {option.light[1]}; --p-light-ref: {option.light[2]}; --p-dark-bg: {option.dark[0]}; --p-dark-text: {option.dark[1]}; --p-dark-ref: {option.dark[2]}"
 										onclick={() => setPalette(option.id)}
 									>
-										<span class="palette-preview" aria-hidden="true"><span class="half light">Aa</span><span class="half dark">Aa</span></span>
-										<span class="palette-name">{option.label}</span>
+										<span class="palette-preview" aria-hidden="true"><span class="half light">{$t('Aa')}</span><span class="half dark">{$t('Aa')}</span></span>
+										<span class="palette-name">{$t(option.label)}</span>
 									</button>
 								{/each}
 							</div>
@@ -1304,8 +1313,8 @@
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label" id="accent-label">Accent color</div>
-								<p class="set-row-help">Buttons, links and the touches of color in notes. The first follows the color theme. On this device.</p>
+								<div class="set-row-label" id="accent-label">{$t('Accent color')}</div>
+								<p class="set-row-help">{$t('Buttons, links and the touches of color in notes. The first follows the color theme. On this device.')}</p>
 							</div>
 							<div class="accent-swatches" role="radiogroup" aria-labelledby="accent-label">
 								{#each ACCENTS as option (option.id)}
@@ -1313,8 +1322,8 @@
 										type="button"
 										role="radio"
 										aria-checked={accent === option.id}
-										aria-label={option.label}
-										title={option.label}
+										aria-label={$t(option.label)}
+										title={$t(option.label)}
 										class="accent-swatch"
 										style="--swatch-light: {option.light}; --swatch-dark: {option.dark}"
 										onclick={() => setAccent(option.id)}
@@ -1325,10 +1334,9 @@
 
 						<div class="set-block">
 							<div>
-								<div class="set-row-label" id="font-label">Editor font</div>
+								<div class="set-row-label" id="font-label">{$t('Editor font')}</div>
 								<p class="set-row-help">
-									The typeface notes are set in: the editor, Read mode, split view. The interface keeps its own.
-									A face is downloaded when you choose it, and kept for offline use.
+									{$t('The typeface notes are set in: the editor, Read mode, split view. The interface keeps its own. A face is downloaded when you choose it, and kept for offline use.')}
 								</p>
 							</div>
 							<!-- Each name is set in its own face: the optional faces are fetched here, when this list is shown, not before. -->
@@ -1343,56 +1351,54 @@
 										onclick={() => setEditorFont(font.id)}
 									>
 										<span class="font-option-name" style="font-family: '{font.family}', sans-serif">{font.name}</span>
-										<span class="font-option-blurb">{font.blurb}</span>
+										<span class="font-option-blurb">{$t(font.blurb)}</span>
 									</button>
 								{/each}
 							</div>
 							<p class="set-row-help">
-								All four are open fonts under the SIL Open Font License:
+								{$t('All four are open fonts under the SIL Open Font License:')}
 								<a href="/fonts/licenses/iA-Writer-Quattro-LICENSE.md" target="_blank" rel="noopener">iA Writer Quattro</a>,
 								<a href="/fonts/licenses/Geist-OFL.txt" target="_blank" rel="noopener">Geist</a>,
 								<a href="/fonts/licenses/Newsreader-OFL.txt" target="_blank" rel="noopener">Newsreader</a>,
 								<a href="/fonts/licenses/AtkinsonHyperlegibleNext-OFL.txt" target="_blank" rel="noopener">Atkinson Hyperlegible Next</a>.
-								Text in a script a face doesn't have is set in your device's own font.
+								{$t("Text in a script a face doesn't have is set in your device's own font.")}
 							</p>
 						</div>
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label" id="size-label">Editor font size</div>
-								<p class="set-row-help">Text size in the editor.</p>
+								<div class="set-row-label" id="size-label">{$t('Editor font size')}</div>
+								<p class="set-row-help">{$t('Text size in the editor.')}</p>
 							</div>
 							<div class="k-segmented" role="group" aria-labelledby="size-label">
-								<button aria-pressed={editorFontSize === 'small'} onclick={() => setEditorFontSize('small')}>Small</button>
-								<button aria-pressed={editorFontSize === 'medium'} onclick={() => setEditorFontSize('medium')}>Medium</button>
-								<button aria-pressed={editorFontSize === 'large'} onclick={() => setEditorFontSize('large')}>Large</button>
+								<button aria-pressed={editorFontSize === 'small'} onclick={() => setEditorFontSize('small')}>{$t('Small')}</button>
+								<button aria-pressed={editorFontSize === 'medium'} onclick={() => setEditorFontSize('medium')}>{$t('Medium')}</button>
+								<button aria-pressed={editorFontSize === 'large'} onclick={() => setEditorFontSize('large')}>{$t('Large')}</button>
 							</div>
 						</div>
 
 						<div class="set-row desktop-only">
 							<div class="set-row-text">
-								<div class="set-row-label" id="width-label">Content width</div>
-								<p class="set-row-help">How wide notes and pages are: the editor, Read mode, lists and the home page. On this device.</p>
+								<div class="set-row-label" id="width-label">{$t('Content width')}</div>
+								<p class="set-row-help">{$t('How wide notes and pages are: the editor, Read mode, lists and the home page. On this device.')}</p>
 							</div>
 							<div class="k-segmented" role="group" aria-labelledby="width-label">
-								<button aria-pressed={noteWidth === 'narrow'} onclick={() => setNoteWidth('narrow')}>Narrow</button>
-								<button aria-pressed={noteWidth === 'wide'} onclick={() => setNoteWidth('wide')}>Wide</button>
-								<button aria-pressed={noteWidth === 'full'} onclick={() => setNoteWidth('full')}>Full</button>
+								<button aria-pressed={noteWidth === 'narrow'} onclick={() => setNoteWidth('narrow')}>{$t('Narrow')}</button>
+								<button aria-pressed={noteWidth === 'wide'} onclick={() => setNoteWidth('wide')}>{$t('Wide')}</button>
+								<button aria-pressed={noteWidth === 'full'} onclick={() => setNoteWidth('full')}>{$t('Full')}</button>
 							</div>
 						</div>
 
 						<details class="set-disclosure">
 							<summary>
-								<span class="flex-1">Advanced</span>
+								<span class="flex-1">{$t('Advanced')}</span>
 								<ChevronDown class="disclosure-chevron h-4 w-4 text-[var(--color-text-faint)]" />
 							</summary>
 								<div class="set-block">
 									<div>
-										<div class="set-row-label" id="css-label">Your own CSS</div>
+										<div class="set-row-label" id="css-label">{$t('Your own CSS')}</div>
 										<p class="set-row-help">
-											Your own CSS, applied as you type, on this device. Override the theme's variables
-											(<code>:root {'{'} --color-bg: #fafafa; {'}'}</code>, <code>--font-editor</code>,
-											<code>--note-width</code>) or style anything. Clear it if something looks wrong.
+											{@html $t.html("Your own CSS, applied as you type, on this device. Override the theme's variables (<code>:root {'{'} --color-bg: #fafafa; {'}'}</code>, <code>--font-editor</code>, <code>--note-width</code>) or style anything. Clear it if something looks wrong.")}
 										</p>
 									</div>
 									<textarea
@@ -1405,10 +1411,10 @@
 										oninput={(e) => setCustomCss(e.currentTarget.value)}
 									></textarea>
 									<div class="flex flex-wrap gap-1.5">
-										<input bind:this={cssFileInput} type="file" accept=".css,text/css" class="hidden" onchange={loadCssFile} aria-label="CSS file" />
-										<button type="button" class="k-btn" onclick={() => cssFileInput?.click()}><Upload class="h-3.5 w-3.5" />Add a .css file</button>
+										<input bind:this={cssFileInput} type="file" accept=".css,text/css" class="hidden" onchange={loadCssFile} aria-label={$t('CSS file')} />
+										<button type="button" class="k-btn" onclick={() => cssFileInput?.click()}><Upload class="h-3.5 w-3.5" />{$t('Add a .css file')}</button>
 										{#if customCss.trim()}
-											<button type="button" class="k-btn" onclick={() => setCustomCss('')}><X class="h-3.5 w-3.5" />Clear</button>
+											<button type="button" class="k-btn" onclick={() => setCustomCss('')}><X class="h-3.5 w-3.5" />{$t('Clear')}</button>
 										{/if}
 									</div>
 								</div>
@@ -1420,21 +1426,20 @@
 				<!-- Profile -->
 				{#if current === 'profile'}
 				<section id="profile" class="set-section" aria-labelledby="profile-title">
-					<h2 id="profile-title" class="set-section-title">Profile</h2>
-					<p class="set-section-desc">How Kurumi recognizes you. Saved on this device.</p>
+					<h2 id="profile-title" class="set-section-title">{$t('Profile')}</h2>
+					<p class="set-section-desc">{$t('How Kurumi recognizes you. Saved on this device.')}</p>
 					<div class="set-rows">
 						<div class="set-row">
 							<div class="set-row-text">
-								<label class="set-row-label" for="my-names">Your name</label>
+								<label class="set-row-label" for="my-names">{$t('Your name')}</label>
 								<p class="set-row-help">
-									To-dos assigned to anyone else show under To-dos → Waiting for. Add each name
-									meetings might use for you, separated by commas. "Me" and "I" always count.
+									{$t('To-dos assigned to anyone else show under To-dos → Waiting for. Add each name meetings might use for you, separated by commas. "Me" and "I" always count.')}
 								</p>
 							</div>
 							<input
 								id="my-names"
 								class="k-input sm:!w-64"
-								placeholder="e.g. Alex, Alex Kim"
+								placeholder={$t('e.g. Alex, Alex Kim')}
 								value={$myNames.join(', ')}
 								onchange={(e) =>
 									myNames.set(
@@ -1447,11 +1452,9 @@
 						</div>
 						<label class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Checkboxes in notes are to-dos</div>
+								<div class="set-row-label">{$t('Checkboxes in notes are to-dos')}</div>
 								<p class="set-row-help">
-									Every <code>- [ ]</code> line in a note shows on To-dos and stays in step with it:
-									tick either one. A <code>//date</code> on the line is its due date, an
-									<code>@Name</code> at the end who it's for.
+									{@html $t.html("Every <code>- [ ]</code> line in a note shows on To-dos and stays in step with it: tick either one. A <code>//date</code> on the line is its due date, an <code>@Name</code> at the end who it's for.")}
 								</p>
 							</div>
 							<input
@@ -1472,31 +1475,28 @@
 				{#if current === 'sync'}
 				<section id="sync" class="set-section" aria-labelledby="sync-title">
 					<h2 id="sync-title" class="set-section-title">
-						Sync
+						{$t('Sync')}
 						{#if isSyncConfigured()}
-							<span class="k-badge k-badge-success">Configured</span>
+							<span class="k-badge k-badge-success">{$t('Configured')}</span>
 						{/if}
 					</h2>
 					<p class="set-section-desc">
-						Use Kurumi on your phone and your other computers. Your notes go to storage you own,
-						and every device you connect keeps the same notes.
+						{$t('Use Kurumi on your phone and your other computers. Your notes go to storage you own, and every device you connect keeps the same notes.')}
 					</p>
 					{#if $currentVault?.kind === 'linked'}
 						<p class="set-section-desc">
-							Linked folders aren't synced by Kurumi: “{$currentVault.name}” is read from its folder on this computer. Sync continues for your Kurumi vaults.
+							{$t("Linked folders aren't synced by Kurumi: “{name}” is read from its folder on this computer. Sync continues for your Kurumi vaults.", { name: $currentVault.name })}
 						</p>
 					{/if}
 					<div class="set-rows">
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Devices</div>
+								<div class="set-row-label">{$t('Devices')}</div>
 								<p class="set-row-help">
 									{#if canAddDevice}
-										Use Kurumi on your phone or another computer: it scans a code from this device and
-										is set up in one step.
+										{$t('Use Kurumi on your phone or another computer: it scans a code from this device and is set up in one step.')}
 									{:else}
-										Already use Kurumi somewhere else? Scan the code that device shows under
-										<em>Add a device</em>, and this one is set up in one step.
+										{@html $t.html('Already use Kurumi somewhere else? Scan the code that device shows under <em>Add a device</em>, and this one is set up in one step.')}
 									{/if}
 								</p>
 								{#if pairError}
@@ -1507,28 +1507,29 @@
 								{#if canAddDevice}
 									<button class="k-btn k-btn-primary" onclick={() => deviceDialog.set('add')}>
 										<Smartphone class="h-4 w-4" />
-										Add a device
+										{$t('Add a device')}
 									</button>
 								{/if}
 								<button class="k-btn {canAddDevice ? '' : 'k-btn-primary'}" onclick={() => deviceDialog.set('connect')}>
-									Connect to another device
+									{$t('Connect to another device')}
 								</button>
 							</div>
 						</div>
 
+						<DeviceList />
+
 						{#if syncMethod === null || syncMethod === 'r2'}
 								<div class="set-block">
 									<div>
-										<div class="set-row-label">Use Kurumi on another device</div>
+										<div class="set-row-label">{$t('Use Kurumi on another device')}</div>
 										<p class="set-row-help">
-											The recommended way: your own sync server, on a free Cloudflare account. No
-											command line, and only you can reach it.
+											{$t('The recommended way: your own sync server, on a free Cloudflare account. No command line, and only you can reach it.')}
 										</p>
 										{#if !r2Configured}
 											<ol class="sync-steps">
-												<li>Set up the server with the button below. Sign in to Cloudflare, or make a free account, and keep the names it suggests.</li>
-												<li>At the end, open the server's address and click <em>Connect Kurumi</em>. This device is then connected.</li>
-												<li>On your other devices, open Kurumi, choose <em>Connect to another device</em> and scan the code this device shows under <em>Add a device</em>.</li>
+												<li>{$t('Set up the server with the button below. Sign in to Cloudflare, or make a free account, and keep the names it suggests.')}</li>
+												<li>{@html $t.html("At the end, open the server's address and click <em>Connect Kurumi</em>. This device is then connected.")}</li>
+												<li>{@html $t.html('On your other devices, open Kurumi, choose <em>Connect to another device</em> and scan the code this device shows under <em>Add a device</em>.')}</li>
 											</ol>
 										{/if}
 									</div>
@@ -1541,7 +1542,7 @@
 												rel="noopener noreferrer"
 											>
 												<Cloud class="h-4 w-4" />
-												Set up on Cloudflare
+												{$t('Set up on Cloudflare')}
 											</a>
 											<a
 												class="k-btn k-btn-ghost"
@@ -1550,33 +1551,33 @@
 												rel="noopener noreferrer"
 											>
 												<HardDrive class="h-4 w-4" />
-												Or run it on your own machine
+												{$t('Or run it on your own machine')}
 											</a>
 										</div>
 									{/if}
 									<details class="set-disclosure set-disclosure-inline">
 										<summary>
-											<span class="flex-1">Enter a server address and token by hand</span>
+											<span class="flex-1">{$t('Enter a server address and token by hand')}</span>
 											<ChevronDown class="disclosure-chevron h-4 w-4 text-[var(--color-text-faint)]" />
 										</summary>
 										<div class="grid gap-3 pb-3">
 											<div>
-												<label for="syncUrl" class="k-label">Worker URL</label>
+												<label for="syncUrl" class="k-label">{$t('Worker URL')}</label>
 												<input id="syncUrl" type="url" bind:value={syncUrl} placeholder="https://kurumi-sync.your-domain.workers.dev/sync" class="k-input" />
 											</div>
 											<div>
-												<label for="syncToken" class="k-label">Sync token</label>
-												<input id="syncToken" type="password" bind:value={syncToken} placeholder="Your sync authentication token" class="k-input" />
+												<label for="syncToken" class="k-label">{$t('Sync token')}</label>
+												<input id="syncToken" type="password" bind:value={syncToken} placeholder={$t('Your sync authentication token')} class="k-input" />
 											</div>
 											<div class="set-actions">
 												<button onclick={saveSyncSettings} class="k-btn k-btn-primary">
-													{#if showSaved}<Check class="h-4 w-4" />Saved{:else}Save{/if}
+													{#if showSaved}<Check class="h-4 w-4" />{$t('Saved')}{:else}{$t('Save')}{/if}
 												</button>
 												<button onclick={handleTestConnection} disabled={isTesting || !syncUrl || !syncToken} class="k-btn">
 													{#if isTesting}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
-													Test connection
+													{$t('Test connection')}
 												</button>
-												{@render testResultLine(testResult, 'Connected')}
+												{@render testResultLine(testResult, $t('Connected'))}
 											</div>
 										</div>
 									</details>
@@ -1586,26 +1587,26 @@
 									<div class="set-row">
 										<div class="set-row-text">
 											<div class="set-row-label flex flex-wrap items-center gap-2">
-												Status
+												{$t('Status')}
 												{#if $syncState.status === 'syncing'}
-													<span class="k-badge k-badge-accent">{@render spinner()}Syncing…</span>
+													<span class="k-badge k-badge-accent">{@render spinner()}{$t('Syncing…')}</span>
 												{:else if $syncState.status === 'success'}
-													<span class="k-badge k-badge-success">Synced</span>
+													<span class="k-badge k-badge-success">{$t('Synced')}</span>
 												{:else if $syncState.status === 'error'}
-													<span class="k-badge k-badge-danger">Error</span>
+													<span class="k-badge k-badge-danger">{$t('Error')}</span>
 												{:else}
-													<span class="k-badge">Ready</span>
+													<span class="k-badge">{$t('Ready')}</span>
 												{/if}
 											</div>
 											{#if $syncState.status === 'error'}
-												<p class="set-row-help !text-[var(--color-danger)]">{$syncState.error || 'Sync failed'}</p>
+												<p class="set-row-help !text-[var(--color-danger)]">{$syncState.error ? $t($syncState.error) : $t('Sync failed')}</p>
 											{:else if $syncState.lastSyncedAt}
-												<p class="set-row-help">Last synced {formatTimestamp($syncState.lastSyncedAt).toLowerCase()}</p>
+												<p class="set-row-help">{$t('Last synced {when}', { when: formatTimestamp($syncState.lastSyncedAt).toLowerCase() })}</p>
 											{/if}
 										</div>
 										<button onclick={handleSync} disabled={$syncState.status === 'syncing'} class="k-btn">
 											<RefreshCw class="h-4 w-4 {$syncState.status === 'syncing' ? 'animate-spin' : ''}" />
-											Sync now
+											{$t('Sync now')}
 										</button>
 									</div>
 								{/if}
@@ -1616,21 +1617,21 @@
 						<details class="set-disclosure" bind:open={showOtherSync}>
 							<summary>
 								<span class="flex-1">
-									Other ways to sync
-									<span class="block text-xs font-normal text-[var(--color-text-muted)]">Git, S3, WebDAV, Azure, a folder on this computer, and extra copies</span>
+									{$t('Other ways to sync')}
+									<span class="block text-xs font-normal text-[var(--color-text-muted)]">{$t('Git, S3, WebDAV, Azure, a folder on this computer, and extra copies')}</span>
 								</span>
 								<ChevronDown class="disclosure-chevron h-4 w-4 text-[var(--color-text-faint)]" />
 							</summary>
 							<div class="set-rows pb-2">
 								<div class="set-row">
 									<div class="set-row-text">
-										<div class="set-row-label" id="sync-method-label">Sync with</div>
-										<p class="set-row-help">Where your notes are kept between devices. Each sync sends this device's changes there and brings the others' back.</p>
+										<div class="set-row-label" id="sync-method-label">{$t('Sync with')}</div>
+										<p class="set-row-help">{$t("Where your notes are kept between devices. Each sync sends this device's changes there and brings the others' back.")}</p>
 									</div>
 									<div class="k-segmented flex-wrap" role="group" aria-labelledby="sync-method-label">
 										{#each Object.entries(SYNC_METHOD_LABELS) as [id, label] (id)}
 											<button aria-pressed={(syncMethod ?? 'r2') === id} onclick={() => handleSyncMethodChange(id as SyncMethod)}>
-												{label}
+												{$t(label)}
 											</button>
 										{/each}
 									</div>
@@ -1638,17 +1639,16 @@
 
 								<div class="set-row">
 									<div class="set-row-text">
-										<div class="set-row-label" id="mirror-label">Also copy to</div>
+										<div class="set-row-label" id="mirror-label">{$t('Also copy to')}</div>
 										<p class="set-row-help">
-											After each sync, the same notes are copied here as well, as a backup. Kurumi only
-											writes these copies; it never reads them back.
+											{$t('After each sync, the same notes are copied here as well, as a backup. Kurumi only writes these copies; it never reads them back.')}
 										</p>
 									</div>
 									<div class="k-segmented flex-wrap" role="group" aria-labelledby="mirror-label">
 										{#each ['r2', 's3', 'webdav', 'local-fs', 'azure-blob'] as method (method)}
 											{#if method !== (syncMethod ?? 'r2')}
 												<button onclick={() => toggleMirror(method as SyncMethod)} aria-pressed={mirrorMethods.includes(method as SyncMethod)}>
-													{SYNC_METHOD_LABELS[method as Exclude<SyncMethod, null>]}
+													{$t(SYNC_METHOD_LABELS[method as Exclude<SyncMethod, null>])}
 												</button>
 											{/if}
 										{/each}
@@ -1661,110 +1661,104 @@
 							<!-- WebDAV Configuration -->
 							<div class="set-block">
 								<div>
-									<div class="set-row-label">WebDAV server</div>
+									<div class="set-row-label">{$t('WebDAV server')}</div>
 									<p class="set-row-help">
-										Works with Nextcloud, ownCloud, Synology, and any WebDAV server. CORS must be
-										configured on the server.
+										{$t('Works with Nextcloud, ownCloud, Synology, and any WebDAV server. CORS must be configured on the server.')}
 									</p>
 								</div>
 								<div>
-									<label for="webdavUrl" class="k-label">URL</label>
+									<label for="webdavUrl" class="k-label">{$t('URL')}</label>
 									<input id="webdavUrl" type="text" bind:value={webdavUrl} placeholder="https://cloud.example.com/remote.php/dav/files/user" class="k-input" />
 								</div>
 								<div class="grid gap-3 sm:grid-cols-2">
 									<div>
-										<label for="webdavUser" class="k-label">Username</label>
+										<label for="webdavUser" class="k-label">{$t('Username')}</label>
 										<input id="webdavUser" type="text" bind:value={webdavUsername} placeholder="user" class="k-input" autocomplete="username" />
 									</div>
 									<div>
-										<label for="webdavPass" class="k-label">Password</label>
+										<label for="webdavPass" class="k-label">{$t('Password')}</label>
 										<input id="webdavPass" type="password" bind:value={webdavPassword} placeholder="••••••" class="k-input" autocomplete="current-password" />
 									</div>
 								</div>
 								<div class="set-actions">
 									<button onclick={saveWebDAVSettings} class="k-btn k-btn-primary">
-										{#if showSaved}<Check class="h-4 w-4" />Saved{:else}Save{/if}
+										{#if showSaved}<Check class="h-4 w-4" />{$t('Saved')}{:else}{$t('Save')}{/if}
 									</button>
 									<button onclick={handleWebDAVTest} disabled={webdavTesting} class="k-btn">
 										{#if webdavTesting}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
-										Test connection
+										{$t('Test connection')}
 									</button>
-									{@render testResultLine(webdavTestResult, 'Connected')}
+									{@render testResultLine(webdavTestResult, $t('Connected'))}
 								</div>
 							</div>
 						{:else if syncMethod === 'local-fs'}
 							<!-- Local Filesystem Configuration -->
 							<div class="set-block">
 								<div>
-									<div class="set-row-label">Local folder</div>
+									<div class="set-row-label">{$t('Local folder')}</div>
 									<p class="set-row-help">
-										Sync to a folder on this computer. Put it inside Dropbox, iCloud, OneDrive, or
-										Syncthing: Kurumi writes the files, your cloud client handles the rest.
-										Chrome and Edge only.
+										{$t('Sync to a folder on this computer. Put it inside Dropbox, iCloud, OneDrive, or Syncthing: Kurumi writes the files, your cloud client handles the rest. Chrome and Edge only.')}
 									</p>
 								</div>
 								{#if !localFSAvailable}
 									<p class="flex items-start gap-1.5 text-sm text-[var(--color-danger)]">
 										<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
-										The File System Access API isn't available in this browser. Use Chrome or Edge.
+										{$t("The File System Access API isn't available in this browser. Use Chrome or Edge.")}
 									</p>
 								{:else if localFSConfigured}
 									{#if localFSFolder}
 										<div class="text-sm" data-testid="local-folder">
 											<div>
-												Selected folder:
+												{$t('Selected folder:')}
 												<strong data-testid="local-folder-name">{localFSFolder.name}</strong>
 											</div>
 											{#if localFSFolder.granted}
 												<div class="text-xs text-[var(--color-text-faint)]">
 													{localFSFolder.lastWrittenAt
-														? `Kurumi last wrote here ${formatTimestamp(localFSFolder.lastWrittenAt).toLowerCase()}`
-														: 'Kurumi has not written here yet'}
+														? $t('Kurumi last wrote here {when}', { when: formatTimestamp(localFSFolder.lastWrittenAt).toLowerCase() })
+														: $t('Kurumi has not written here yet')}
 												</div>
 												<div class="text-xs text-[var(--color-text-faint)]" data-testid="local-folder-entries">
 													{localFSFolder.entries.length
-														? `Contains ${localFSFolder.entries.slice(0, 8).join(', ')}${localFSFolder.entries.length > 8 ? ` and ${localFSFolder.entries.length - 8} more` : ''}`
-														: 'Empty'}
+														? localFSFolder.entries.length > 8
+															? $t('Contains {items} and {n} more', { items: localFSFolder.entries.slice(0, 8).join(', '), n: localFSFolder.entries.length - 8 })
+															: $t('Contains {items}', { items: localFSFolder.entries.slice(0, 8).join(', ') })
+														: $t('Empty')}
 												</div>
 											{/if}
 											<div class="text-xs text-[var(--color-text-faint)]">
-												Browsers show Kurumi a folder's name but never where it is, so its full
-												path can't be displayed. The details above tell it apart from another
-												folder with the same name.
+												{$t("Browsers show Kurumi a folder's name but never where it is, so its full path can't be displayed. The details above tell it apart from another folder with the same name.")}
 											</div>
 										</div>
 									{/if}
 									<div class="set-actions">
 										<span class="k-badge {localFSFolder?.granted ? 'k-badge-success' : ''}">
-											{localFSFolder?.granted === false ? 'Needs permission' : 'Connected'}
+											{localFSFolder?.granted === false ? $t('Needs permission') : $t('Connected')}
 										</span>
 										<button onclick={handleLocalFSTest} disabled={localFSTesting} class="k-btn k-btn-sm">
 											{#if localFSTesting}{@render spinner()}{/if}
-											Test
+											{$t('Test')}
 										</button>
-										<button onclick={handleClearFolder} class="k-btn k-btn-sm k-btn-ghost">Change folder</button>
+										<button onclick={handleClearFolder} class="k-btn k-btn-sm k-btn-ghost">{$t('Change folder')}</button>
 									</div>
 									{#if localFSFolder && !localFSFolder.granted}
 										<p class="k-help">
-											The browser needs your permission for this folder again. Press <em>Sync now</em>
-											and allow it.
+											{@html $t.html('The browser needs your permission for this folder again. Press <em>Sync now</em> and allow it.')}
 										</p>
 									{/if}
 									{#if localFSTestResult}
 										<div>
 											{@render testResultLine(
 												localFSTestResult,
-												`Writable${localFSTestResult.folder ? ` · ${localFSTestResult.folder}` : ''}`
+												localFSTestResult.folder ? $t('Writable · {folder}', { folder: localFSTestResult.folder }) : $t('Writable')
 											)}
 										</div>
 									{/if}
 									<label class="flex items-start justify-between gap-4">
 										<span>
-											<span class="set-row-label">Write all vaults</span>
+											<span class="set-row-label">{$t('Write all vaults')}</span>
 											<span class="set-row-help block">
-												Every vault in its own subfolder instead of only the current one at the
-												top level. Use this when the folder is a git repo synced by the
-												<code>kurumi-agent</code>.
+												{@html $t.html('Every vault in its own subfolder instead of only the current one at the top level. Use this when the folder is a git repo synced by the <code>kurumi-agent</code>.')}
 											</span>
 										</span>
 										<input
@@ -1780,28 +1774,22 @@
 									<div class="set-actions">
 										<button onclick={handleSync} disabled={$syncState.status === 'syncing'} class="k-btn k-btn-primary">
 											<RefreshCw class="h-4 w-4 {$syncState.status === 'syncing' ? 'animate-spin' : ''}" />
-											Sync now
+											{$t('Sync now')}
 										</button>
 										{#if $syncState.status === 'error'}
-											<span class="text-xs text-[var(--color-danger)]">{$syncState.error || 'Sync failed'}</span>
+											<span class="text-xs text-[var(--color-danger)]">{$syncState.error ? $t($syncState.error) : $t('Sync failed')}</span>
 										{:else if $syncState.lastSyncedAt}
-											<span class="text-xs text-[var(--color-text-faint)]">Last synced {formatTimestamp($syncState.lastSyncedAt).toLowerCase()}</span>
+											<span class="text-xs text-[var(--color-text-faint)]">{$t('Last synced {when}', { when: formatTimestamp($syncState.lastSyncedAt).toLowerCase() })}</span>
 										{/if}
 									</div>
 									<p class="k-help">
-										Notes are written as readable <code>.md</code> files (mirroring your folders),
-										plus a <code>kurumi-sync.bin</code> used to merge across devices. On the next sync,
-										edits to a note's text are read back, and markdown files and folders you add become
-										notes and folders (Kurumi then renames them to its own file names). Renaming or
-										deleting notes still happens in Kurumi. To back the folder with a GitHub repo
-										without giving the browser any credentials, run the local agent
-										(<code>agent/README.md</code>) on it.
+										{@html $t.html("Notes are written as readable <code>.md</code> files (mirroring your folders), plus a <code>kurumi-sync.bin</code> used to merge across devices. On the next sync, edits to a note's text are read back, and markdown files and folders you add become notes and folders (Kurumi then renames them to its own file names). Renaming or deleting notes still happens in Kurumi. To back the folder with a GitHub repo without giving the browser any credentials, run the local agent (<code>agent/README.md</code>) on it.")}
 									</p>
 								{:else}
 									<div>
 										<button onclick={handlePickFolder} class="k-btn k-btn-primary">
 											<HardDrive class="h-4 w-4" />
-											Pick folder
+											{$t('Pick folder')}
 										</button>
 									</div>
 								{/if}
@@ -1810,89 +1798,87 @@
 							<!-- Azure Blob Configuration -->
 							<div class="set-block">
 								<div>
-									<div class="set-row-label">Azure Blob Storage</div>
+									<div class="set-row-label">{$t('Azure Blob Storage')}</div>
 									<p class="set-row-help">
-										Uses a SAS token. Generate one in the Azure Portal with Read, Write and Create
-										permissions.
+										{$t('Uses a SAS token. Generate one in the Azure Portal with Read, Write and Create permissions.')}
 									</p>
 								</div>
 								<div>
-									<label for="azureUrl" class="k-label">Account URL</label>
+									<label for="azureUrl" class="k-label">{$t('Account URL')}</label>
 									<input id="azureUrl" type="text" bind:value={azureAccountUrl} placeholder="https://myaccount.blob.core.windows.net" class="k-input" />
 								</div>
 								<div>
-									<label for="azureContainer" class="k-label">Container</label>
+									<label for="azureContainer" class="k-label">{$t('Container')}</label>
 									<input id="azureContainer" type="text" bind:value={azureContainer} placeholder="kurumi" class="k-input" />
 								</div>
 								<div>
-									<label for="azureSas" class="k-label">SAS token</label>
+									<label for="azureSas" class="k-label">{$t('SAS token')}</label>
 									<input id="azureSas" type="password" bind:value={azureSasToken} placeholder="?sv=2023-11-03&ss=b&srt=sco&..." class="k-input font-mono !text-xs" />
 								</div>
 								<div class="set-actions">
 									<button onclick={saveAzureBlobSettings} class="k-btn k-btn-primary">
-										{#if showSaved}<Check class="h-4 w-4" />Saved{:else}Save{/if}
+										{#if showSaved}<Check class="h-4 w-4" />{$t('Saved')}{:else}{$t('Save')}{/if}
 									</button>
 									<button onclick={handleAzureTest} disabled={azureTesting} class="k-btn">
 										{#if azureTesting}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
-										Test connection
+										{$t('Test connection')}
 									</button>
-									{@render testResultLine(azureTestResult, 'Connected')}
+									{@render testResultLine(azureTestResult, $t('Connected'))}
 								</div>
 							</div>
 						{:else if syncMethod === 's3'}
 							<!-- S3 Sync Configuration -->
 							<div class="set-block">
 								<div>
-									<div class="set-row-label">S3-compatible storage</div>
+									<div class="set-row-label">{$t('S3-compatible storage')}</div>
 									<p class="set-row-help">
-										AWS S3, MinIO, Backblaze B2, DigitalOcean Spaces, Wasabi, or Cloudflare R2 (S3
-										API). CORS must be configured on the bucket.
+										{$t('AWS S3, MinIO, Backblaze B2, DigitalOcean Spaces, Wasabi, or Cloudflare R2 (S3 API). CORS must be configured on the bucket.')}
 									</p>
 								</div>
 								<div>
-									<label for="s3Endpoint" class="k-label">Endpoint URL</label>
+									<label for="s3Endpoint" class="k-label">{$t('Endpoint URL')}</label>
 									<input id="s3Endpoint" type="text" bind:value={s3Endpoint} placeholder="https://s3.us-east-1.amazonaws.com" class="k-input" />
 								</div>
 								<div class="grid gap-3 sm:grid-cols-2">
 									<div>
-										<label for="s3Bucket" class="k-label">Bucket</label>
+										<label for="s3Bucket" class="k-label">{$t('Bucket')}</label>
 										<input id="s3Bucket" type="text" bind:value={s3Bucket} placeholder="my-kurumi-bucket" class="k-input" />
 									</div>
 									<div>
-										<label for="s3Region" class="k-label">Region</label>
+										<label for="s3Region" class="k-label">{$t('Region')}</label>
 										<input id="s3Region" type="text" bind:value={s3Region} placeholder="us-east-1" class="k-input" />
 									</div>
 								</div>
 								<div>
-									<label for="s3Access" class="k-label">Access key ID</label>
+									<label for="s3Access" class="k-label">{$t('Access key ID')}</label>
 									<input id="s3Access" type="text" bind:value={s3AccessKey} placeholder="AKIAIOSFODNN7EXAMPLE" class="k-input font-mono" />
 								</div>
 								<div>
-									<label for="s3Secret" class="k-label">Secret access key</label>
+									<label for="s3Secret" class="k-label">{$t('Secret access key')}</label>
 									<input id="s3Secret" type="password" bind:value={s3SecretKey} placeholder="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" class="k-input font-mono" />
 								</div>
 								<div class="set-actions">
 									<button onclick={saveS3Settings} class="k-btn k-btn-primary">
-										{#if showSaved}<Check class="h-4 w-4" />Saved{:else}Save{/if}
+										{#if showSaved}<Check class="h-4 w-4" />{$t('Saved')}{:else}{$t('Save')}{/if}
 									</button>
 									<button onclick={handleS3Test} disabled={s3Testing} class="k-btn">
 										{#if s3Testing}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
-										Test connection
+										{$t('Test connection')}
 									</button>
-									{@render testResultLine(s3TestResult, 'Connected')}
+									{@render testResultLine(s3TestResult, $t('Connected'))}
 								</div>
 							</div>
 						{:else if syncMethod === 'git'}
 							<!-- Git Sync Configuration -->
 							<div class="set-block">
 								<div>
-									<div class="set-row-label">Git repository</div>
+									<div class="set-row-label">{$t('Git repository')}</div>
 									<p class="set-row-help">
-										Notes are stored as Markdown files. Works with GitHub, GitLab, and Codeberg.
+										{$t('Notes are stored as Markdown files. Works with GitHub, GitLab, and Codeberg.')}
 									</p>
 								</div>
 								<div>
-									<span class="k-label" id="git-provider-label">Provider</span>
+									<span class="k-label" id="git-provider-label">{$t('Provider')}</span>
 									<div class="k-segmented" role="group" aria-labelledby="git-provider-label">
 										{#each Object.values(GIT_PROVIDERS) as provider}
 											<button aria-pressed={gitProvider === provider.id} onclick={() => (gitProvider = provider.id)}>
@@ -1903,31 +1889,31 @@
 								</div>
 								<div class="grid gap-3 sm:grid-cols-[1fr_10rem]">
 									<div>
-										<label for="gitRepoUrl" class="k-label">Repository URL</label>
+										<label for="gitRepoUrl" class="k-label">{$t('Repository URL')}</label>
 										<input id="gitRepoUrl" type="url" bind:value={gitRepoUrl} placeholder={currentGitProvider.exampleUrl} class="k-input" />
 									</div>
 									<div>
-										<label for="gitBranch" class="k-label">Branch</label>
+										<label for="gitBranch" class="k-label">{$t('Branch')}</label>
 										<input id="gitBranch" type="text" bind:value={gitBranch} placeholder="main" class="k-input" />
 									</div>
 								</div>
 								<div>
-									<label for="gitToken" class="k-label">Personal access token</label>
+									<label for="gitToken" class="k-label">{$t('Personal access token')}</label>
 									<input id="gitToken" type="password" bind:value={gitToken} placeholder="ghp_xxxx..." class="k-input" />
 									<p class="k-help">
-										<a href={currentGitProvider.tokenUrl} target="_blank" rel="noopener" class="text-[var(--color-accent)] hover:underline">Create a token</a>
-										· {currentGitProvider.tokenHelp}
+										<a href={currentGitProvider.tokenUrl} target="_blank" rel="noopener" class="text-[var(--color-accent)] hover:underline">{$t('Create a token')}</a>
+										· {$t(currentGitProvider.tokenHelp)}
 									</p>
 								</div>
 								<div class="set-actions">
 									<button onclick={saveGitSettings} class="k-btn k-btn-primary">
-										{#if showGitSaved}<Check class="h-4 w-4" />Saved{:else}Save{/if}
+										{#if showGitSaved}<Check class="h-4 w-4" />{$t('Saved')}{:else}{$t('Save')}{/if}
 									</button>
 									<button onclick={handleTestGitConnection} disabled={isTestingGit || !gitRepoUrl || !gitToken} class="k-btn">
 										{#if isTestingGit}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
-										Test connection
+										{$t('Test connection')}
 									</button>
-									{@render testResultLine(gitTestResult, 'Connected')}
+									{@render testResultLine(gitTestResult, $t('Connected'))}
 								</div>
 							</div>
 
@@ -1936,36 +1922,36 @@
 								<div class="set-row">
 									<div class="set-row-text">
 										<div class="set-row-label flex flex-wrap items-center gap-2">
-											Status
+											{$t('Status')}
 											{#if gitBusy}
 												<span class="k-badge k-badge-accent">
 													{@render spinner()}
-													{$gitSyncState.status === 'cloning' ? 'Cloning' : $gitSyncState.status === 'pulling' ? 'Pulling' : $gitSyncState.status === 'pushing' ? 'Pushing' : 'Syncing'}…
+													{$gitSyncState.status === 'cloning' ? $t('Cloning…') : $gitSyncState.status === 'pulling' ? $t('Pulling…') : $gitSyncState.status === 'pushing' ? $t('Pushing…') : $t('Syncing…')}
 												</span>
 											{:else if $gitSyncState.status === 'conflict'}
 												<span class="k-badge k-badge-warn">
-													{$gitSyncState.conflicts.length} conflict{$gitSyncState.conflicts.length === 1 ? '' : 's'}
+													{$t.n($gitSyncState.conflicts.length, '{n} conflict', '{n} conflicts')}
 												</span>
 											{:else if $gitSyncState.status === 'success'}
-												<span class="k-badge k-badge-success">Synced</span>
+												<span class="k-badge k-badge-success">{$t('Synced')}</span>
 											{:else if $gitSyncState.status === 'error'}
-												<span class="k-badge k-badge-danger">Error</span>
+												<span class="k-badge k-badge-danger">{$t('Error')}</span>
 											{:else}
-												<span class="k-badge">Ready</span>
+												<span class="k-badge">{$t('Ready')}</span>
 											{/if}
 										</div>
 										{#if $gitSyncState.status === 'error'}
-											<p class="set-row-help !text-[var(--color-danger)]">{$gitSyncState.error || 'Sync failed'}</p>
+											<p class="set-row-help !text-[var(--color-danger)]">{$gitSyncState.error ? $t($gitSyncState.error) : $t('Sync failed')}</p>
 										{:else if $gitSyncState.lastSyncedAt}
-											<p class="set-row-help">Last synced {formatTimestamp($gitSyncState.lastSyncedAt).toLowerCase()}</p>
+											<p class="set-row-help">{$t('Last synced {when}', { when: formatTimestamp($gitSyncState.lastSyncedAt).toLowerCase() })}</p>
 										{/if}
 									</div>
 									{#if $gitSyncState.status === 'conflict'}
-										<button onclick={() => (showConflictModal = true)} class="k-btn k-btn-primary">Resolve conflicts</button>
+										<button onclick={() => (showConflictModal = true)} class="k-btn k-btn-primary">{$t('Resolve conflicts')}</button>
 									{:else}
 										<button onclick={handleSync} disabled={gitBusy} class="k-btn">
 											<RefreshCw class="h-4 w-4 {gitBusy ? 'animate-spin' : ''}" />
-											Sync now
+											{$t('Sync now')}
 										</button>
 									{/if}
 								</div>
@@ -1976,19 +1962,16 @@
 							<div class="set-row">
 								<div class="set-row-text">
 									<div class="set-row-label flex items-center gap-2">
-										End-to-end encryption
-										{#if encOn}<span class="k-badge k-badge-success"><Shield class="h-3 w-3" />On</span>{/if}
+										{$t('End-to-end encryption')}
+										{#if encOn}<span class="k-badge k-badge-success"><Shield class="h-3 w-3" />{$t('On')}</span>{/if}
 									</div>
 									<p class="set-row-help">
 										{#if syncLocked}
-											The synced copy is encrypted. Enter its passphrase to read it on this device.
+											{$t('The synced copy is encrypted. Enter its passphrase to read it on this device.')}
 										{:else if encOn}
-											Notes and files are encrypted on this device before upload; the storage only holds
-											ciphertext. Every device needs the same passphrase.
+											{$t('Notes and files are encrypted on this device before upload; the storage only holds ciphertext. Every device needs the same passphrase.')}
 										{:else}
-											Encrypt notes and files before they leave this device, with a passphrase only your
-											devices know. If the passphrase is lost, the synced copy can't be read (notes on
-											your devices are unaffected). Mirrors to the local folder and git stay readable.
+											{$t("Encrypt notes and files before they leave this device, with a passphrase only your devices know. If the passphrase is lost, the synced copy can't be read (notes on your devices are unaffected). Mirrors to the local folder and git stay readable.")}
 										{/if}
 									</p>
 									{#if !encOn || syncLocked}
@@ -1996,22 +1979,22 @@
 											class="mt-2 flex flex-wrap gap-1.5"
 											onsubmit={(e) => {
 												e.preventDefault();
-												if (syncLocked && encOn) runEncryption(() => unlockSync(passphrase), 'Unlocked. This device can read the synced copy.');
-												else if (syncLocked) runEncryption(() => enableEncryption(passphrase), 'Unlocked and encrypted.');
-												else runEncryption(() => enableEncryption(passphrase), 'Encrypted. Use the same passphrase on your other devices.');
+												if (syncLocked && encOn) runEncryption(() => unlockSync(passphrase), $t('Unlocked. This device can read the synced copy.'));
+												else if (syncLocked) runEncryption(() => enableEncryption(passphrase), $t('Unlocked and encrypted.'));
+												else runEncryption(() => enableEncryption(passphrase), $t('Encrypted. Use the same passphrase on your other devices.'));
 											}}
 										>
 											<input
 												type="password"
 												class="k-input !h-8 sm:!w-64"
 												bind:value={passphrase}
-												placeholder={syncLocked ? 'Passphrase' : 'New passphrase (8+ characters)'}
-												aria-label="Sync passphrase"
+												placeholder={syncLocked ? $t('Passphrase') : $t('New passphrase (8+ characters)')}
+												aria-label={$t('Sync passphrase')}
 												autocomplete="new-password"
 											/>
 											<button class="k-btn k-btn-sm k-btn-primary" disabled={encBusy || passphrase.length < 8}>
 												{#if encBusy}{@render spinner()}{/if}
-												{syncLocked ? 'Unlock' : 'Turn on'}
+												{syncLocked ? $t('Unlock') : $t('Turn on')}
 											</button>
 										</form>
 									{/if}
@@ -2019,7 +2002,7 @@
 									{#if encError}<p class="mt-1.5 text-xs text-[var(--color-danger)]" role="alert">{encError}</p>{/if}
 								</div>
 								{#if encOn && !syncLocked}
-									<button class="k-btn k-btn-sm" disabled={encBusy} onclick={() => runEncryption(disableEncryption, 'Off. The synced copy is readable again.')}>Turn off</button>
+									<button class="k-btn k-btn-sm" disabled={encBusy} onclick={() => runEncryption(disableEncryption, $t('Off. The synced copy is readable again.'))}>{$t('Turn off')}</button>
 								{/if}
 							</div>
 						{/if}
@@ -2031,21 +2014,19 @@
 				{#if current === 'local-ai'}
 				<section id="local-ai" class="set-section" aria-labelledby="local-ai-title">
 					<h2 id="local-ai-title" class="set-section-title">
-						Local AI
+						{$t('Local AI')}
 						{#if $localInferenceSettings.enabled}
-							<span class="k-badge k-badge-success">On</span>
+							<span class="k-badge k-badge-success">{$t('On')}</span>
 						{/if}
 					</h2>
 					<p class="set-section-desc">
-						AI that runs on this device: it turns recordings into text, finds notes by meaning and,
-						if you turn it on, answers your questions. Each model is downloaded once, then works
-						offline. Nothing is sent to a server.
+						{$t('AI that runs on this device: it turns recordings into text, finds notes by meaning and, if you turn it on, answers your questions. Each model is downloaded once, then works offline. Nothing is sent to a server.')}
 					</p>
 					<div class="set-rows">
 						<label class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Use AI on this device</div>
-								<p class="set-row-help">When off, recordings are turned into text by an AI service instead, if you have connected one.</p>
+								<div class="set-row-label">{$t('Use AI on this device')}</div>
+								<p class="set-row-help">{$t('When off, recordings are turned into text by an AI service instead, if you have connected one.')}</p>
 							</div>
 							<input
 								type="checkbox"
@@ -2058,11 +2039,9 @@
 
 						<label class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Suggestions while writing</div>
+								<div class="set-row-label">{$t('Suggestions while writing')}</div>
 								<p class="set-row-help">
-									Underlines other notes' titles you mention without a link (click to link), and points
-									out a note that looks like a duplicate of the one you're writing (with Find notes by
-									meaning on).
+									{$t("Underlines other notes' titles you mention without a link (click to link), and points out a note that looks like a duplicate of the one you're writing (with Find notes by meaning on).")}
 								</p>
 							</div>
 							<input
@@ -2078,8 +2057,8 @@
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<label for="whisper-model" class="set-row-label">Speech to text</label>
-								<p class="set-row-help">Turns voice memos and meetings into text.</p>
+								<label for="whisper-model" class="set-row-label">{$t('Speech to text')}</label>
+								<p class="set-row-help">{$t('Turns voice memos and meetings into text.')}</p>
 								{@render modelStatusLine(whisperStatus, () => preloadPipeline('transcribe', currentWhisperModelId, { dtype: 'fp32' }))}
 							</div>
 							<select
@@ -2096,8 +2075,8 @@
 
 						<label class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Summaries and answers on this device</div>
-								<p class="set-row-help">Titles, summaries, and answers in Ask Kurumi, without an AI service. A larger download (360 MB or more).</p>
+								<div class="set-row-label">{$t('Summaries and answers on this device')}</div>
+								<p class="set-row-help">{$t('Titles, summaries, and answers in Ask Kurumi, without an AI service. A larger download (360 MB or more).')}</p>
 							</div>
 							<input
 								type="checkbox"
@@ -2110,7 +2089,7 @@
 						{#if $localInferenceSettings.textModelEnabled}
 							<div class="set-row set-row-nested">
 								<div class="set-row-text">
-									<label for="text-model" class="set-row-label">Model</label>
+									<label for="text-model" class="set-row-label">{$t('Model')}</label>
 									{@render modelStatusLine(textStatus, () => preloadPipeline('text-generation', currentTextModelId))}
 								</div>
 								<select
@@ -2130,10 +2109,9 @@
 
 						<label class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Find notes by meaning</div>
+								<div class="set-row-label">{$t('Find notes by meaning')}</div>
 								<p class="set-row-help">
-									Search and Ask Kurumi also find notes about the same thing in other words. A small
-									download (about 25 MB).
+									{$t('Search and Ask Kurumi also find notes about the same thing in other words. A small download (about 25 MB).')}
 								</p>
 							</div>
 							<input
@@ -2150,7 +2128,7 @@
 						{#if $localInferenceSettings.embedModelEnabled}
 							<div class="set-row set-row-nested">
 								<div class="set-row-text">
-									<label for="embed-model" class="set-row-label">Model</label>
+									<label for="embed-model" class="set-row-label">{$t('Model')}</label>
 									{@render modelStatusLine(embedStatus, () => preloadPipeline('embed', currentEmbedModelId))}
 								</div>
 								<select
@@ -2172,32 +2150,31 @@
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Use offline</div>
+								<div class="set-row-label">{$t('Use offline')}</div>
 								<p class="set-row-help">
-									Download every model turned on above (and on-device speech), so transcription,
-									search and voice answers work without a connection.
+									{$t('Download every model turned on above (and on-device speech), so transcription, search and voice answers work without a connection.')}
 								</p>
 							</div>
 							{#if allModelsReady}
-								<span class="k-badge k-badge-success"><Check class="h-3 w-3" />All downloaded</span>
+								<span class="k-badge k-badge-success"><Check class="h-3 w-3" />{$t('All downloaded')}</span>
 							{:else}
 								<button type="button" class="k-btn" onclick={downloadAllModels} disabled={modelsLoading}>
 									<Download class="h-3.5 w-3.5" />
-									{modelsLoading ? 'Downloading…' : 'Download all'}
+									{modelsLoading ? $t('Downloading…') : $t('Download all')}
 								</button>
 							{/if}
 						</div>
 
 						<details class="set-disclosure">
 							<summary>
-								<span class="flex-1">Advanced</span>
+								<span class="flex-1">{$t('Advanced')}</span>
 								<ChevronDown class="disclosure-chevron h-4 w-4 text-[var(--color-text-faint)]" />
 							</summary>
 							<div class="set-rows pb-2">
 								<label class="set-row">
 									<div class="set-row-text">
-										<div class="set-row-label">Load the models when Kurumi starts</div>
-										<p class="set-row-help">So recording and search are ready at once, at the cost of a slower start.</p>
+										<div class="set-row-label">{$t('Load the models when Kurumi starts')}</div>
+										<p class="set-row-help">{$t('So recording and search are ready at once, at the cost of a slower start.')}</p>
 									</div>
 									<input
 										type="checkbox"
@@ -2208,8 +2185,8 @@
 								</label>
 								<div class="set-row">
 									<div class="set-row-text">
-										<div class="set-row-label">Downloaded models</div>
-										<p class="set-row-help">Stuck on a broken download? Clear them and download speech to text again.</p>
+										<div class="set-row-label">{$t('Downloaded models')}</div>
+										<p class="set-row-help">{$t('Stuck on a broken download? Clear them and download speech to text again.')}</p>
 									</div>
 									<button
 										type="button"
@@ -2220,10 +2197,10 @@
 										}}
 										class="k-btn"
 									>
-										Clear cache
+										{$t('Clear cache')}
 									</button>
 								</div>
-								<p class="set-row-help">Models run with WebGPU where the browser has it, otherwise WebAssembly.</p>
+								<p class="set-row-help">{$t('Models run with WebGPU where the browser has it, otherwise WebAssembly.')}</p>
 							</div>
 						</details>
 					</div>
@@ -2234,21 +2211,19 @@
 				{#if current === 'ai'}
 				<section id="ai" class="set-section" aria-labelledby="ai-title">
 					<h2 id="ai-title" class="set-section-title">
-						AI assistant
+						{$t('AI assistant')}
 						{#if isAIConfigured()}
-							<span class="k-badge k-badge-success">Configured</span>
+							<span class="k-badge k-badge-success">{$t('Configured')}</span>
 						{/if}
 					</h2>
 					<p class="set-section-desc">
-						Connect an AI service with a key from your own account, for Ask Kurumi and the writing
-						tools (improve, expand, summarize, translate). Prefer to keep everything on this device?
-						Local AI can answer too.
+						{$t('Connect an AI service with a key from your own account, for Ask Kurumi and the writing tools (improve, expand, summarize, translate). Prefer to keep everything on this device? Local AI can answer too.')}
 					</p>
 					<div class="set-rows">
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label" id="ai-provider-label">Service</div>
-								<p class="set-row-help">The AI service Kurumi asks first.</p>
+								<div class="set-row-label" id="ai-provider-label">{$t('Service')}</div>
+								<p class="set-row-help">{$t('The AI service Kurumi asks first.')}</p>
 							</div>
 							<div class="k-segmented" role="group" aria-labelledby="ai-provider-label">
 								<button aria-pressed={aiProvider === 'openai'} onclick={() => handleProviderChange('openai')} class="inline-flex items-center gap-1.5">
@@ -2271,7 +2246,7 @@
 						<div class="set-block">
 							<div class="grid gap-3 sm:grid-cols-2">
 								<div>
-									<label for="aiApiKey" class="k-label">{aiProvider === 'openai' ? 'OpenAI' : 'Anthropic'} API key</label>
+									<label for="aiApiKey" class="k-label">{$t('{provider} API key', { provider: aiProvider === 'openai' ? 'OpenAI' : 'Anthropic' })}</label>
 									{#if aiProvider === 'openai'}
 										<input id="aiApiKey" type="password" bind:value={openaiKey} placeholder="sk-..." class="k-input font-mono" />
 									{:else}
@@ -2279,14 +2254,14 @@
 									{/if}
 									<p class="k-help">
 										{#if aiProvider === 'openai'}
-											Get a key from the <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" class="text-[var(--color-accent)] hover:underline">OpenAI dashboard</a>
+											{@html $t.html('Get a key from the <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" class="text-[var(--color-accent)] hover:underline">OpenAI dashboard</a>')}
 										{:else}
-											Get a key from the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" class="text-[var(--color-accent)] hover:underline">Anthropic console</a>
+											{@html $t.html('Get a key from the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" class="text-[var(--color-accent)] hover:underline">Anthropic console</a>')}
 										{/if}
 									</p>
 								</div>
 								<div>
-									<label for="aiModel" class="k-label">Model</label>
+									<label for="aiModel" class="k-label">{$t('Model')}</label>
 									<select id="aiModel" bind:value={aiModel} class="k-input">
 										{#each availableModels as model}
 											<option value={model.id}>{model.name}</option>
@@ -2296,26 +2271,25 @@
 							</div>
 							<div class="set-actions">
 								<button onclick={handleSaveAISettings} class="k-btn k-btn-primary">
-									{#if showAISaved}<Check class="h-4 w-4" />Saved{:else}Save{/if}
+									{#if showAISaved}<Check class="h-4 w-4" />{$t('Saved')}{:else}{$t('Save')}{/if}
 								</button>
 								<button onclick={handleTestAI} disabled={isTestingAI || !currentApiKey} class="k-btn">
 									{#if isTestingAI}{@render spinner()}{:else}<Sparkles class="h-4 w-4" />{/if}
-									Test connection
+									{$t('Test connection')}
 								</button>
-								{@render testResultLine(aiTestResult, 'Connected')}
+								{@render testResultLine(aiTestResult, $t('Connected'))}
 							</div>
 						</div>
 
 						<details class="set-disclosure">
 							<summary>
-								<span class="flex-1">More services</span>
+								<span class="flex-1">{$t('More services')}</span>
 								<ChevronDown class="disclosure-chevron h-4 w-4 text-[var(--color-text-faint)]" />
 							</summary>
 								<div class="set-block">
 									<div>
 																				<p class="set-row-help">
-											Tried in order when the first one fails or isn't set up. Each needs a key from its
-											own account (an OpenAI-compatible API). Keys save when you leave the field.
+											{$t("Tried in order when the first one fails or isn't set up. Each needs a key from its own account (an OpenAI-compatible API). Keys save when you leave the field.")}
 										</p>
 									</div>
 									<div class="space-y-2">
@@ -2330,12 +2304,12 @@
 														extraProviderKeys[config.apiKeyStorageKey] = (e.target as HTMLInputElement).value;
 													}}
 													onblur={() => saveExtraProviderKey(config.apiKeyStorageKey, extraProviderKeys[config.apiKeyStorageKey] || '')}
-													placeholder={config.id === 'azure-openai' ? 'API key (set endpoint below)' : 'API key'}
+													placeholder={config.id === 'azure-openai' ? $t('API key (set endpoint below)') : $t('API key')}
 													class="k-input !h-8 min-w-0 flex-1 font-mono !text-xs"
 												/>
 												<span class="w-10 shrink-0">
 													{#if extraProviderKeys[config.apiKeyStorageKey]}
-														<span class="k-badge k-badge-success" title="Key set">Set</span>
+														<span class="k-badge k-badge-success" title={$t('Key set')}>{$t('Set')}</span>
 													{/if}
 												</span>
 											</div>
@@ -2351,27 +2325,25 @@
 				{#if current === 'notifications'}
 				<section id="notifications" class="set-section" aria-labelledby="notifications-title">
 					<h2 id="notifications-title" class="set-section-title">
-						Notifications
+						{$t('Notifications')}
 						{#if notifEnabled}
-							<span class="k-badge k-badge-success">On</span>
+							<span class="k-badge k-badge-success">{$t('On')}</span>
 						{/if}
 					</h2>
-					<p class="set-section-desc">Browser alerts when to-dos come due.</p>
+					<p class="set-section-desc">{$t('Browser alerts when to-dos come due.')}</p>
 					<div class="set-rows">
 						{#if !notifSupported}
-							<p class="set-row text-sm text-[var(--color-text-muted)]">Your browser doesn't support notifications.</p>
+							<p class="set-row text-sm text-[var(--color-text-muted)]">{$t("Your browser doesn't support notifications.")}</p>
 						{:else if notifPermission === 'denied'}
 							<p class="set-row text-sm text-[var(--color-text-muted)]">
-								Notifications are blocked by the browser. Re-enable them in your browser's site
-								settings and reload the page.
+								{$t("Notifications are blocked by the browser. Re-enable them in your browser's site settings and reload the page.")}
 							</p>
 						{:else}
 							<div class="set-row">
 								<div class="set-row-text">
-									<div class="set-row-label" id="notif-label">While the app is open</div>
+									<div class="set-row-label" id="notif-label">{$t('While the app is open')}</div>
 									<p class="set-row-help">
-										Checks every minute while a tab is open and notifies you of each due to-do.
-										Clicking a notification opens To-dos.
+										{$t('Checks every minute while a tab is open and notifies you of each due to-do. Clicking a notification opens To-dos.')}
 									</p>
 								</div>
 								<button
@@ -2386,16 +2358,14 @@
 							<div class="set-row">
 								<div class="set-row-text">
 									<div class="set-row-label flex items-center gap-2" id="bg-notif-label">
-										When the app is closed
-										<span class="k-badge">Experimental</span>
+										{$t('When the app is closed')}
+										<span class="k-badge">{$t('Experimental')}</span>
 									</div>
 									<p class="set-row-help">
 										{#if bgNotifSupported}
-											Uses Periodic Background Sync so notifications can fire with no Kurumi tab open.
-											The browser decides the real interval, typically every few hours.
+											{$t('Uses Periodic Background Sync so notifications can fire with no Kurumi tab open. The browser decides the real interval, typically every few hours.')}
 										{:else}
-											Needs Kurumi installed as a PWA in a browser with Periodic Background Sync
-											(currently Chrome or Edge).
+											{$t('Needs Kurumi installed as a PWA in a browser with Periodic Background Sync (currently Chrome or Edge).')}
 										{/if}
 									</p>
 									{#if bgNotifError}
@@ -2419,18 +2389,17 @@
 				<!-- Keyboard shortcuts -->
 				{#if current === 'shortcuts'}
 				<section id="shortcuts" class="set-section" aria-labelledby="shortcuts-title">
-					<h2 id="shortcuts-title" class="set-section-title">Keyboard shortcuts</h2>
+					<h2 id="shortcuts-title" class="set-section-title">{$t('Keyboard shortcuts')}</h2>
 					<p class="set-section-desc">
-						Click Change and press the new keys. Backspace removes a shortcut. Saved on this device.
+						{$t('Click Change and press the new keys. Backspace removes a shortcut. Saved on this device.')}
 					</p>
 					<div class="set-rows">
 						<ShortcutSettings />
 						<div class="set-row desktop-only">
 							<div class="set-row-text">
-								<div class="set-row-label" id="vim-label">Vim keys in the editor</div>
+								<div class="set-row-label" id="vim-label">{$t('Vim keys in the editor')}</div>
 								<p class="set-row-help">
-									For people who know the Vim editor: Normal, Insert and Visual modes, motions, operators, counts,
-									<code>dd</code>, <code>yy</code>, <code>p</code>, <code>u</code>. On this device.
+									{@html $t.html('For people who know the Vim editor: Normal, Insert and Visual modes, motions, operators, counts, <code>dd</code>, <code>yy</code>, <code>p</code>, <code>u</code>. On this device.')}
 								</p>
 							</div>
 							<button
@@ -2448,16 +2417,18 @@
 				<!-- Data -->
 				{#if current === 'data'}
 				<section id="data" class="set-section" aria-labelledby="data-title">
-					<h2 id="data-title" class="set-section-title">Data</h2>
+					<h2 id="data-title" class="set-section-title">{$t('Data')}</h2>
 					<p class="set-section-desc">
-						Back up, export, or bring in notes from other apps.
-						{$vaults.length} {$vaults.length === 1 ? 'vault' : 'vaults'} · {$folders.length} {$folders.length === 1 ? 'folder' : 'folders'} · {$memoryObjects.length} {$memoryObjects.length === 1 ? 'note' : 'notes'}.
+						{$t('Back up, export, or bring in notes from other apps.')}
+						{$t.n($vaults.length, '{n} vault', '{n} vaults')} · {$t.n($folders.length, '{n} folder', '{n} folders')} · {$t.n($memoryObjects.length, '{n} note', '{n} notes')}.
 					</p>
 					<div class="set-rows">
+						<SnapshotSettings />
+
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">JSON backup</div>
-								<p class="set-row-help">A full backup of all vaults, for restoring or moving to another device.</p>
+								<div class="set-row-label">{$t('JSON backup')}</div>
+								<p class="set-row-help">{$t('A full backup of all vaults, for restoring or moving to another device.')}</p>
 								{#if importError && !showImportModal}
 									<p class="mt-2 flex items-start gap-1.5 text-xs text-[var(--color-danger)]" role="alert">
 										<AlertTriangle class="mt-px h-3.5 w-3.5 shrink-0" />
@@ -2467,7 +2438,11 @@
 								{#if importSuccess}
 									{@render importResultLine(
 										{ success: true },
-										`Imported ${importSuccess.vaults} ${importSuccess.vaults === 1 ? 'vault' : 'vaults'}, ${importSuccess.folders} ${importSuccess.folders === 1 ? 'folder' : 'folders'}, ${importSuccess.memoryObjects} ${importSuccess.memoryObjects === 1 ? 'note' : 'notes'}`
+										$t('Imported {vaults}, {folders}, {notes}', {
+											vaults: $t.n(importSuccess.vaults, '{n} vault', '{n} vaults'),
+											folders: $t.n(importSuccess.folders, '{n} folder', '{n} folders'),
+											notes: $t.n(importSuccess.memoryObjects, '{n} note', '{n} notes')
+										})
 									)}
 								{/if}
 							</div>
@@ -2475,30 +2450,29 @@
 								<input type="file" accept=".json,application/json" class="hidden" bind:this={fileInputRef} onchange={handleFileSelect} />
 								<button onclick={triggerFileInput} class="k-btn">
 									<Upload class="h-4 w-4" />
-									Import
+									{$t('Import')}
 								</button>
 								<button onclick={handleExport} class="k-btn">
 									<Download class="h-4 w-4" />
-									Export
+									{$t('Export')}
 								</button>
 							</div>
 						</div>
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label" id="md-export-label">Export as Markdown</div>
+								<div class="set-row-label" id="md-export-label">{$t('Export as Markdown')}</div>
 								<p class="set-row-help">
-									A ZIP of markdown files with the folder structure. All vaults puts each vault in
-									its own top-level folder.
+									{$t('A ZIP of markdown files with the folder structure. All vaults puts each vault in its own top-level folder.')}
 								</p>
 							</div>
 							<div class="flex flex-wrap items-center gap-2">
-								<div class="k-segmented" role="group" aria-label="Export scope">
+								<div class="k-segmented" role="group" aria-label={$t('Export scope')}>
 									<button aria-pressed={markdownExportScope === 'vault'} onclick={() => (markdownExportScope = 'vault')}>
-										This vault
+										{$t('This vault')}
 									</button>
 									<button aria-pressed={markdownExportScope === 'all'} onclick={() => (markdownExportScope = 'all')}>
-										All vaults
+										{$t('All vaults')}
 									</button>
 								</div>
 								<div class="set-actions" role="group" aria-labelledby="md-export-label">
@@ -2522,101 +2496,102 @@
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Import a markdown folder</div>
+								<div class="set-row-label">{$t('Import a markdown folder')}</div>
 								<p class="set-row-help">
-									Any folder of <code>.md</code> files: Obsidian, Logseq, Bear, Notion export, or Foam.
-									Subfolders become nested folders.
+									{@html $t.html('Any folder of <code>.md</code> files: Obsidian, Logseq, Bear, Notion export, or Foam. Subfolders become nested folders.')}
 								</p>
 								{#if obsidianImportResult}
 									{@render importResultLine(
 										obsidianImportResult,
-										`Imported ${obsidianImportResult.foldersCreated} ${obsidianImportResult.foldersCreated === 1 ? 'folder' : 'folders'} and ${obsidianImportResult.notesCreated} ${obsidianImportResult.notesCreated === 1 ? 'note' : 'notes'}`,
-										obsidianImportResult.skipped.length > 0 ? `skipped ${obsidianImportResult.skipped.length} items (hidden files, non-markdown, etc.)` : undefined
+										$t('Imported {folders} and {notes}', {
+											folders: $t.n(obsidianImportResult.foldersCreated, '{n} folder', '{n} folders'),
+											notes: $t.n(obsidianImportResult.notesCreated, '{n} note', '{n} notes')
+										}),
+										obsidianImportResult.skipped.length > 0 ? $t('skipped {n} items (hidden files, non-markdown, etc.)', { n: obsidianImportResult.skipped.length }) : undefined
 									)}
 								{/if}
 							</div>
 							<button onclick={handleObsidianImport} disabled={isImportingObsidian} class="k-btn">
-								{#if isImportingObsidian}{@render spinner()}Importing…{:else}<Upload class="h-4 w-4" />Select folder{/if}
+								{#if isImportingObsidian}{@render spinner()}{$t('Importing…')}{:else}<Upload class="h-4 w-4" />{$t('Select folder')}{/if}
 							</button>
 						</div>
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Import from Roam Research</div>
+								<div class="set-row-label">{$t('Import from Roam Research')}</div>
 								<p class="set-row-help">
-									A Roam JSON export. Each page becomes a note with its outline as nested bullets;
-									<code>{'{{TODO}}'}</code>/<code>{'{{DONE}}'}</code> become checklist items.
+									{@html $t.html('A Roam JSON export. Each page becomes a note with its outline as nested bullets; <code>{{TODO}}</code>/<code>{{DONE}}</code> become checklist items.')}
 								</p>
 								{#if roamImportResult}
 									{@render importResultLine(
 										roamImportResult,
-										`Imported ${roamImportResult.pagesCreated} ${roamImportResult.pagesCreated === 1 ? 'page' : 'pages'} (${roamImportResult.blockCount} blocks)`,
-										roamImportResult.skipped.length > 0 ? `skipped ${roamImportResult.skipped.length} items` : undefined
+										$t('Imported {pages} ({blocks} blocks)', { pages: $t.n(roamImportResult.pagesCreated, '{n} page', '{n} pages'), blocks: roamImportResult.blockCount }),
+										roamImportResult.skipped.length > 0 ? $t('skipped {n} items', { n: roamImportResult.skipped.length }) : undefined
 									)}
 								{/if}
 							</div>
 							<input bind:this={roamFileInputRef} type="file" accept=".json,application/json" onchange={handleRoamFileSelect} class="hidden" />
 							<button onclick={triggerRoamImport} disabled={isImportingRoam} class="k-btn">
-								{#if isImportingRoam}{@render spinner()}Importing…{:else}<Upload class="h-4 w-4" />Select file{/if}
+								{#if isImportingRoam}{@render spinner()}{$t('Importing…')}{:else}<Upload class="h-4 w-4" />{$t('Select file')}{/if}
 							</button>
 						</div>
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Import from Notion</div>
+								<div class="set-row-label">{$t('Import from Notion')}</div>
 								<p class="set-row-help">
-									In Notion: Settings → Export all workspace content (or a page's ⋯ → Export), format
-									<strong>Markdown &amp; CSV</strong>, with subpages. Pick the downloaded <code>.zip</code>.
-									Pages keep their nesting as folders, links become [[wikilinks]], images and files come along,
-									and databases become Kurumi databases with their properties.
+									{@html $t.html("In Notion: Settings → Export all workspace content (or a page's ⋯ → Export), format <strong>Markdown &amp; CSV</strong>, with subpages. Pick the downloaded <code>.zip</code>. Pages keep their nesting as folders, links become [[wikilinks]], images and files come along, and databases become Kurumi databases with their properties.")}
 								</p>
 								{#if notionImportResult}
 									{@render importResultLine(
 										notionImportResult,
-										`Imported ${notionImportResult.notesCreated} page${notionImportResult.notesCreated === 1 ? '' : 's'}${notionImportResult.databasesCreated ? `, ${notionImportResult.databasesCreated} database${notionImportResult.databasesCreated === 1 ? '' : 's'}` : ''}${notionImportResult.filesStored ? ` and ${notionImportResult.filesStored} file${notionImportResult.filesStored === 1 ? '' : 's'}` : ''}`
+										$t('Imported {pages}{databases}{files}', {
+											pages: $t.n(notionImportResult.notesCreated, '{n} page', '{n} pages'),
+											databases: notionImportResult.databasesCreated ? $t(', {databases}', { databases: $t.n(notionImportResult.databasesCreated, '{n} database', '{n} databases') }) : '',
+											files: notionImportResult.filesStored ? $t(' and {files}', { files: $t.n(notionImportResult.filesStored, '{n} file', '{n} files') }) : ''
+										})
 									)}
 								{/if}
 							</div>
-							<input bind:this={notionFileInputRef} type="file" accept=".zip,application/zip" onchange={handleNotionFileSelect} class="hidden" aria-label="Notion export" />
+							<input bind:this={notionFileInputRef} type="file" accept=".zip,application/zip" onchange={handleNotionFileSelect} class="hidden" aria-label={$t('Notion export')} />
 							<button onclick={() => notionFileInputRef?.click()} disabled={isImportingNotion} class="k-btn">
-								{#if isImportingNotion}{@render spinner()}Importing…{:else}<Upload class="h-4 w-4" />Select file{/if}
+								{#if isImportingNotion}{@render spinner()}{$t('Importing…')}{:else}<Upload class="h-4 w-4" />{$t('Select file')}{/if}
 							</button>
 						</div>
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Import from Evernote</div>
-								<p class="set-row-help">An <code>.enex</code> export. Notes become markdown with tags kept as #hashtags.</p>
+								<div class="set-row-label">{$t('Import from Evernote')}</div>
+								<p class="set-row-help">{@html $t.html('An <code>.enex</code> export. Notes become markdown with tags kept as #hashtags.')}</p>
 								{#if evernoteImportResult}
 									{@render importResultLine(
 										evernoteImportResult,
-										`Imported ${evernoteImportResult.notesCreated} note${evernoteImportResult.notesCreated === 1 ? '' : 's'}`
+										$t.n(evernoteImportResult.notesCreated, 'Imported {n} note', 'Imported {n} notes')
 									)}
 								{/if}
 							</div>
 							<input bind:this={evernoteFileInputRef} type="file" accept=".enex,application/xml,text/xml" onchange={handleEvernoteFileSelect} class="hidden" />
 							<button onclick={triggerEvernoteImport} disabled={isImportingEvernote} class="k-btn">
-								{#if isImportingEvernote}{@render spinner()}Importing…{:else}<Upload class="h-4 w-4" />Select file{/if}
+								{#if isImportingEvernote}{@render spinner()}{$t('Importing…')}{:else}<Upload class="h-4 w-4" />{$t('Select file')}{/if}
 							</button>
 						</div>
 
 						<div class="set-row desktop-only">
 							<div class="set-row-text">
-								<div class="set-row-label">Web clipper</div>
+								<div class="set-row-label">{$t('Web clipper')}</div>
 								<p class="set-row-help">
-									Drag the button to your bookmarks bar. Click it on any page to save its title, URL
-									and selected text as a new note.
+									{$t('Drag the button to your bookmarks bar. Click it on any page to save its title, URL and selected text as a new note.')}
 								</p>
 							</div>
 							{#if bookmarkletUrl}
 								<a
 									href={bookmarkletUrl}
 									class="k-btn cursor-grab no-underline"
-									title="Drag to your bookmarks bar"
-									onclick={(e) => { e.preventDefault(); alert('Drag this link to your bookmarks bar — don\'t click it here!'); }}
+									title={$t('Drag to your bookmarks bar')}
+									onclick={(e) => { e.preventDefault(); alert($t("Drag this link to your bookmarks bar — don't click it here!")); }}
 								>
 									<BookOpen class="h-4 w-4" />
-									Clip to Kurumi
+									{$t('Clip to Kurumi')}
 								</a>
 							{/if}
 						</div>
@@ -2631,17 +2606,16 @@
 
 				{#if current === 'labs'}
 				<section id="labs" class="set-section" aria-labelledby="labs-title">
-					<h2 id="labs-title" class="set-section-title">Labs</h2>
+					<h2 id="labs-title" class="set-section-title">{$t('Labs')}</h2>
 					<p class="set-section-desc">
-						Features that work but are still rough. They're hidden by default to keep the app calm.
+						{$t("Features that work but are still rough. They're hidden by default to keep the app calm.")}
 					</p>
 					<div class="set-rows">
 						<label class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Show Labs features</div>
+								<div class="set-row-label">{$t('Show Labs features')}</div>
 								<p class="set-row-help">
-									Adds a Labs section to the sidebar and command palette:
-									{LAB_PAGES.map((p) => p.label).join(', ')}.
+									{$t('Adds a Labs section to the sidebar and command palette: {pages}.', { pages: LAB_PAGES.map((p) => $t(p.label)).join(', ') })}
 								</p>
 							</div>
 							<input type="checkbox" class="k-switch" bind:checked={$labsEnabled} />
@@ -2654,62 +2628,66 @@
 				{#if current === 'offline'}
 				<section id="offline" class="set-section" aria-labelledby="offline-title">
 					<h2 id="offline-title" class="set-section-title">
-						Offline & storage
-						{#if !$online}<span class="k-badge k-badge-warn">Offline now</span>{/if}
+						{$t('Offline & storage')}
+						{#if !$online}<span class="k-badge k-badge-warn">{$t('Offline now')}</span>{/if}
 					</h2>
-					<p class="set-section-desc">Kurumi keeps everything on this device and works without a connection.</p>
+					<p class="set-section-desc">{$t('Kurumi keeps everything on this device and works without a connection.')}</p>
 					<div class="set-rows">
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Works offline</div>
+								<div class="set-row-label">{$t('Works offline')}</div>
 								<p class="set-row-help">
 									{#if offline?.ready}
-										The app is saved on this device{offline.cachedFiles ? ` (${offline.cachedFiles} files)` : ''} and starts without a connection.
+										{#if offline.cachedFiles}
+											{$t('The app is saved on this device ({n} files) and starts without a connection.', { n: String(offline.cachedFiles) })}
+										{:else}
+											{$t('The app is saved on this device and starts without a connection.')}
+										{/if}
 									{:else if import.meta.env.DEV}
-										Not in the development server; the offline copy only exists in built versions.
+										{$t('Not in the development server; the offline copy only exists in built versions.')}
 									{:else}
-										Not yet. Reload once while online and Kurumi saves itself for offline use.
+										{$t('Not yet. Reload once while online and Kurumi saves itself for offline use.')}
 									{/if}
 								</p>
 							</div>
 							{#if offline?.ready}
-								<span class="k-badge k-badge-success"><Check class="h-3 w-3" />Ready</span>
+								<span class="k-badge k-badge-success"><Check class="h-3 w-3" />{$t('Ready')}</span>
 							{:else if offline && !import.meta.env.DEV}
-								<span class="k-badge">Not yet</span>
+								<span class="k-badge">{$t('Not yet')}</span>
 							{/if}
 						</div>
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Keep my data</div>
+								<div class="set-row-label">{$t('Keep my data')}</div>
 								<p class="set-row-help">
 									{#if storage?.persisted}
-										The browser won't clear Kurumi's data to free up space.
+										{$t("The browser won't clear Kurumi's data to free up space.")}
 									{:else if storage?.persisted === false}
-										The browser may clear Kurumi's data when the disk runs low.
-										{persistAsked ? 'It declined for now; installing Kurumi as an app usually changes that.' : 'Ask it to keep it.'}
+										{$t("The browser may clear Kurumi's data when the disk runs low.")}
+										{persistAsked ? $t('It declined for now; installing Kurumi as an app usually changes that.') : $t('Ask it to keep it.')}
 									{:else}
-										This browser doesn't say whether it keeps Kurumi's data.
+										{$t("This browser doesn't say whether it keeps Kurumi's data.")}
 									{/if}
 								</p>
 							</div>
 							{#if storage?.persisted}
-								<span class="k-badge k-badge-success"><Shield class="h-3 w-3" />Kept</span>
+								<span class="k-badge k-badge-success"><Shield class="h-3 w-3" />{$t('Kept')}</span>
 							{:else if storage?.persisted === false}
-								<button type="button" class="k-btn" onclick={keepData}><Shield class="h-3.5 w-3.5" />Keep data</button>
+								<button type="button" class="k-btn" onclick={keepData}><Shield class="h-3.5 w-3.5" />{$t('Keep data')}</button>
 							{/if}
 						</div>
 
 						{#if storage?.usage != null}
 							<div class="set-row">
 								<div class="set-row-text">
-									<div class="set-row-label">Space used</div>
+									<div class="set-row-label">{$t('Space used')}</div>
 									<p class="set-row-help">
-										Notes, images, recordings{offline?.modelFiles ? ', downloaded AI models' : ''} and the offline copy of the app.
+										{offline?.modelFiles ? $t('Notes, images, recordings, downloaded AI models and the offline copy of the app.') : $t('Notes, images, recordings and the offline copy of the app.')}
 									</p>
 								</div>
 								<span class="text-sm tabular-nums text-[var(--color-text-muted)]">
-									{formatBytes(storage.usage)}{#if storage.quota}{` of ${formatBytes(storage.quota)}`}{/if}
+									{#if storage.quota}{$t('{used} of {quota}', { used: formatBytes(storage.usage), quota: formatBytes(storage.quota) })}{:else}{formatBytes(storage.usage)}{/if}
 								</span>
 							</div>
 						{/if}
@@ -2717,11 +2695,18 @@
 						{#if loadStats}
 							<div class="set-row">
 								<div class="set-row-text">
-									<div class="set-row-label">Startup</div>
+									<div class="set-row-label">{$t('Startup')}</div>
 									<p class="set-row-help">
-										The database loaded in {loadStats.loadMs < 1000 ? `${loadStats.loadMs} ms` : `${(loadStats.loadMs / 1000).toFixed(1)} s`}:
-										{sizeStats.notes} note{sizeStats.notes === 1 ? '' : 's'} with {sizeStats.textChars >= 1e6 ? `${(sizeStats.textChars / 1e6).toFixed(1)} million` : sizeStats.textChars.toLocaleString()} characters
-										of text, {formatBytes(loadStats.storedBytes)} stored.
+										{$t.n(
+											sizeStats.notes,
+											'The database loaded in {time}: {n} note with {chars} characters of text, {stored} stored.',
+											'The database loaded in {time}: {n} notes with {chars} characters of text, {stored} stored.',
+											{
+												time: loadStats.loadMs < 1000 ? `${loadStats.loadMs} ms` : `${(loadStats.loadMs / 1000).toFixed(1)} s`,
+												chars: sizeStats.textChars >= 1e6 ? $t('{n} million', { n: (sizeStats.textChars / 1e6).toFixed(1) }) : sizeStats.textChars.toLocaleString(),
+												stored: formatBytes(loadStats.storedBytes)
+											}
+										)}
 									</p>
 								</div>
 							</div>
@@ -2730,18 +2715,14 @@
 						<div class="set-row">
 							<div class="set-row-text">
 								<div class="set-row-label flex items-center gap-2">
-									Optimize vault
-									{#if optimized}<span class="k-badge k-badge-success"><Check class="h-3 w-3" />Optimized</span>{/if}
+									{$t('Optimize vault')}
+									{#if optimized}<span class="k-badge k-badge-success"><Check class="h-3 w-3" />{$t('Optimized')}</span>{/if}
 								</div>
 								<p class="set-row-help">
 									{#if optimized}
-										Long text is stored in the fast format, so starts stay quick as the vault grows.
+										{$t('Long text is stored in the fast format, so starts stay quick as the vault grows.')}
 									{:else}
-										Stores long text (note bodies, transcripts) in a format that loads many times faster:
-										seconds become a fraction of a second for large vaults. Edit history from before
-										optimizing is dropped, and if two devices edit the same note at the same moment the
-										later save wins. <strong>Update Kurumi on all your devices first</strong> (compare the
-										version below): they switch on their next sync. You can undo it on this device.
+										{@html $t.html('Stores long text (note bodies, transcripts) in a format that loads many times faster: seconds become a fraction of a second for large vaults. Edit history from before optimizing is dropped, and if two devices edit the same note at the same moment the later save wins. <strong>Update Kurumi on all your devices first</strong> (compare the version below): they switch on their next sync. You can undo it on this device.')}
 									{/if}
 								</p>
 								{#if optimizeNote}<p class="mt-1.5 text-xs text-[var(--color-text-muted)]" role="status">{optimizeNote}</p>{/if}
@@ -2751,12 +2732,12 @@
 								{#if !optimized}
 									<button class="k-btn k-btn-primary" onclick={handleOptimize} disabled={optimizing}>
 										{#if optimizing}{@render spinner()}{/if}
-										Optimize
+										{$t('Optimize')}
 									</button>
 								{:else if canUndoOptimize}
 									<button class="k-btn" onclick={handleUndoOptimize} disabled={optimizing}>
 										{#if optimizing}{@render spinner()}{/if}
-										Undo
+										{$t('Undo')}
 									</button>
 								{/if}
 							</div>
@@ -2764,21 +2745,16 @@
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">On this device</div>
+								<div class="set-row-label">{$t('On this device')}</div>
 								<p class="set-row-help">
 									{#if platform === 'ios'}
-										iPhone and iPad: notes, search and offline work fully once Kurumi is on the home screen.
-										Apple doesn't let web apps receive shares from other apps, open files, or check for due
-										to-dos in the background, so those three need Kurumi open.
+										{$t("iPhone and iPad: notes, search and offline work fully once Kurumi is on the home screen. Apple doesn't let web apps receive shares from other apps, open files, or check for due to-dos in the background, so those three need Kurumi open.")}
 									{:else if platform === 'safari'}
-										Safari on the Mac: everything works in the open tab. Sharing into Kurumi, opening files
-										with it and background reminders need Chrome or Edge with Kurumi installed.
+										{$t('Safari on the Mac: everything works in the open tab. Sharing into Kurumi, opening files with it and background reminders need Chrome or Edge with Kurumi installed.')}
 									{:else if platform === 'firefox'}
-										Firefox: everything works in the open tab. Installing as an app, sharing into Kurumi,
-										opening files with it and background reminders need Chrome or Edge.
+										{$t('Firefox: everything works in the open tab. Installing as an app, sharing into Kurumi, opening files with it and background reminders need Chrome or Edge.')}
 									{:else}
-										Chrome or Edge: everything works, including sharing into Kurumi (Android), opening
-										<code>.md</code> files with it and background reminders once installed.
+										{@html $t.html('Chrome or Edge: everything works, including sharing into Kurumi (Android), opening <code>.md</code> files with it and background reminders once installed.')}
 									{/if}
 								</p>
 							</div>
@@ -2786,23 +2762,22 @@
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Version</div>
-								<p class="set-row-help">New versions show a Reload prompt when they're ready.</p>
+								<div class="set-row-label">{$t('Version')}</div>
+								<p class="set-row-help">{$t("New versions show a Reload prompt when they're ready.")}</p>
 							</div>
 							<code class="text-xs text-[var(--color-text-muted)]">{appVersion}</code>
 						</div>
 
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Reset offline copy</div>
+								<div class="set-row-label">{$t('Reset offline copy')}</div>
 								<p class="set-row-help">
-									If the app looks stuck on an old version: drops the saved copy and reloads. Your notes and
-									downloaded models stay.
+									{$t('If the app looks stuck on an old version: drops the saved copy and reloads. Your notes and downloaded models stay.')}
 								</p>
 							</div>
 							<button type="button" class="k-btn" onclick={resetOfflineCache} disabled={!$online}>
 								<RefreshCw class="h-3.5 w-3.5" />
-								Reset
+								{$t('Reset')}
 							</button>
 						</div>
 					</div>
@@ -2812,89 +2787,82 @@
 				<!-- Desktop app -->
 				{#if current === 'desktop'}
 				<section id="desktop" class="set-section" aria-labelledby="desktop-title">
-					<h2 id="desktop-title" class="set-section-title">Desktop app</h2>
+					<h2 id="desktop-title" class="set-section-title">{$t('Desktop app')}</h2>
 					{#if inDesktopApp}
 						<p class="set-section-desc">
-							You're in the Kurumi desktop app. It runs the same app as the web, with its own window and
-							folder sync built in.
+							{$t("You're in the Kurumi desktop app. It runs the same app as the web, with its own window and folder sync built in.")}
 						</p>
 						<div class="set-rows">
 							<div class="set-row">
 								<div class="set-row-text">
 									<div class="set-row-label flex items-center gap-2">
-										Updates
-										{#if desktopCheck === 'done' && !desktopUpdate}<span class="k-badge k-badge-success"><Check class="h-3 w-3" />Up to date</span>{/if}
+										{$t('Updates')}
+										{#if desktopCheck === 'done' && !desktopUpdate}<span class="k-badge k-badge-success"><Check class="h-3 w-3" />{$t('Up to date')}</span>{/if}
 									</div>
 									<p class="set-row-help">
 										{#if desktopCheck === 'checking'}
-											Looking for a newer version…
+											{$t('Looking for a newer version…')}
 										{:else if desktopUpdate && desktopRelease}
-											Kurumi {desktopRelease.version} is out (this is {appSemver}). Download and install it over this
-											one; your notes stay.
+											{$t('Kurumi {version} is out (this is {current}). Download and install it over this one; your notes stay.', { version: desktopRelease.version, current: appSemver })}
 										{:else if desktopCheck === 'failed'}
-											Couldn't reach GitHub to check. You have {appSemver}.
+											{$t("Couldn't reach GitHub to check. You have {current}.", { current: appSemver })}
 										{:else}
-											You have {appSemver}, the latest. The app doesn't update itself yet: new versions are
-											downloaded and installed over it.
+											{$t("You have {current}, the latest. The app doesn't update itself yet: new versions are downloaded and installed over it.", { current: appSemver })}
 										{/if}
 									</p>
 								</div>
 								{#if desktopUpdate && desktopRelease}
 									<a href={ownDownload?.url ?? desktopRelease.url} target="_blank" rel="noopener" class="k-btn k-btn-primary no-underline">
-										<Download class="h-3.5 w-3.5" />Download {desktopRelease.version}
+										<Download class="h-3.5 w-3.5" />{$t('Download {version}', { version: desktopRelease.version })}
 									</a>
 								{:else}
 									<button type="button" class="k-btn" onclick={checkDesktopRelease} disabled={desktopCheck === 'checking'}>
 										{#if desktopCheck === 'checking'}{@render spinner()}{:else}<RefreshCw class="h-3.5 w-3.5" />{/if}
-										Check again
+										{$t('Check again')}
 									</button>
 								{/if}
 							</div>
 
 							<div class="set-row">
 								<div class="set-row-text">
-									<div class="set-row-label">Your notes</div>
+									<div class="set-row-label">{$t('Your notes')}</div>
 									<p class="set-row-help">
-										The desktop app keeps its own notes, separate from any browser's. To bring notes over,
-										set up the same sync on both, or make a backup in the browser and restore it here.
+										{$t("The desktop app keeps its own notes, separate from any browser's. To bring notes over, set up the same sync on both, or make a backup in the browser and restore it here.")}
 									</p>
 								</div>
 								<div class="flex gap-1.5">
-									<a href="/settings/sync" class="k-btn no-underline">Sync</a>
-									<a href="/settings/data" class="k-btn no-underline">Backup</a>
+									<a href="/settings/sync" class="k-btn no-underline">{$t('Sync')}</a>
+									<a href="/settings/data" class="k-btn no-underline">{$t('Backup')}</a>
 								</div>
 							</div>
 
 							<div class="set-row">
 								<div class="set-row-text">
-									<div class="set-row-label">Local folder</div>
+									<div class="set-row-label">{$t('Local folder')}</div>
 									<p class="set-row-help">
-										Sync → Local writes your notes as markdown files to a folder you pick, on every system
-										(browsers only offer this in Chrome and Edge). The app can only reach folders you picked.
+										{$t('Sync → Local writes your notes as markdown files to a folder you pick, on every system (browsers only offer this in Chrome and Edge). The app can only reach folders you picked.')}
 									</p>
 								</div>
-								<a href="/settings/sync" class="k-btn no-underline">Set up</a>
+								<a href="/settings/sync" class="k-btn no-underline">{$t('Set up')}</a>
 							</div>
 
 							<div class="set-row">
 								<div class="set-row-text">
-									<div class="set-row-label">How it differs from the web</div>
+									<div class="set-row-label">{$t('How it differs from the web')}</div>
 									<p class="set-row-help">
 										{#if thisOS === 'windows'}
-											Microsoft Edge WebView2, the engine of Edge, which Windows keeps up to date.
+											{$t('Microsoft Edge WebView2, the engine of Edge, which Windows keeps up to date.')}
 										{:else}
-											WebKit, the engine of Safari{thisOS === 'linux' ? ' (WebKitGTK)' : ''}: what works in Safari works here.
+											{#if thisOS === 'linux'}{$t('WebKit, the engine of Safari (WebKitGTK): what works in Safari works here.')}{:else}{$t('WebKit, the engine of Safari: what works in Safari works here.')}{/if}
 										{/if}
-										Not in the desktop app yet: Mark done / Snooze on notifications and opening
-										<code>.md</code> files with Kurumi.
+										{@html $t.html('Not in the desktop app yet: Mark done / Snooze on notifications and opening <code>.md</code> files with Kurumi.')}
 									</p>
 								</div>
 							</div>
 						</div>
 					{:else}
 						<p class="set-section-desc">
-							Kurumi as an app for your computer: its own window and Dock or taskbar icon, and folder sync
-							in every system. Free, like the web version.
+							{$t('Kurumi as an app for your computer: its own window and Dock or taskbar icon, and folder sync in every system. Free, like the web version.')}
 						</p>
 
 						<div class="desktop-downloads">
@@ -2908,63 +2876,56 @@
 								>
 									<span class="desktop-download-label">
 										{d.label}
-										{#if d.os === thisOS}<span class="k-badge">This computer</span>{/if}
+										{#if d.os === thisOS}<span class="k-badge">{$t('This computer')}</span>{/if}
 									</span>
-									<span class="desktop-download-note">{d.size ? `${d.note} · ${formatSize(d.size)}` : d.note}</span>
+									<span class="desktop-download-note">{d.size ? `${$t(d.note)} · ${formatSize(d.size)}` : $t(d.note)}</span>
 									<span class="desktop-download-action">
 										<Download class="h-3.5 w-3.5" />
-										{desktopRelease ? `Download ${desktopRelease.version}` : 'Download'}
+										{desktopRelease ? $t('Download {version}', { version: desktopRelease.version }) : $t('Download')}
 									</span>
 								</a>
 							{/each}
 						</div>
 						<p class="mt-2 text-xs text-[var(--color-text-faint)]">
 							{#if desktopCheck === 'checking'}
-								Looking up the latest version…
+								{$t('Looking up the latest version…')}
 							{:else if desktopCheck === 'failed'}
-								Couldn't reach GitHub; the buttons open the download page.
+								{$t("Couldn't reach GitHub; the buttons open the download page.")}
 							{/if}
-							<a href={LATEST_RELEASE_URL} target="_blank" rel="noopener" class="inline-flex items-center gap-1">All downloads and release notes <ExternalLink class="h-3 w-3" /></a>
+							<a href={LATEST_RELEASE_URL} target="_blank" rel="noopener" class="inline-flex items-center gap-1">{$t('All downloads and release notes')} <ExternalLink class="h-3 w-3" /></a>
 						</p>
 
 						<div class="set-rows mt-6">
 							<div class="set-row">
 								<div class="set-row-text">
-									<div class="set-row-label">Opening it the first time</div>
+									<div class="set-row-label">{$t('Opening it the first time')}</div>
 									<p class="set-row-help">
-										The app isn't signed by Apple or Microsoft yet, so the system asks first.
-										<strong>Mac:</strong> drag Kurumi to Applications and open it; when macOS refuses, go to
-										System Settings → Privacy &amp; Security and click <em>Open Anyway</em>.
-										<strong>Windows:</strong> when SmartScreen warns, click <em>More info</em> → <em>Run anyway</em>.
-										<strong>Linux:</strong> make the AppImage executable and run it.
+										{@html $t.html("The app isn't signed by Apple or Microsoft yet, so the system asks first. <strong>Mac:</strong> drag Kurumi to Applications and open it; when macOS refuses, go to System Settings → Privacy &amp; Security and click <em>Open Anyway</em>. <strong>Windows:</strong> when SmartScreen warns, click <em>More info</em> → <em>Run anyway</em>. <strong>Linux:</strong> make the AppImage executable and run it.")}
 									</p>
 								</div>
 							</div>
 
 							<div class="set-row">
 								<div class="set-row-text">
-									<div class="set-row-label">Bringing your notes</div>
+									<div class="set-row-label">{$t('Bringing your notes')}</div>
 									<p class="set-row-help">
-										The app starts empty: it keeps its own notes, apart from this browser's. Set up the same
-										sync in both, or make a backup here and restore it in the app.
+										{$t("The app starts empty: it keeps its own notes, apart from this browser's. Set up the same sync in both, or make a backup here and restore it in the app.")}
 									</p>
 								</div>
 								<div class="flex gap-1.5">
-									<a href="/settings/sync" class="k-btn no-underline">Sync</a>
-									<a href="/settings/data" class="k-btn no-underline">Backup</a>
+									<a href="/settings/sync" class="k-btn no-underline">{$t('Sync')}</a>
+									<a href="/settings/data" class="k-btn no-underline">{$t('Backup')}</a>
 								</div>
 							</div>
 
 							<div class="set-row">
 								<div class="set-row-text">
-									<div class="set-row-label">Or install from the browser</div>
+									<div class="set-row-label">{$t('Or install from the browser')}</div>
 									<p class="set-row-help">
 										{#if platform === 'chromium'}
-											Chrome and Edge can install Kurumi as an app too (the install icon in the address bar),
-											which also keeps this browser's notes. The desktop app is the way on Safari and Firefox.
+											{$t("Chrome and Edge can install Kurumi as an app too (the install icon in the address bar), which also keeps this browser's notes. The desktop app is the way on Safari and Firefox.")}
 										{:else}
-											Chrome and Edge can install Kurumi as an app from the address bar. In this browser, the
-											desktop app is the way to get a Kurumi window.
+											{$t('Chrome and Edge can install Kurumi as an app from the address bar. In this browser, the desktop app is the way to get a Kurumi window.')}
 										{/if}
 									</p>
 								</div>
@@ -2977,38 +2938,49 @@
 				<!-- About & Documentation -->
 				{#if current === 'about'}
 				<section id="about" class="set-section" aria-labelledby="about-title">
-					<h2 id="about-title" class="sr-only">About Kurumi</h2>
+					<h2 id="about-title" class="sr-only">{$t('About Kurumi')}</h2>
 					<AboutKurumi />
 
-					<h4 class="mb-1 mt-8 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-faint)]">Guides</h4>
+					<div class="set-rows mt-6">
+						<div class="set-row">
+							<div class="set-row-text">
+								<div class="set-row-label">{$t('Something not working?')}</div>
+								<p class="set-row-help">
+									{$t('Describe it in a few words. Kurumi adds its version, your browser and the last errors, so the answer doesn’t start with questions. No notes are included.')}
+								</p>
+							</div>
+							<button class="k-btn" onclick={() => reportDialog.set(true)}>{$t('Report a problem')}</button>
+						</div>
+					</div>
+
+					<h4 class="mb-1 mt-8 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-faint)]">{$t('Guides')}</h4>
 					<div class="set-rows">
 						<!-- Sync Setup -->
 						<details class="set-disclosure" bind:open={showSyncDocs}>
 							<summary>
 								<Cloud class="h-4 w-4 text-[var(--color-text-faint)]" />
-								<span class="flex-1">Sync setup (your own Kurumi server)</span>
+								<span class="flex-1">{$t('Sync setup (your own Kurumi server)')}</span>
 								<ChevronDown class="disclosure-chevron h-4 w-4 text-[var(--color-text-faint)]" />
 							</summary>
 							<div class="docs-content pb-4 pl-6 text-sm">
-								<p>A small server on your free Cloudflare account keeps your devices in sync. No command line needed.</p>
+								<p>{$t('A small server on your free Cloudflare account keeps your devices in sync. No command line needed.')}</p>
 								<ol>
 									<li>
-										<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/raskell-io/kurumi/tree/main/worker" target="_blank" rel="noopener">Deploy to Cloudflare</a>:
-										sign in or create a free account and keep the suggested names.
+										{@html $t.html('<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/raskell-io/kurumi/tree/main/worker" target="_blank" rel="noopener">Deploy to Cloudflare</a>: sign in or create a free account and keep the suggested names.')}
 									</li>
-									<li>Open the server's address shown at the end (<code>https://kurumi-sync.&lt;you&gt;.workers.dev</code>) and click <strong>Connect Kurumi</strong>. Do this right away: the first to connect owns the server.</li>
-									<li>On each other device: <a href="/settings/sync"><strong>Settings → Sync → Add a device</strong></a> on a device that already syncs, then open the link on the new one.</li>
-									<li>Optional: turn on <strong>End-to-end encryption</strong> in Sync settings so the server only stores ciphertext.</li>
+									<li>{@html $t.html("Open the server's address shown at the end (<code>https://kurumi-sync.&lt;you&gt;.workers.dev</code>) and click <strong>Connect Kurumi</strong>. Do this right away: the first to connect owns the server.")}</li>
+									<li>{@html $t.html('On each other device: <a href="/settings/sync"><strong>Settings → Sync → Add a device</strong></a> on a device that already syncs, then open the link on the new one.')}</li>
+									<li>{@html $t.html('Optional: turn on <strong>End-to-end encryption</strong> in Sync settings so the server only stores ciphertext.')}</li>
 								</ol>
-								<p>Prefer the command line? <code>cd worker &amp;&amp; mise run setup</code>, then enter the address and token by hand in Sync settings.</p>
+								<p>{@html $t.html('Prefer the command line? <code>cd worker &amp;&amp; mise run setup</code>, then enter the address and token by hand in Sync settings.')}</p>
 
-								<h4>Cost</h4>
-								<p>Cloudflare's free tier includes:</p>
+								<h4>{$t('Cost')}</h4>
+								<p>{$t("Cloudflare's free tier includes:")}</p>
 								<ul>
-									<li><strong>Workers:</strong> 100,000 requests/day</li>
-									<li><strong>R2:</strong> 10 GB storage, 10M reads/month, 1M writes/month</li>
+									<li>{@html $t.html('<strong>Workers:</strong> 100,000 requests/day')}</li>
+									<li>{@html $t.html('<strong>R2:</strong> 10 GB storage, 10M reads/month, 1M writes/month')}</li>
 								</ul>
-								<p>For personal use, you'll likely never exceed these limits.</p>
+								<p>{$t("For personal use, you'll likely never exceed these limits.")}</p>
 							</div>
 						</details>
 
@@ -3016,33 +2988,33 @@
 						<details class="set-disclosure" bind:open={showArchDocs}>
 							<summary>
 								<Shield class="h-4 w-4 text-[var(--color-text-faint)]" />
-								<span class="flex-1">Architecture & privacy</span>
+								<span class="flex-1">{$t('Architecture & privacy')}</span>
 								<ChevronDown class="disclosure-chevron h-4 w-4 text-[var(--color-text-faint)]" />
 							</summary>
 							<div class="docs-content pb-4 pl-6 text-sm">
-								<h4>Local-first architecture</h4>
-								<p>Your data lives on your device first, with optional sync to other devices you control.</p>
+								<h4>{$t('Local-first architecture')}</h4>
+								<p>{$t('Your data lives on your device first, with optional sync to other devices you control.')}</p>
 								<ul>
-									<li><strong>IndexedDB</strong> - all notes stored locally in your browser</li>
-									<li><strong>Automerge CRDT</strong> - conflict-free sync between devices</li>
+									<li>{@html $t.html('<strong>IndexedDB</strong> - all notes stored locally in your browser')}</li>
+									<li>{@html $t.html('<strong>Automerge CRDT</strong> - conflict-free sync between devices')}</li>
 								</ul>
 
-								<h4>Security</h4>
+								<h4>{$t('Security')}</h4>
 								<ul>
-									<li><strong>HTTPS/TLS encrypted</strong> - All sync traffic is encrypted</li>
-									<li><strong>Bearer token auth</strong> - Only requests with your token can access your data</li>
-									<li><strong>Optional end-to-end encryption</strong> - With a sync passphrase, notes and files are encrypted (AES-256-GCM) before they leave your device</li>
-									<li><strong>Encrypted storage</strong> - R2 data is encrypted by Cloudflare</li>
+									<li>{@html $t.html('<strong>HTTPS/TLS encrypted</strong> - All sync traffic is encrypted')}</li>
+									<li>{@html $t.html('<strong>Bearer token auth</strong> - Only requests with your token can access your data')}</li>
+									<li>{@html $t.html('<strong>Optional end-to-end encryption</strong> - With a sync passphrase, notes and files are encrypted (AES-256-GCM) before they leave your device')}</li>
+									<li>{@html $t.html('<strong>Encrypted storage</strong> - R2 data is encrypted by Cloudflare')}</li>
 								</ul>
 
-								<h4>Privacy</h4>
-								<p><strong>What we see: nothing.</strong> No servers, no analytics, no telemetry. Kurumi is a static web app.</p>
+								<h4>{$t('Privacy')}</h4>
+								<p>{@html $t.html('<strong>What we see: nothing.</strong> No servers, no analytics, no telemetry. Kurumi is a static web app.')}</p>
 
-								<h4>Recommendations</h4>
+								<h4>{$t('Recommendations')}</h4>
 								<ul>
-									<li>Use a strong sync token: <code>openssl rand -base64 32</code></li>
-									<li>Enable 2FA on your Cloudflare account</li>
-									<li>Regularly export backups to JSON</li>
+									<li>{@html $t.html('Use a strong sync token: <code>openssl rand -base64 32</code>')}</li>
+									<li>{$t('Enable 2FA on your Cloudflare account')}</li>
+									<li>{$t('Regularly export backups to JSON')}</li>
 								</ul>
 							</div>
 						</details>
@@ -3050,14 +3022,14 @@
 
 					<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] pt-4">
 						<p class="text-xs text-[var(--color-text-faint)]">
-							Kurumi <a href="/settings/offline" title="Version · commit · build date">{appVersion}</a> · Built with SvelteKit, Automerge and transformers.js ·
-							<a href="https://github.com/raskell-io/kurumi" target="_blank" rel="noopener">Source on GitHub</a>
+							Kurumi <a href="/settings/offline" title={$t('Version · commit · build date')}>{appVersion}</a> · {$t('Built with SvelteKit, Automerge and transformers.js')} ·
+							<a href="https://github.com/raskell-io/kurumi" target="_blank" rel="noopener">{$t('Source on GitHub')}</a>
 						</p>
 								<a href="https://ko-fi.com/raskell" target="_blank" rel="noopener" class="k-btn no-underline">
 									<svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 										<path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311z"/>
 									</svg>
-									Support on Ko-fi
+									{$t('Support on Ko-fi')}
 								</a>
 					</div>
 				</section>
@@ -3066,17 +3038,17 @@
 				<!-- Danger Zone -->
 				{#if current === 'danger'}
 				<section id="danger" class="set-section" aria-labelledby="danger-title">
-					<h2 id="danger-title" class="set-section-title !text-[var(--color-danger)]">Danger zone</h2>
-					<p class="set-section-desc">Irreversible actions. Export a backup first.</p>
+					<h2 id="danger-title" class="set-section-title !text-[var(--color-danger)]">{$t('Danger zone')}</h2>
+					<p class="set-section-desc">{$t('Irreversible actions. Export a backup first.')}</p>
 					<div class="set-rows">
 						<div class="set-row">
 							<div class="set-row-text">
-								<div class="set-row-label">Clear all data</div>
-								<p class="set-row-help">Permanently delete every vault, folder and note on this device, and reset preferences.</p>
+								<div class="set-row-label">{$t('Clear all data')}</div>
+								<p class="set-row-help">{$t('Permanently delete every vault, folder and note on this device, and reset preferences.')}</p>
 							</div>
 							<button onclick={startClearData} class="k-btn k-btn-danger">
 								<Trash2 class="h-4 w-4" />
-								Clear data…
+								{$t('Clear data…')}
 							</button>
 						</div>
 					</div>
@@ -3105,25 +3077,25 @@
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<div class="k-dialog p-5" use:dialog={{ onClose: closeImportModal }} onclick={(e) => e.stopPropagation()} role="document">
 			<div class="mb-3 flex items-center justify-between">
-				<h2 id="import-title" class="text-base font-semibold text-[var(--color-text)]">Import backup</h2>
-				<button onclick={closeImportModal} class="k-icon-btn" aria-label="Close">
+				<h2 id="import-title" class="text-base font-semibold text-[var(--color-text)]">{$t('Import backup')}</h2>
+				<button onclick={closeImportModal} class="k-icon-btn" aria-label={$t('Close')}>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
 
 			<!-- Import summary -->
 			<p class="text-sm text-[var(--color-text-muted)]">
-				<strong class="font-medium text-[var(--color-text)]">{importAnalysis.newVaults.length + importAnalysis.vaultConflicts.length}</strong> vaults ·
-				<strong class="font-medium text-[var(--color-text)]">{importAnalysis.totalFolders}</strong> folders ·
-				<strong class="font-medium text-[var(--color-text)]">{importAnalysis.totalMemoryObjects}</strong> notes
+				{@html $t.html('<strong class="font-medium text-[var(--color-text)]">{n}</strong> vaults ·', { n: importAnalysis.newVaults.length + importAnalysis.vaultConflicts.length })}
+				{@html $t.html('<strong class="font-medium text-[var(--color-text)]">{n}</strong> folders ·', { n: importAnalysis.totalFolders })}
+				{@html $t.html('<strong class="font-medium text-[var(--color-text)]">{n}</strong> notes', { n: importAnalysis.totalMemoryObjects })}
 			</p>
 
 			{#if importAnalysis.hasConflicts}
 				<!-- Conflict warning -->
 				<div class="mt-4 text-sm">
 					<p class="flex items-center gap-2 font-medium text-[var(--color-text)]">
-						<span class="k-badge k-badge-warn">Conflict</span>
-						{importAnalysis.vaultConflicts.length} {importAnalysis.vaultConflicts.length === 1 ? 'vault already exists' : 'vaults already exist'}
+						<span class="k-badge k-badge-warn">{$t('Conflict')}</span>
+						{$t.n(importAnalysis.vaultConflicts.length, '{n} vault already exists', '{n} vaults already exist')}
 					</p>
 					<ul class="mt-2 space-y-0.5 pl-1 text-[var(--color-text-muted)]">
 						{#each importAnalysis.vaultConflicts as conflict}
@@ -3132,31 +3104,31 @@
 					</ul>
 				</div>
 
-				<p class="mb-2 mt-4 text-sm text-[var(--color-text-muted)]">How should conflicting vaults be handled?</p>
+				<p class="mb-2 mt-4 text-sm text-[var(--color-text-muted)]">{$t('How should conflicting vaults be handled?')}</p>
 
 				<div class="space-y-1.5">
 					<button onclick={() => handleImport('overwrite')} disabled={isImporting} class="k-btn w-full !justify-start">
 						{#if isImporting}{@render spinner()}{/if}
-						Overwrite existing vaults
+						{$t('Overwrite existing vaults')}
 					</button>
 					<button onclick={() => handleImport('duplicate')} disabled={isImporting} class="k-btn w-full !justify-start">
 						{#if isImporting}{@render spinner()}{/if}
-						Create duplicates with new IDs
+						{$t('Create duplicates with new IDs')}
 					</button>
 					<button onclick={() => handleImport('skip')} disabled={isImporting} class="k-btn k-btn-ghost w-full !justify-start">
 						{#if isImporting}{@render spinner()}{/if}
-						Skip conflicting vaults
+						{$t('Skip conflicting vaults')}
 					</button>
 				</div>
 			{:else}
 				<!-- No conflicts -->
-				<p class="mt-2 text-sm text-[var(--color-text-muted)]">No conflicts detected. Ready to import.</p>
+				<p class="mt-2 text-sm text-[var(--color-text-muted)]">{$t('No conflicts detected. Ready to import.')}</p>
 
 				<div class="mt-5 flex justify-end gap-2">
-					<button onclick={closeImportModal} class="k-btn k-btn-ghost">Cancel</button>
+					<button onclick={closeImportModal} class="k-btn k-btn-ghost">{$t('Cancel')}</button>
 					<button onclick={() => handleImport('skip')} disabled={isImporting} class="k-btn k-btn-primary">
 						{#if isImporting}{@render spinner()}{/if}
-						Import
+						{$t('Import')}
 					</button>
 				</div>
 			{/if}
@@ -3185,16 +3157,16 @@
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<div class="k-dialog p-5" use:dialog={{ onClose: cancelClear }} onclick={(e) => e.stopPropagation()} role="document">
-			<h2 id="clear1-title" class="text-base font-semibold text-[var(--color-text)]">Clear all data?</h2>
-			<p class="mt-2 text-sm text-[var(--color-text-muted)]">This permanently deletes everything on this device:</p>
+			<h2 id="clear1-title" class="text-base font-semibold text-[var(--color-text)]">{$t('Clear all data?')}</h2>
+			<p class="mt-2 text-sm text-[var(--color-text-muted)]">{$t('This permanently deletes everything on this device:')}</p>
 			<ul class="mt-3 space-y-1 text-sm text-[var(--color-text)]">
-				<li class="flex items-center gap-2"><Trash2 class="h-3.5 w-3.5 text-[var(--color-danger)]" />All vaults ({$vaults.length})</li>
-				<li class="flex items-center gap-2"><Trash2 class="h-3.5 w-3.5 text-[var(--color-danger)]" />All folders ({$folders.length})</li>
-				<li class="flex items-center gap-2"><Trash2 class="h-3.5 w-3.5 text-[var(--color-danger)]" />All notes ({$memoryObjects.length})</li>
+				<li class="flex items-center gap-2"><Trash2 class="h-3.5 w-3.5 text-[var(--color-danger)]" />{$t('All vaults ({n})', { n: $vaults.length })}</li>
+				<li class="flex items-center gap-2"><Trash2 class="h-3.5 w-3.5 text-[var(--color-danger)]" />{$t('All folders ({n})', { n: $folders.length })}</li>
+				<li class="flex items-center gap-2"><Trash2 class="h-3.5 w-3.5 text-[var(--color-danger)]" />{$t('All notes ({n})', { n: $memoryObjects.length })}</li>
 			</ul>
 			<div class="mt-5 flex justify-end gap-2">
-				<button onclick={cancelClear} class="k-btn k-btn-ghost" use:autofocus>Cancel</button>
-				<button onclick={proceedToClearStep2} class="k-btn k-btn-danger">Continue</button>
+				<button onclick={cancelClear} class="k-btn k-btn-ghost" use:autofocus>{$t('Cancel')}</button>
+				<button onclick={proceedToClearStep2} class="k-btn k-btn-danger">{$t('Continue')}</button>
 			</div>
 		</div>
 	</div>
@@ -3214,25 +3186,25 @@
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<div class="k-dialog p-5" use:dialog={{ onClose: cancelClear }} onclick={(e) => e.stopPropagation()} role="document">
-			<h2 id="clear2-title" class="text-base font-semibold text-[var(--color-text)]">Final confirmation</h2>
+			<h2 id="clear2-title" class="text-base font-semibold text-[var(--color-text)]">{$t('Final confirmation')}</h2>
 			<p class="mt-2 text-sm text-[var(--color-text-muted)]">
-				This can't be undone. Type <strong class="font-medium text-[var(--color-danger)]">DELETE ALL</strong> to confirm.
+				{@html $t.html("This can't be undone. Type <strong class=\"font-medium text-[var(--color-danger)]\">DELETE ALL</strong> to confirm.")}
 			</p>
 			<input
 				type="text"
 				bind:value={clearConfirmText}
 				placeholder="DELETE ALL"
-				aria-label="Type DELETE ALL to confirm"
+				aria-label={$t('Type DELETE ALL to confirm')}
 				class="k-input mt-3"
 				use:autofocus
 				autocomplete="off"
 				onkeydown={(e) => e.key === 'Enter' && clearConfirmText === 'DELETE ALL' && confirmClearData()}
 			/>
 			<div class="mt-5 flex justify-end gap-2">
-				<button onclick={cancelClear} class="k-btn k-btn-ghost">Cancel</button>
+				<button onclick={cancelClear} class="k-btn k-btn-ghost">{$t('Cancel')}</button>
 				<button onclick={confirmClearData} disabled={clearConfirmText !== 'DELETE ALL' || isClearing} class="k-btn k-btn-danger">
 					{#if isClearing}{@render spinner()}{/if}
-					Delete everything
+					{$t('Delete everything')}
 				</button>
 			</div>
 		</div>
@@ -3760,15 +3732,15 @@
 		margin-bottom: 0.375rem;
 	}
 
-	.docs-content a {
+	.docs-content :global(a) {
 		color: var(--color-accent);
 	}
 
-	.docs-content a:hover {
+	.docs-content :global(a:hover) {
 		text-decoration: underline;
 	}
 
-	.docs-content code {
+	.docs-content :global(code) {
 		background: var(--color-hover);
 		padding: 0.125rem 0.375rem;
 		border-radius: 0.25rem;

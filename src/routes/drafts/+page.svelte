@@ -12,6 +12,7 @@
 	import { pushUndo } from '$lib/stores/undo';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import { t, msg } from '$lib/i18n';
 	import {
 		ArrowUpRight,
 		Calendar,
@@ -30,9 +31,9 @@
 	// history, one click away.
 	type Filter = 'pending' | 'decided' | 'all';
 	const FILTERS: Array<{ value: Filter; label: string }> = [
-		{ value: 'pending', label: 'Pending' },
-		{ value: 'decided', label: 'Used & rejected' },
-		{ value: 'all', label: 'All' }
+		{ value: 'pending', label: msg('Pending') },
+		{ value: 'decided', label: msg('Used & rejected') },
+		{ value: 'all', label: msg('All') }
 	];
 	let filter = $state<Filter>('pending');
 
@@ -59,9 +60,9 @@
 			else rejected.push(d);
 		}
 		const all: Group[] = [
-			{ label: 'Pending review', status: 'pending', items: pending },
-			{ label: 'Used', status: 'used', items: used },
-			{ label: 'Rejected', status: 'rejected', items: rejected }
+			{ label: $t('Pending review'), status: 'pending', items: pending },
+			{ label: $t('Used'), status: 'used', items: used },
+			{ label: $t('Rejected'), status: 'rejected', items: rejected }
 		];
 		if (filter === 'pending') return all.slice(0, 1);
 		if (filter === 'decided') return all.slice(1);
@@ -130,7 +131,7 @@
 	}
 
 	function memoryTitle(id: string): string {
-		return $memoryObjects.find((m) => m.id === id)?.title || 'Untitled';
+		return $memoryObjects.find((m) => m.id === id)?.title || $t('Untitled');
 	}
 
 	async function copyDraft(draft: DraftProposal) {
@@ -167,7 +168,7 @@
 				const snapshot: DraftProposal = { ...draft };
 				markDraftUsed(draft.id);
 				pushUndo({
-					label: `Copied draft — marked used`,
+					label: $t('Copied draft — marked used'),
 					undo: () => restoreDraftProposal(snapshot)
 				});
 			} else {
@@ -185,7 +186,7 @@
 		const snapshot: DraftProposal = { ...draft };
 		rejectDraftProposal(draft.id);
 		pushUndo({
-			label: `Rejected draft`,
+			label: $t('Rejected draft'),
 			undo: () => restoreDraftProposal(snapshot)
 		});
 	}
@@ -195,7 +196,7 @@
 		const snapshot: DraftProposal = { ...draft };
 		restoreDraftProposal({ ...draft, status: 'pending', decidedAt: null });
 		pushUndo({
-			label: `Reopened draft`,
+			label: $t('Reopened draft'),
 			undo: () => restoreDraftProposal(snapshot)
 		});
 	}
@@ -204,7 +205,7 @@
 		const snapshot: DraftProposal = { ...draft };
 		deleteDraftProposal(draft.id);
 		pushUndo({
-			label: `Deleted draft`,
+			label: $t('Deleted draft'),
 			undo: () => restoreDraftProposal(snapshot)
 		});
 	}
@@ -217,7 +218,7 @@
 		const snapshots = targets.map((d) => ({ ...d }));
 		for (const t of targets) rejectDraftProposal(t.id);
 		pushUndo({
-			label: `Rejected ${targets.length} drafts`,
+			label: $t('Rejected {n} drafts', { n: targets.length }),
 			undo: () => {
 				for (const snap of snapshots) restoreDraftProposal(snap);
 			}
@@ -231,7 +232,7 @@
 		const snapshots = targets.map((d) => ({ ...d }));
 		for (const t of targets) deleteDraftProposal(t.id);
 		pushUndo({
-			label: `Deleted ${targets.length} drafts`,
+			label: $t('Deleted {n} drafts', { n: targets.length }),
 			undo: () => {
 				for (const snap of snapshots) restoreDraftProposal(snap);
 			}
@@ -318,45 +319,45 @@
 </script>
 
 <svelte:head>
-	<title>Drafts - Kurumi</title>
+	<title>{$t('Drafts')} - Kurumi</title>
 </svelte:head>
 
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<h1 class="k-page-title">Drafts</h1>
+			<h1 class="k-page-title">{$t('Drafts')}</h1>
 			<p class="k-page-subtitle">
-				{pendingCount} pending
+				{$t('{n} pending', { n: pendingCount })}
 				{#if $draftProposals.length > pendingCount}
-					· {$draftProposals.length - pendingCount} decided
+					· {$t('{n} decided', { n: $draftProposals.length - pendingCount })}
 				{/if}
 			</p>
 		</div>
 		<KeyHints>
-				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> next, previous</span>
-				<span><kbd class="k-kbd">Space</kbd> select</span>
-				<span><kbd class="k-kbd">c</kbd> copy</span>
-				<span><kbd class="k-kbd">r</kbd> reject</span>
-				<span><kbd class="k-kbd">d</kbd> delete</span>
-				<span><kbd class="k-kbd">↵</kbd> open the note it came from</span>
+				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> {$t('next, previous')}</span>
+				<span><kbd class="k-kbd">Space</kbd> {$t('select')}</span>
+				<span><kbd class="k-kbd">c</kbd> {$t('copy')}</span>
+				<span><kbd class="k-kbd">r</kbd> {$t('reject')}</span>
+				<span><kbd class="k-kbd">d</kbd> {$t('delete')}</span>
+				<span><kbd class="k-kbd">↵</kbd> {$t('open the note it came from')}</span>
 		</KeyHints>
 		{#if visiblePendingCount > 0}
 			<button class="k-btn shrink-0" onclick={selectAllPending}>
 				<SquareCheck class="h-4 w-4" />
-				Select pending
+				{$t('Select pending')}
 			</button>
 		{/if}
 	</header>
 
 	{#if $draftProposals.length > 0}
-		<div class="k-segmented mb-4" role="group" aria-label="Filter">
+		<div class="k-segmented mb-4" role="group" aria-label={$t('Filter')}>
 			{#each FILTERS as f (f.value)}
 				<button
 					class="inline-flex items-center gap-1.5"
 					onclick={() => setFilter(f.value)}
 					aria-pressed={filter === f.value}
 				>
-					{f.label}
+					{$t(f.label)}
 					<span class="text-xs tabular-nums text-[var(--color-text-faint)]">{filterCounts[f.value]}</span>
 				</button>
 			{/each}
@@ -364,25 +365,25 @@
 	{/if}
 
 	{#if selectionSize > 0}
-		<div class="k-bulk-bar" role="toolbar" aria-label="Bulk actions">
+		<div class="k-bulk-bar" role="toolbar" aria-label={$t('Bulk actions')}>
 			<span class="px-2 text-xs font-medium tabular-nums text-[var(--color-text)]">
-				{selectionSize} selected
+				{$t('{n} selected', { n: selectionSize })}
 			</span>
 			<button class="k-btn k-btn-ghost k-btn-sm" onclick={bulkReject}>
 				<X class="h-3.5 w-3.5" />
-				Reject
+				{$t('Reject')}
 			</button>
 			<button class="k-btn k-btn-ghost k-btn-danger k-btn-sm" onclick={bulkDelete}>
 				<Trash2 class="h-3.5 w-3.5" />
-				Delete
+				{$t('Delete')}
 			</button>
 			<span class="ml-auto flex items-center gap-1">
 				{#if visiblePendingCount > 0}
 					<button class="k-btn k-btn-ghost k-btn-sm" onclick={selectAllPending}>
-						Select all pending
+						{$t('Select all pending')}
 					</button>
 				{/if}
-				<button class="k-icon-btn" onclick={clearSelection} title="Clear selection (Esc)" aria-label="Clear selection">
+				<button class="k-icon-btn" onclick={clearSelection} title={$t('Clear selection (Esc)')} aria-label={$t('Clear selection')}>
 					<X class="h-4 w-4" />
 				</button>
 			</span>
@@ -392,20 +393,19 @@
 	{#if $draftProposals.length === 0}
 		<div class="k-empty">
 			<Mail />
-			<p class="k-empty-title">No drafts yet</p>
+			<p class="k-empty-title">{$t('No drafts yet')}</p>
 			<p class="max-w-sm">
-				Follow-up emails and calendar invites spotted in voice memos and
-				meetings land here, ready to copy into your mail or calendar.
+				{$t('Follow-up emails and calendar invites spotted in voice memos and meetings land here, ready to copy into your mail or calendar.')}
 			</p>
 		</div>
 	{:else if flatOrder.length === 0}
 		<div class="k-empty">
 			<CircleCheck />
-			<p class="k-empty-title">{filter === 'pending' ? 'All reviewed' : 'Nothing here yet'}</p>
+			<p class="k-empty-title">{filter === 'pending' ? $t('All reviewed') : $t('Nothing here yet')}</p>
 			<p>
 				{filter === 'pending'
-					? 'Every draft has been used or rejected.'
-					: 'Used and rejected drafts will show up here.'}
+					? $t('Every draft has been used or rejected.')
+					: $t('Used and rejected drafts will show up here.')}
 			</p>
 		</div>
 	{:else}
@@ -429,7 +429,7 @@
 								<button
 									class="select-box"
 									onclick={() => toggleSelected(draft.id)}
-									aria-label={isSelected(draft.id) ? 'Deselect' : 'Select'}
+									aria-label={isSelected(draft.id) ? $t('Deselect') : $t('Select')}
 									aria-pressed={isSelected(draft.id)}
 								>
 									{#if isSelected(draft.id)}
@@ -438,7 +438,7 @@
 										<Square class="h-4 w-4" />
 									{/if}
 								</button>
-								<span class="lead" title={draft.kind === 'email' ? 'Email' : 'Calendar event'}>
+								<span class="lead" title={draft.kind === 'email' ? $t('Email') : $t('Calendar event')}>
 									{#if draft.kind === 'email'}
 										<Mail class="h-4 w-4" />
 									{:else}
@@ -448,17 +448,17 @@
 
 								<div class="content">
 									<div class="head">
-										<p class="subject">{draft.subject || '(no subject)'}</p>
+										<p class="subject">{draft.subject || $t('(no subject)')}</p>
 										{#if draft.status === 'used'}
-											<span class="k-badge k-badge-success">Used</span>
+											<span class="k-badge k-badge-success">{$t('Used')}</span>
 										{:else if draft.status === 'rejected'}
-											<span class="k-badge">Rejected</span>
+											<span class="k-badge">{$t('Rejected')}</span>
 										{/if}
 									</div>
 									<div class="meta">
 										{#if draft.target}
 											<span class="truncate">
-												{draft.kind === 'email' ? 'To' : 'With'}
+												{draft.kind === 'email' ? $t('To') : $t('With')}
 												<span class="text-[var(--color-text-muted)]">{draft.target}</span>
 											</span>
 										{/if}
@@ -490,8 +490,8 @@
 											class="k-icon-btn"
 											class:copied={copiedId === draft.id}
 											onclick={() => copyDraft(draft)}
-											title={copiedId === draft.id ? 'Copied' : 'Copy to clipboard (c)'}
-											aria-label={copiedId === draft.id ? 'Copied' : 'Copy to clipboard'}
+											title={copiedId === draft.id ? $t('Copied') : $t('Copy to clipboard (c)')}
+											aria-label={copiedId === draft.id ? $t('Copied') : $t('Copy to clipboard')}
 										>
 											{#if copiedId === draft.id}
 												<Check class="h-4 w-4" />
@@ -502,8 +502,8 @@
 										<button
 											class="k-icon-btn"
 											onclick={() => handleReject(draft)}
-											title="Reject (r)"
-											aria-label="Reject"
+											title={$t('Reject (r)')}
+											aria-label={$t('Reject')}
 										>
 											<X class="h-4 w-4" />
 										</button>
@@ -512,8 +512,8 @@
 											class="k-icon-btn"
 											class:copied={copiedId === draft.id}
 											onclick={() => copyDraft(draft)}
-											title={copiedId === draft.id ? 'Copied' : 'Copy again (c)'}
-											aria-label={copiedId === draft.id ? 'Copied' : 'Copy to clipboard'}
+											title={copiedId === draft.id ? $t('Copied') : $t('Copy again (c)')}
+											aria-label={copiedId === draft.id ? $t('Copied') : $t('Copy to clipboard')}
 										>
 											{#if copiedId === draft.id}
 												<Check class="h-4 w-4" />
@@ -524,16 +524,16 @@
 										<button
 											class="k-icon-btn"
 											onclick={() => handleReopen(draft)}
-											title="Move back to pending"
-											aria-label="Reopen"
+											title={$t('Move back to pending')}
+											aria-label={$t('Reopen')}
 										>
 											<RotateCcw class="h-4 w-4" />
 										</button>
 										<button
 											class="k-icon-btn danger"
 											onclick={() => handleDelete(draft)}
-											title="Delete (d)"
-											aria-label="Delete"
+											title={$t('Delete (d)')}
+											aria-label={$t('Delete')}
 										>
 											<Trash2 class="h-4 w-4" />
 										</button>

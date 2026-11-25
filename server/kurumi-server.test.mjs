@@ -118,4 +118,24 @@ describe('self-hosted sync server', () => {
 		expect(await bucket.get('dir')).toBeNull();
 		expect(await bucket.get('file/under')).toBeNull();
 	});
+
+	it('adds and removes devices over HTTP, and remembers them across a restart', async () => {
+		const first = await start();
+		const { token } = await connect(first);
+		const as = (t) => ({ Authorization: `Bearer ${t}` });
+		const added = await (await fetch(`${first.url}/devices`, { method: 'POST', headers: as(token), body: JSON.stringify({ name: 'Phone' }) })).json();
+		expect(added.name).toBe('Phone');
+		await new Promise((done) => first.server.close(done));
+		running.length = 0;
+
+		const second = await start({ dataDir: first.dataDir });
+		expect(second.setupCode).toBeNull();
+		const listed = await (await fetch(`${second.url}/devices`, { headers: as(added.token) })).json();
+		expect(listed.devices.map((d) => [d.name, d.current])).toEqual([['First device', false], ['Phone', true]]);
+		expect((await fetch(`${second.url}/devices?id=${added.id}`, { method: 'DELETE', headers: as(token) })).status).toBe(200);
+		expect((await fetch(`${second.url}/sync`, { headers: as(added.token) })).status).toBe(403);
+		// Browsers ask first before a DELETE or POST from another address
+		const preflight = await fetch(`${second.url}/devices`, { method: 'OPTIONS' });
+		expect(preflight.headers.get('access-control-allow-methods')).toMatch(/POST.*DELETE/);
+	});
 });

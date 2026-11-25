@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	import { t } from '$lib/i18n';
 	import { getMemoryObjectsByTopic } from '$lib/db';
 	import ReadNav from '$lib/components/ReadNav.svelte';
 	import NoteCard from '$lib/components/NoteCard.svelte';
@@ -22,10 +23,10 @@
 <div class="k-page">
 	<header class="k-page-header">
 		<div class="min-w-0">
-			<p class="eyebrow"><Hash class="h-3.5 w-3.5" /> Topic</p>
+			<p class="eyebrow"><Hash class="h-3.5 w-3.5" /> {$t('Topic')}</p>
 			<h1 class="k-page-title break-words">{topic}</h1>
 			<p class="k-page-subtitle">
-				{memories.length} memor{memories.length === 1 ? 'y' : 'ies'} on this topic
+				{$t.n(memories.length, '{n} memory on this topic', '{n} memories on this topic')}
 			</p>
 		</div>
 	</header>
@@ -39,9 +40,9 @@
 	{:else}
 		<div class="k-empty">
 			<Hash />
-			<p class="k-empty-title">No notes on this topic</p>
-			<p>Topics are found in your notes as they're processed.</p>
-			<a href="/read" class="k-btn mt-2">All notes</a>
+			<p class="k-empty-title">{$t('No notes on this topic')}</p>
+			<p>{$t("Topics are found in your notes as they're processed.")}</p>
+			<a href="/read" class="k-btn mt-2">{$t('All notes')}</a>
 		</div>
 	{/if}
 </div>

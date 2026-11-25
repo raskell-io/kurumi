@@ -12,6 +12,7 @@
 	import { storeBlob } from '$lib/db/blob-store';
 	import { goto } from '$app/navigation';
 	import { X } from 'lucide-svelte';
+	import { t, tr } from '$lib/i18n';
 
 	type CaptureMode = 'voice-memo' | 'meeting';
 
@@ -78,8 +79,6 @@
 		return `${prefix} — ${date}, ${time}`;
 	}
 
-	let modalTitle = $derived(mode === 'meeting' ? 'Meeting' : 'Voice memo');
-
 	async function handleComplete({
 		blob,
 		mimeType,
@@ -119,7 +118,7 @@
 			// they land.
 			void transcribeMemoryAudio(memory.id, blob, mimeType);
 		} catch (err) {
-			saveError = err instanceof Error ? err.message : `Failed to save ${modalTitle.toLowerCase()}`;
+			saveError = err instanceof Error ? err.message : (mode === 'meeting' ? tr('Failed to save meeting') : tr('Failed to save voice memo'));
 			saving = false;
 		}
 	}
@@ -178,24 +177,24 @@
 		<div class="k-dialog !max-w-sm" use:dialog={{ onClose: requestClose, escape: false }}>
 			<div class="flex items-center justify-between py-2.5 pr-2.5 pl-4">
 				<h2 id="voice-capture-title" class="text-sm font-semibold text-[var(--color-text)]">
-					{mode === 'meeting' ? 'Record meeting' : 'Record voice memo'}
+					{mode === 'meeting' ? $t('Record meeting') : $t('Record voice memo')}
 				</h2>
 				<button
 					type="button"
 					onclick={requestClose}
 					disabled={saving}
 					class="k-icon-btn"
-					aria-label="Close"
+					aria-label={$t('Close')}
 				>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
 
 			{#if confirmDiscard}
-				<div class="mx-4 mb-2 flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-bg-secondary)] px-3 py-2 text-sm" role="alertdialog" aria-label="Discard recording?">
-					<span class="flex-1 text-[var(--color-text)]">Discard this recording?</span>
-					<button bind:this={keepButton} class="k-btn k-btn-sm" onclick={() => (confirmDiscard = false)}>Keep recording</button>
-					<button class="k-btn k-btn-sm k-btn-danger" onclick={discardAndClose}>Discard</button>
+				<div class="mx-4 mb-2 flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-bg-secondary)] px-3 py-2 text-sm" role="alertdialog" aria-label={$t('Discard recording?')}>
+					<span class="flex-1 text-[var(--color-text)]">{$t('Discard this recording?')}</span>
+					<button bind:this={keepButton} class="k-btn k-btn-sm" onclick={() => (confirmDiscard = false)}>{$t('Keep recording')}</button>
+					<button class="k-btn k-btn-sm k-btn-danger" onclick={discardAndClose}>{$t('Discard')}</button>
 				</div>
 			{/if}
 
@@ -204,18 +203,17 @@
 					<div
 						class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--color-accent)] border-t-transparent"
 					></div>
-					<p class="text-sm text-[var(--color-text-muted)]">Saving {modalTitle.toLowerCase()}…</p>
+					<p class="text-sm text-[var(--color-text-muted)]">{mode === 'meeting' ? $t('Saving meeting…') : $t('Saving voice memo…')}</p>
 				</div>
 			{:else if saveError}
 				<div class="flex flex-col items-center gap-3 px-6 py-8 text-center">
 					<p class="text-sm text-[var(--color-danger)]">{saveError}</p>
-					<button type="button" onclick={() => (saveError = null)} class="k-btn">Try again</button>
+					<button type="button" onclick={() => (saveError = null)} class="k-btn">{$t('Try again')}</button>
 				</div>
 			{:else}
 				{#if mode === 'meeting'}
 					<p class="px-4 text-xs leading-relaxed text-[var(--color-text-muted)]">
-						Long-form recording. When you stop, the meeting is transcribed and summarized with
-						to-dos, decisions, and key topics.
+						{$t('Long-form recording. When you stop, the meeting is transcribed and summarized with to-dos, decisions, and key topics.')}
 					</p>
 
 					<!-- Tab/window audio toggle (remote-meeting-enhanced mode) -->
@@ -231,13 +229,12 @@
 							class="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
 						/>
 						<span class="min-w-0 flex-1">
-							<span class="block text-sm text-[var(--color-text)]">Capture tab/window audio</span>
+							<span class="block text-sm text-[var(--color-text)]">{$t('Capture tab/window audio')}</span>
 							<span class="mt-0.5 block text-xs text-[var(--color-text-faint)]">
 								{#if tabAudioSupported}
-									Records a Zoom/Meet/Teams call alongside your mic. After starting, pick the tab or
-									window and check “Share tab audio”.
+									{$t('Records a Zoom/Meet/Teams call alongside your mic. After starting, pick the tab or window and check “Share tab audio”.')}
 								{:else}
-									Not supported in this browser. Use Chrome, Edge, or Firefox.
+									{$t('Not supported in this browser. Use Chrome, Edge, or Firefox.')}
 								{/if}
 							</span>
 						</span>
@@ -246,14 +243,14 @@
 				{#if folderOptions.length > 0}
 					<div class="flex items-center gap-3 px-4 pt-3">
 						<label for="voice-folder" class="shrink-0 text-xs text-[var(--color-text-muted)]">
-							Save to
+							{$t('Save to')}
 						</label>
 						<select
 							id="voice-folder"
 							bind:value={selectedFolderId}
 							class="k-input !h-8 min-w-0 flex-1 !text-[0.8125rem]"
 						>
-							<option value={null}>Root</option>
+							<option value={null}>{$t('Root')}</option>
 							{#each folderOptions as option (option.id)}
 								<option value={option.id}>{option.label}</option>
 							{/each}

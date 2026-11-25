@@ -11,6 +11,7 @@
 	import { formatMoment } from '$lib/dates/format';
 	import MarkdownRenderer from './MarkdownRenderer.svelte';
 	import { onMount } from 'svelte';
+	import { t } from '$lib/i18n';
 
 	interface Props {
 		memoryId: string;
@@ -55,7 +56,7 @@
 	onMount(() => focusEntry(0));
 
 	// When, as people say it: "Today 10:47", "Yesterday 18:02", "Nov 12, 10:47".
-	const when = (ts: number) => (ts ? formatMoment(ts) : 'Unknown time');
+	const when = (ts: number) => (ts ? formatMoment(ts) : $t('Unknown time'));
 	// Two versions in one minute are told apart by their seconds.
 	const labels = $derived(
 		versions.map((v, i) => {
@@ -97,17 +98,17 @@
 >
 	<div class="k-dialog modal" use:dialog={{ onClose: () => onClose?.(), escape: false }} onclick={(e) => e.stopPropagation()} role="document">
 		<div class="header">
-			<h2 id="version-history-title">Version history</h2>
-			<button type="button" class="k-icon-btn" onclick={() => onClose?.()} aria-label="Close">
+			<h2 id="version-history-title">{$t('Version history')}</h2>
+			<button type="button" class="k-icon-btn" onclick={() => onClose?.()} aria-label={$t('Close')}>
 				<X class="h-4 w-4" />
 			</button>
 		</div>
 
 		{#if versions.length === 0}
-			<div class="empty">No edit history recorded for this note yet.</div>
+			<div class="empty">{$t('No edit history recorded for this note yet.')}</div>
 		{:else}
 			<div class="layout">
-				<ul class="list" bind:this={listRef} aria-label="Versions">
+				<ul class="list" bind:this={listRef} aria-label={$t('Versions')}>
 					{#each versions as version, i (version.hash || version.index)}
 						<li>
 							<button
@@ -120,10 +121,10 @@
 							>
 								<span class="entry-title">
 									{labels[i]}
-									{#if i === 0}<span class="k-badge k-badge-accent">Current</span>{/if}
+									{#if i === 0}<span class="k-badge k-badge-accent">{$t('Current')}</span>{/if}
 								</span>
 								{#if version.title !== currentTitle}
-									<span class="entry-time">Titled “{version.title || 'Untitled'}”</span>
+									<span class="entry-time">{$t('Titled “{title}”', { title: version.title || $t('Untitled') })}</span>
 								{/if}
 							</button>
 						</li>
@@ -134,7 +135,7 @@
 					{#if selected}
 						<div class="preview-head">
 							<div class="min-w-0">
-								<div class="preview-title">{selected.title || 'Untitled'}</div>
+								<div class="preview-title">{selected.title || $t('Untitled')}</div>
 								<div class="preview-meta">
 									{labels[selectedIndex]}
 									{#each selected.tags as tag}<span class="tag">#{tag}</span>{/each}
@@ -145,13 +146,13 @@
 								class="k-btn k-btn-ghost source-toggle"
 								aria-pressed={showSource}
 								onclick={() => (showSource = !showSource)}
-								title={showSource ? 'Show it as in Read mode' : 'Show the Markdown'}
+								title={showSource ? $t('Show it as in Read mode') : $t('Show the Markdown')}
 							>
 								<Code class="h-3.5 w-3.5" /> Markdown
 							</button>
 						</div>
 						{#if !selected.bodyMarkdown?.trim()}
-							<p class="body-empty">Empty</p>
+							<p class="body-empty">{$t('Empty')}</p>
 						{:else if showSource}
 							<pre class="body">{selected.bodyMarkdown}</pre>
 						{:else}
@@ -170,13 +171,13 @@
 		<div class="footer">
 			<span class="hint">
 				{#if versions.length > 0 && selectedIndex === 0}
-					This is the current version
+					{$t('This is the current version')}
 				{:else if versions.length > 0}
-					Restoring adds a new edit — nothing is lost
+					{$t('Restoring adds a new edit — nothing is lost')}
 				{/if}
 			</span>
 			<div class="actions">
-				<button type="button" class="k-btn k-btn-ghost" onclick={() => onClose?.()}>Close</button>
+				<button type="button" class="k-btn k-btn-ghost" onclick={() => onClose?.()}>{$t('Close')}</button>
 				{#if versions.length > 0}
 					<button
 						type="button"
@@ -184,7 +185,7 @@
 						onclick={doRestore}
 						disabled={selectedIndex === 0}
 					>
-						<RotateCcw class="h-3.5 w-3.5" /> Restore
+						<RotateCcw class="h-3.5 w-3.5" /> {$t('Restore')}
 					</button>
 				{/if}
 			</div>

@@ -5,6 +5,7 @@
  */
 
 import { writable } from 'svelte/store';
+import { msg } from '$lib/i18n';
 
 const KEY = 'kurumi-labs';
 
@@ -28,9 +29,9 @@ labsEnabled.subscribe((on) => {
 });
 
 export const LAB_PAGES = [
-	{ href: '/habits', label: 'Habits', description: 'Daily habit tracker with streaks' },
-	{ href: '/flashcards', label: 'Flashcards', description: 'Spaced-repetition cards from your notes' },
-	{ href: '/timeline', label: 'Timeline', description: 'Everything you captured, by date' },
-	{ href: '/smart-folders', label: 'Smart folders', description: 'Saved filters that stay up to date' },
-	{ href: '/workflows', label: 'Workflows', description: 'Instructions the assistant runs on a schedule' }
+	{ href: '/habits', label: msg('Habits'), description: msg('Daily habit tracker with streaks') },
+	{ href: '/flashcards', label: msg('Flashcards'), description: msg('Spaced-repetition cards from your notes') },
+	{ href: '/timeline', label: msg('Timeline'), description: msg('Everything you captured, by date') },
+	{ href: '/smart-folders', label: msg('Smart folders'), description: msg('Saved filters that stay up to date') },
+	{ href: '/workflows', label: msg('Workflows'), description: msg('Instructions the assistant runs on a schedule') }
 ] as const;

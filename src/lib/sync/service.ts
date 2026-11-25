@@ -11,6 +11,7 @@ import {
 	docEvents as events,
 	docActionItems as actionItems
 } from '$lib/db';
+import { msg, tr } from '$lib/i18n';
 import { setSyncing, setSyncSuccess, setSyncError, syncState } from './status';
 import { openFromSync, sealForSync, encryptingTransport, SyncLockedError, WrongPassphraseError, isLockMessage } from './crypto';
 
@@ -206,13 +207,13 @@ export function isSyncConfigured(): boolean {
 
 export async function testS3Connection(): Promise<{ success: boolean; error?: string }> {
 	const config = getS3Config();
-	if (!config) return { success: false, error: 'S3 not configured' };
+	if (!config) return { success: false, error: msg('S3 not configured') };
 	return s3Test(config);
 }
 
 export async function testWebDAVConnection(): Promise<{ success: boolean; error?: string }> {
 	const config = getWebDAVConfig();
-	if (!config) return { success: false, error: 'WebDAV not configured' };
+	if (!config) return { success: false, error: msg('WebDAV not configured') };
 	return webdavTest(config);
 }
 
@@ -222,14 +223,14 @@ export async function testLocalFSConnection(): Promise<{ success: boolean; error
 
 export async function testAzureBlobConnection(): Promise<{ success: boolean; error?: string }> {
 	const config = getAzureBlobConfig();
-	if (!config) return { success: false, error: 'Azure Blob not configured' };
+	if (!config) return { success: false, error: msg('Azure Blob not configured') };
 	return azureBlobTest(config);
 }
 
 export async function testConnection(): Promise<{ success: boolean; error?: string }> {
 	const config = getSyncConfig();
 	if (!config) {
-		return { success: false, error: 'Sync not configured' };
+		return { success: false, error: msg('Sync not configured') };
 	}
 
 	try {
@@ -246,12 +247,12 @@ export async function testConnection(): Promise<{ success: boolean; error?: stri
 		}
 
 		if (response.status === 401 || response.status === 403) {
-			return { success: false, error: 'Invalid authentication token' };
+			return { success: false, error: msg('Invalid authentication token') };
 		}
 
 		return { success: false, error: `Server returned ${response.status}` };
 	} catch (err) {
-		const message = err instanceof Error ? err.message : 'Network error';
+		const message = err instanceof Error ? err.message : msg('Network error');
 		return { success: false, error: message };
 	}
 }
@@ -349,7 +350,7 @@ async function syncBlobsBestEffort(transport: ObjectTransport): Promise<void> {
 async function syncR2(): Promise<{ success: boolean; error?: string }> {
 	const config = getSyncConfig();
 	if (!config) {
-		return { success: false, error: 'R2 sync not configured' };
+		return { success: false, error: msg('R2 sync not configured') };
 	}
 
 	setSyncing();
@@ -383,7 +384,7 @@ async function syncR2(): Promise<{ success: boolean; error?: string }> {
 			const localBinary = binaryToPush();
 			await pushToRemote(config, await sealForSync(localBinary));
 		} catch (pushErr) {
-			const message = pushErr instanceof Error ? pushErr.message : 'Failed to push';
+			const message = pushErr instanceof Error ? pushErr.message : msg('Failed to push');
 			setSyncError(`Push failed: ${message}`);
 			return { success: false, error: `Push failed: ${message}` };
 		}
@@ -397,7 +398,7 @@ async function syncR2(): Promise<{ success: boolean; error?: string }> {
 		setSyncSuccess();
 		return { success: true };
 	} catch (err) {
-		const message = err instanceof Error ? err.message : 'Sync failed';
+		const message = err instanceof Error ? err.message : msg('Sync failed');
 		console.error('Sync error:', err);
 		setSyncError(message);
 		return { success: false, error: message };
@@ -411,7 +412,7 @@ async function syncR2(): Promise<{ success: boolean; error?: string }> {
 async function syncS3(): Promise<{ success: boolean; error?: string }> {
 	const config = getS3Config();
 	if (!config) {
-		return { success: false, error: 'S3 sync not configured' };
+		return { success: false, error: msg('S3 sync not configured') };
 	}
 
 	const vaultId = get(currentVaultId);
@@ -445,7 +446,7 @@ async function syncS3(): Promise<{ success: boolean; error?: string }> {
 			const localBinary = binaryToPush();
 			await s3Push(config, vaultId, await sealForSync(localBinary));
 		} catch (pushErr) {
-			const message = pushErr instanceof Error ? pushErr.message : 'Failed to push';
+			const message = pushErr instanceof Error ? pushErr.message : msg('Failed to push');
 			setSyncError(`S3 push failed: ${message}`);
 			return { success: false, error: `S3 push failed: ${message}` };
 		}
@@ -458,7 +459,7 @@ async function syncS3(): Promise<{ success: boolean; error?: string }> {
 		setSyncSuccess();
 		return { success: true };
 	} catch (err) {
-		const message = err instanceof Error ? err.message : 'S3 sync failed';
+		const message = err instanceof Error ? err.message : msg('S3 sync failed');
 		setSyncError(message);
 		return { success: false, error: message };
 	}
@@ -469,7 +470,7 @@ async function syncS3(): Promise<{ success: boolean; error?: string }> {
  */
 async function syncWebDAV(): Promise<{ success: boolean; error?: string }> {
 	const config = getWebDAVConfig();
-	if (!config) return { success: false, error: 'WebDAV not configured' };
+	if (!config) return { success: false, error: msg('WebDAV not configured') };
 	const vaultId = get(currentVaultId);
 	setSyncing();
 	try {
@@ -484,9 +485,9 @@ async function syncWebDAV(): Promise<{ success: boolean; error?: string }> {
 		setSyncSuccess();
 		return { success: true };
 	} catch (err) {
-		const msg = err instanceof Error ? err.message : 'WebDAV sync failed';
-		setSyncError(msg);
-		return { success: false, error: msg };
+		const failure = err instanceof Error ? err.message : msg('WebDAV sync failed');
+		setSyncError(failure);
+		return { success: false, error: failure };
 	}
 }
 
@@ -915,7 +916,7 @@ async function runLocalFSSync(): Promise<{ success: boolean; error?: string }> {
 				const fingerprint = hashText(file.text);
 				if (reportedBadMetadata !== fingerprint) {
 					reportedBadMetadata = fingerprint;
-					showNotice(`${file.path} isn't valid JSON. Kurumi leaves it alone until it's fixed.`);
+					showNotice(tr("{path} isn't valid JSON. Kurumi leaves it alone until it's fixed.", { path: file.path }));
 				}
 			}
 		}
@@ -1006,7 +1007,7 @@ async function runLocalFSSync(): Promise<{ success: boolean; error?: string }> {
 		}
 
 		if (session.rescued.length > 0) {
-			showNotice(`Kept a copy of ${session.rescued.length} changed file(s) in .kurumi/rescued`);
+			showNotice(tr('Kept a copy of {n} changed file(s) in .kurumi/rescued', { n: session.rescued.length }));
 		}
 
 		// Something left for the next run: no signature makes the watch start it.
@@ -1015,18 +1016,20 @@ async function runLocalFSSync(): Promise<{ success: boolean; error?: string }> {
 
 		if (session.failed.length > 0) {
 			const named = session.failed.slice(0, 3).join(', ');
-			const more = session.failed.length > 3 ? ` and ${session.failed.length - 3} more` : '';
-			const msg = `Everything else is synced, but these couldn't be written: ${named}${more}`;
-			setSyncError(msg);
-			return { success: false, error: msg };
+			const failure =
+				session.failed.length > 3
+					? tr("Everything else is synced, but these couldn't be written: {named} and {more} more", { named, more: session.failed.length - 3 })
+					: tr("Everything else is synced, but these couldn't be written: {named}", { named });
+			setSyncError(failure);
+			return { success: false, error: failure };
 		}
 
 		setSyncSuccess();
 		return { success: true };
 	} catch (err) {
-		const msg = err instanceof Error ? err.message : 'Local FS sync failed';
-		setSyncError(msg);
-		return { success: false, error: msg };
+		const failure = err instanceof Error ? err.message : msg('Local FS sync failed');
+		setSyncError(failure);
+		return { success: false, error: failure };
 	}
 }
 
@@ -1035,7 +1038,7 @@ async function runLocalFSSync(): Promise<{ success: boolean; error?: string }> {
  */
 async function syncAzureBlob(): Promise<{ success: boolean; error?: string }> {
 	const config = getAzureBlobConfig();
-	if (!config) return { success: false, error: 'Azure Blob not configured' };
+	if (!config) return { success: false, error: msg('Azure Blob not configured') };
 	const vaultId = get(currentVaultId);
 	setSyncing();
 	try {
@@ -1050,9 +1053,9 @@ async function syncAzureBlob(): Promise<{ success: boolean; error?: string }> {
 		setSyncSuccess();
 		return { success: true };
 	} catch (err) {
-		const msg = err instanceof Error ? err.message : 'Azure Blob sync failed';
-		setSyncError(msg);
-		return { success: false, error: msg };
+		const failure = err instanceof Error ? err.message : msg('Azure Blob sync failed');
+		setSyncError(failure);
+		return { success: false, error: failure };
 	}
 }
 
@@ -1122,13 +1125,13 @@ async function pushToMirrors(): Promise<void> {
  */
 async function syncGitMethod(): Promise<{ success: boolean; error?: string }> {
 	if (!isGitSyncConfigured()) {
-		return { success: false, error: 'Git sync not configured' };
+		return { success: false, error: msg('Git sync not configured') };
 	}
 
 	try {
 		const currentVault = get(vaults).find((v) => v.id === get(currentVaultId));
 		if (!currentVault) {
-			return { success: false, error: 'No vault selected' };
+			return { success: false, error: msg('No vault selected') };
 		}
 
 		const localMemories = get(memoryObjects).filter((m) => m.vaultId === currentVault.id);
@@ -1176,7 +1179,7 @@ async function syncGitMethod(): Promise<{ success: boolean; error?: string }> {
 		);
 		return { success: true };
 	} catch (err) {
-		const message = err instanceof Error ? err.message : 'Git sync failed';
+		const message = err instanceof Error ? err.message : msg('Git sync failed');
 		// Conflicts aren't really errors — they need user input. The
 		// git service already transitioned gitSyncState to 'conflict',
 		// so we just report the pause without flagging an error.

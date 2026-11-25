@@ -16,6 +16,8 @@
  * Their licences are in /fonts/licenses/.
  */
 
+import { msg } from '$lib/i18n';
+
 export interface EditorFont {
 	id: string;
 	/** Shown in the picker, set in the face itself. */
@@ -34,7 +36,7 @@ export const EDITOR_FONTS: EditorFont[] = [
 	{
 		id: 'quattro',
 		name: 'iA Writer Quattro',
-		blurb: 'A writer’s typewriter: four widths, steady rhythm, every character plain to see.',
+		blurb: msg('A writer’s typewriter: four widths, steady rhythm, every character plain to see.'),
 		family: 'iA Writer Quattro S',
 		files: [],
 		scripts: 'Latin, Latin Extended, Cyrillic, Greek'
@@ -42,7 +44,7 @@ export const EDITOR_FONTS: EditorFont[] = [
 	{
 		id: 'geist',
 		name: 'Geist',
-		blurb: 'The interface’s own sans: neutral, compact, for notes that are mostly lists and facts.',
+		blurb: msg('The interface’s own sans: neutral, compact, for notes that are mostly lists and facts.'),
 		family: 'Geist',
 		files: [],
 		scripts: 'Latin, Latin Extended, Cyrillic'
@@ -50,7 +52,7 @@ export const EDITOR_FONTS: EditorFont[] = [
 	{
 		id: 'newsreader',
 		name: 'Newsreader',
-		blurb: 'A book serif made for screens, with true italics: a note reads like a page.',
+		blurb: msg('A book serif made for screens, with true italics: a note reads like a page.'),
 		family: 'Newsreader',
 		files: ['/fonts/optional/Newsreader-Variable.woff2', '/fonts/optional/Newsreader-Italic-Variable.woff2'],
 		scripts: 'Latin, Latin Extended, Vietnamese'
@@ -58,7 +60,7 @@ export const EDITOR_FONTS: EditorFont[] = [
 	{
 		id: 'atkinson',
 		name: 'Atkinson Hyperlegible',
-		blurb: 'Drawn so no two characters can be mistaken for each other: for tired eyes and small type.',
+		blurb: msg('Drawn so no two characters can be mistaken for each other: for tired eyes and small type.'),
 		family: 'Atkinson Hyperlegible Next',
 		files: ['/fonts/optional/AtkinsonHyperlegibleNext-Variable.woff2', '/fonts/optional/AtkinsonHyperlegibleNext-Italic-Variable.woff2'],
 		scripts: 'Latin, Latin Extended'

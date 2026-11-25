@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+import { t, tr, msg } from '$lib/i18n';
 	import { pwaInfo } from 'virtual:pwa-info';
 	import { onMount, tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -46,6 +47,7 @@
 	import { setupVisibilitySync, teardownVisibilitySync, setupAutoSync, teardownAutoSync, isSyncConfigured } from '$lib/sync';
 	import SyncFab from '$lib/components/SyncFab.svelte';
 	import { deviceDialog, pairingApplied } from '$lib/sync/devices';
+	import { reportDialog } from '$lib/diagnostics';
 	import { gitSyncState } from '$lib/git/status';
 	import GitConflictModal from '$lib/components/GitConflictModal.svelte';
 	import UndoToast from '$lib/components/UndoToast.svelte';
@@ -172,6 +174,7 @@
 	let showFavorites = $state(true);
 	let showLabs = $state(false);
 	let theme = $state<'light' | 'dark' | 'system'>('system');
+	let themeName = $derived(theme === 'light' ? msg('light') : theme === 'dark' ? msg('dark') : msg('system'));
 	let sidebarCollapsed = $state(false);
 	let showConflictModal = $state(false);
 	let showAgentPane = $state(false);
@@ -309,7 +312,7 @@
 	/** "Folder / Sub" of a tab's note, for the stack list. */
 	const tabFolder = (tab: { folderId: string | null }) => folderNames(tab.folderId).join(' / ');
 	/** A tab's tooltip: where the note is, then its title. */
-	const tabPath = (tab: { title: string; folderId: string | null }) => [...folderNames(tab.folderId), tab.title || 'Untitled'].join(' / ');
+	const tabPath = (tab: { title: string; folderId: string | null }) => [...folderNames(tab.folderId), tab.title || $t('Untitled')].join(' / ');
 
 	// The note's controls give way on a narrow bar: folder first, then the word count, then "Edited …".
 	let barWidth = $state(0);
@@ -397,7 +400,7 @@
 		}
 
 		// Add memory title
-		path.push(memory.title || 'Untitled');
+		path.push(memory.title || $t('Untitled'));
 		return path;
 	});
 
@@ -408,6 +411,7 @@
 		label: string;
 		icon: typeof Search;
 		hint?: string;
+		key?: string;
 		count?: () => number;
 		warn?: boolean;
 	};
@@ -419,13 +423,13 @@
 	let pendingProposalCount = $derived($reminderProposals.filter((p) => p.status === 'pending').length);
 
 	const primaryNav: NavItem[] = [
-		{ href: '/', label: 'Home', icon: House, hint: 'Home: capture, to-dos and Ask Kurumi' },
-		{ href: '/daily', label: 'Today', icon: CalendarDays, hint: `Today's daily note (${modKey}D)` },
-		{ href: '/inbox', label: 'Inbox', icon: Inbox, hint: `Inbox (${modKey}⇧I)` },
-		{ href: '/calendar', label: 'Calendar', icon: Calendar, hint: `Calendar (${modKey}⇧C)` },
-		{ href: '/actions', label: 'To-dos', icon: CheckSquare, hint: `To-dos (${modKey}⇧A)`, count: () => openActionCount },
-		{ href: '/proposals', label: 'Suggested reminders', icon: Bell, hint: 'Reminders suggested from your notes, to approve or skip', count: () => pendingProposalCount, warn: true },
-		{ href: '/drafts', label: 'Drafts', icon: Pencil, hint: 'Email and calendar drafts from your notes' }
+		{ href: '/', label: msg('Home'), icon: House, hint: msg('Home: capture, to-dos and Ask Kurumi') },
+		{ href: '/daily', label: msg('Today'), icon: CalendarDays, hint: msg("Today's daily note ({key})"), key: `${modKey}D` },
+		{ href: '/inbox', label: msg('Inbox'), icon: Inbox, hint: msg('Inbox ({key})'), key: `${modKey}⇧I` },
+		{ href: '/calendar', label: msg('Calendar'), icon: Calendar, hint: msg('Calendar ({key})'), key: `${modKey}⇧C` },
+		{ href: '/actions', label: msg('To-dos'), icon: CheckSquare, hint: msg('To-dos ({key})'), key: `${modKey}⇧A`, count: () => openActionCount },
+		{ href: '/proposals', label: msg('Suggested reminders'), icon: Bell, hint: msg('Reminders suggested from your notes, to approve or skip'), count: () => pendingProposalCount, warn: true },
+		{ href: '/drafts', label: msg('Drafts'), icon: Pencil, hint: msg('Email and calendar drafts from your notes') }
 	];
 
 	// Shown under "More" until opened (remembered per device): reachable, not in the way.
@@ -446,25 +450,21 @@
 	// The footer's menu: the places that were icons without names.
 	let showFooterMenu = $state(false);
 	let footerMenuButton: HTMLButtonElement | undefined = $state();
-	// "Graph (⌘G)": the name, and the shortcut.
-	const placeName = (label: string) => label.replace(/\s*\(.*\)$/, '');
-	const placeKey = (label: string) => /\((.*)\)$/.exec(label)?.[1] ?? '';
-
 	const workNav: NavItem[] = [
-		{ href: '/projects', label: 'Projects', icon: FolderKanban },
-		{ href: '/meetings', label: 'Meetings', icon: CalendarClock, hint: 'Recurring meetings and their agendas' },
-		{ href: '/decisions', label: 'Decisions', icon: Gavel, hint: 'Decision log' },
-		{ href: '/questions', label: 'Questions', icon: HelpCircle, hint: 'Questions to get answered', count: () => openQuestionCount }
+		{ href: '/projects', label: msg('Projects'), icon: FolderKanban },
+		{ href: '/meetings', label: msg('Meetings'), icon: CalendarClock, hint: msg('Recurring meetings and their agendas') },
+		{ href: '/decisions', label: msg('Decisions'), icon: Gavel, hint: msg('Decision log') },
+		{ href: '/questions', label: msg('Questions'), icon: HelpCircle, hint: msg('Questions to get answered'), count: () => openQuestionCount }
 	];
 
 	let footerNav = $derived<NavItem[]>([
-		{ href: '/graph', label: `Graph (${modKey}G)`, icon: GitFork },
+		{ href: '/graph', label: msg('Graph'), key: `${modKey}G`, icon: GitFork },
 		isReadMode
-			? { href: currentNoteId ? `/memory/${currentNoteId}` : '/', label: 'Edit', icon: Pencil }
-			: { href: '/read', label: `Read mode (${modKey}⇧R)`, icon: BookOpen },
-		{ href: '/references', label: `References (${modKey}R)`, icon: Tag },
-		{ href: '/trash', label: 'Trash', icon: Trash2 },
-		{ href: '/settings', label: `Settings (${modKey},)`, icon: Settings }
+			? { href: currentNoteId ? `/memory/${currentNoteId}` : '/', label: msg('Edit'), icon: Pencil }
+			: { href: '/read', label: msg('Read mode'), key: `${modKey}⇧R`, icon: BookOpen },
+		{ href: '/references', label: msg('References'), key: `${modKey}R`, icon: Tag },
+		{ href: '/trash', label: msg('Trash'), icon: Trash2 },
+		{ href: '/settings', label: msg('Settings'), key: `${modKey},`, icon: Settings }
 	]);
 
 	let currentPath = $derived(currentRoutePath($page.route.id, $page.params, $page.url.pathname));
@@ -774,7 +774,7 @@
 				// (Edits stashed for its notes are restored as it opens: $lib/unsaved.)
 				await openLinkedVault(linked).catch((err) => {
 					const missing = err instanceof DOMException && err.name === 'NotFoundError';
-					showNotice(missing ? `The folder of "${linked.name}" wasn't found. Showing your Kurumi vault instead.` : `Couldn't open "${linked.name}". Showing your Kurumi vault instead.`);
+					showNotice(missing ? tr('The folder of "{name}" wasn\'t found. Showing your Kurumi vault instead.', { name: linked.name }) : tr('Couldn\'t open "{name}". Showing your Kurumi vault instead.', { name: linked.name }));
 				});
 			}
 			initSearch();
@@ -951,7 +951,7 @@
 	// Skip link: the note's title or editor if there is one, else the page itself.
 	function focusMain() {
 		const main = document.getElementById('main-content');
-		const target = main?.querySelector<HTMLElement>('[aria-label="Note title"], .ProseMirror, h1, [autofocus]');
+		const target = main?.querySelector<HTMLElement>('[data-note-title], .ProseMirror, h1, [autofocus]');
 		if (target) {
 			if (target.matches('h1')) target.tabIndex = -1;
 			target.focus();
@@ -1021,7 +1021,7 @@
 
 <svelte:head>
 	<!-- Static SEO metadata, Open Graph and JSON-LD live in src/app.html so they are in the served HTML. -->
-	<title>Kurumi - Your Second Brain</title>
+	<title>{$t('Kurumi - Your Second Brain')}</title>
 
 	<!-- PWA Manifest -->
 	{#if pwaInfo}
@@ -1040,14 +1040,14 @@
 	</div>
 {:else}
 	<!-- First Tab stop: straight to the page, past the sidebar and the tabs. -->
-	<a href="#main-content" class="skip-link" onclick={(e) => { e.preventDefault(); focusMain(); }}>Skip to content</a>
+	<a href="#main-content" class="skip-link" onclick={(e) => { e.preventDefault(); focusMain(); }}>{$t('Skip to content')}</a>
 	<div class="app-shell flex h-[100dvh]" class:shell-no-sidebar={($focusMode || sidebarCollapsed) && !isMobile}>
 		<!-- Mobile overlay -->
 		{#if isMobile && sidebarOpen}
 			<button
 				class="animate-backdrop fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]"
 				onclick={() => (sidebarOpen = false)}
-				aria-label="Close sidebar"
+				aria-label={$t('Close sidebar')}
 			></button>
 		{/if}
 
@@ -1058,7 +1058,7 @@
 			class:shadow-2xl={isMobile && sidebarOpen}
 			inert={($focusMode || sidebarCollapsed) && !isMobile}
 			style="width: {isMobile ? undefined : `${sidebarWidth}px`}; --sidebar-width: {sidebarWidth}px;"
-			aria-label="Sidebar"
+			aria-label={$t('Sidebar')}
 			bind:this={asideEl}
 		>
 			<span
@@ -1070,7 +1070,7 @@
 			></span>
 			<!-- Header: vault + quick actions -->
 			<div class="flex items-center gap-1 px-2 pb-1 pt-2 safe-top">
-				<a href="/" class="shrink-0 rounded-md p-1 hover:bg-[var(--color-hover)]" aria-label="Go to home" onclick={handleNoteClick}>
+				<a href="/" class="shrink-0 rounded-md p-1 hover:bg-[var(--color-hover)]" aria-label={$t('Go to home')} onclick={handleNoteClick}>
 					<img src="/icon-192.avif" alt="" class="h-6 w-6 rounded-md" />
 				</a>
 				<div class="min-w-0 flex-1">
@@ -1080,21 +1080,21 @@
 					onclick={handleNewNote}
 					class="k-icon-btn"
 					class:hidden={!$currentVaultCaps.createNotes}
-					title="New note ({modKey}N)"
-					aria-label="New note"
+					title={$t('New note ({key})', { key: `${modKey}N` })}
+					aria-label={$t('New note')}
 				>
 					<SquarePen class="h-4 w-4" />
 				</button>
 				{#if isMobile}
-					<button onclick={() => (sidebarOpen = false)} class="k-icon-btn" aria-label="Close sidebar">
+					<button onclick={() => (sidebarOpen = false)} class="k-icon-btn" aria-label={$t('Close sidebar')}>
 						<X class="h-4 w-4" />
 					</button>
 				{:else}
 					<button
 						onclick={toggleSidebar}
 						class="k-icon-btn"
-						title={'Collapse sidebar (' + modKey + '\\)'}
-						aria-label="Collapse sidebar"
+						title={$t('Collapse sidebar ({key})', { key: modKey + '\\' })}
+						aria-label={$t('Collapse sidebar')}
 					>
 						<PanelLeftClose class="h-4 w-4" />
 					</button>
@@ -1107,7 +1107,7 @@
 				<div class="space-y-px px-2 py-1">
 					<button onclick={openSearch} class="nav-row w-full">
 						<Search class="nav-icon" />
-						<span class="flex-1 truncate text-left">Search</span>
+						<span class="flex-1 truncate text-left">{$t('Search')}</span>
 						<span class="k-kbd hidden md:inline-flex">{modKey}K</span>
 					</button>
 					{#each mainNav.filter((item) => $currentVaultCaps.records || item.href === '/') as item (item.href)}
@@ -1118,10 +1118,10 @@
 							class="nav-row"
 							class:nav-row-active={isActive(item.href)}
 							aria-current={isActive(item.href) ? 'page' : undefined}
-							title={item.hint}
+							title={item.hint ? $t(item.hint, { key: item.key ?? '' }) : undefined}
 						>
 							<item.icon class="nav-icon" />
-							<span class="flex-1 truncate">{item.label}</span>
+							<span class="flex-1 truncate">{$t(item.label)}</span>
 							{#if count > 0}
 								<span class="nav-count" class:nav-count-warn={item.warn}>{count > 99 ? '99+' : count}</span>
 							{/if}
@@ -1131,9 +1131,9 @@
 						{@const moreOpen = showMoreNav || moreNav.some((item) => isActive(item.href))}
 						<button onclick={toggleMoreNav} class="nav-row w-full" aria-expanded={moreOpen} aria-controls="more-nav">
 							<ChevronRight class="nav-icon k-chevron {moreOpen ? 'rotate-90' : ''}" aria-hidden="true" />
-							<span class="flex-1 truncate text-left">More</span>
+							<span class="flex-1 truncate text-left">{$t('More')}</span>
 							{#if !moreOpen && moreCount > 0}
-								<span class="nav-count nav-count-warn" title="Waiting in Proposals">{moreCount > 99 ? '99+' : moreCount}</span>
+								<span class="nav-count nav-count-warn" title={$t('Waiting in Proposals')}>{moreCount > 99 ? '99+' : moreCount}</span>
 							{/if}
 						</button>
 						{#if moreOpen}
@@ -1147,10 +1147,10 @@
 									class="nav-row"
 									class:nav-row-active={isActive(item.href)}
 									aria-current={isActive(item.href) ? 'page' : undefined}
-									title={item.hint}
+									title={item.hint ? $t(item.hint, { key: item.key ?? '' }) : undefined}
 								>
 									<item.icon class="nav-icon" />
-									<span class="flex-1 truncate">{item.label}</span>
+									<span class="flex-1 truncate">{$t(item.label)}</span>
 									{#if count > 0}
 										<span class="nav-count" class:nav-count-warn={item.warn}>{count > 99 ? '99+' : count}</span>
 									{/if}
@@ -1171,7 +1171,7 @@
 						aria-controls="work-nav"
 					>
 						<ChevronRight class="h-3 w-3 k-chevron {showWork ? 'rotate-90' : ''}" aria-hidden="true" />
-						Work
+						{$t('Work')}
 					</button>
 					{#if showWork}
 						<div class="k-collapse" transition:collapse>
@@ -1184,10 +1184,10 @@
 									class="nav-row"
 									class:nav-row-active={isActive(item.href)}
 									aria-current={isActive(item.href) ? 'page' : undefined}
-									title={item.hint}
+									title={item.hint ? $t(item.hint, { key: item.key ?? '' }) : undefined}
 								>
 									<item.icon class="nav-icon" />
-									<span class="flex-1 truncate">{item.label}</span>
+									<span class="flex-1 truncate">{$t(item.label)}</span>
 									{#if count > 0}<span class="nav-count">{count > 99 ? '99+' : count}</span>{/if}
 								</a>
 							{/each}
@@ -1199,11 +1199,11 @@
 				<!-- Phones: no tabs, so the notes opened last are here, one tap away. -->
 				{#if isMobile && recentNotes.length > 0}
 					<div class="px-2 pt-3">
-						<div class="section-label">Recent</div>
+						<div class="section-label">{$t('Recent')}</div>
 						{#each recentNotes as note (note.id)}
 							<a href="/memory/{note.id}" onclick={handleNoteClick} class="nav-row">
 								<NoteIcon icon={note.icon} class="nav-icon" />
-								<span class="truncate">{note.title || 'Untitled'}</span>
+								<span class="truncate">{note.title || $t('Untitled')}</span>
 							</a>
 						{/each}
 					</div>
@@ -1219,7 +1219,7 @@
 							aria-controls="favorites-list"
 						>
 							<ChevronRight class="h-3 w-3 k-chevron {showFavorites ? 'rotate-90' : ''}" aria-hidden="true" />
-							Favorites
+							{$t('Favorites')}
 						</button>
 						{#if showFavorites}
 							<div class="k-collapse" transition:collapse>
@@ -1233,7 +1233,7 @@
 										aria-current={currentPath === `/memory/${fav.id}` ? 'page' : undefined}
 									>
 										<NoteIcon icon={fav.icon} class="nav-icon" />
-										<span class="truncate">{fav.title || 'Untitled'}</span>
+										<span class="truncate">{fav.title || $t('Untitled')}</span>
 									</a>
 								{/each}
 							</div>
@@ -1252,7 +1252,7 @@
 							aria-controls="labs-list"
 						>
 							<ChevronRight class="h-3 w-3 k-chevron {showLabs ? 'rotate-90' : ''}" aria-hidden="true" />
-							Labs
+							{$t('Labs')}
 						</button>
 						{#if showLabs}
 							<div class="k-collapse" transition:collapse>
@@ -1264,10 +1264,10 @@
 										class="nav-row"
 										class:nav-row-active={isActive(lab.href)}
 										aria-current={isActive(lab.href) ? 'page' : undefined}
-										title={lab.description}
+										title={$t(lab.description)}
 									>
 										<FlaskConical class="nav-icon" />
-										<span class="truncate">{lab.label}</span>
+										<span class="truncate">{$t(lab.label)}</span>
 									</a>
 								{/each}
 							</div>
@@ -1286,7 +1286,7 @@
 							aria-controls="tags-list"
 						>
 							<ChevronRight class="h-3 w-3 k-chevron {showTags ? 'rotate-90' : ''}" aria-hidden="true" />
-							Tags
+							{$t('Tags')}
 						</button>
 						{#if showTags}
 							<div class="k-collapse" transition:collapse>
@@ -1297,14 +1297,14 @@
 										onclick={handleNoteClick}
 										class="tag-row rounded-md px-1.5 py-0.5 text-xs text-[var(--color-text-muted)] hover:bg-[var(--color-hover)] hover:text-[var(--color-text)]"
 										aria-current={currentPath === `/read/tag/${encodeURIComponent(tag)}` || currentPath === `/read/tag/${tag}` ? 'page' : undefined}
-										aria-label="Notes tagged {tag}, {count} notes"
+										aria-label={$t.n(count, 'Notes tagged {tag}, {n} note', 'Notes tagged {tag}, {n} notes', { tag })}
 									>
 										#{tag}<span class="ml-1 text-[var(--color-text-faint)]" aria-hidden="true">{count}</span>
 									</a>
 								{/each}
 								{#if allTags.length > 16}
 									<a href="/tags" onclick={handleNoteClick} class="rounded-md px-1.5 py-0.5 text-xs text-[var(--color-text-faint)] hover:bg-[var(--color-hover)] hover:text-[var(--color-text)]">
-										All tags →
+										{$t('All tags →')}
 									</a>
 								{/if}
 							</div>
@@ -1316,7 +1316,7 @@
 				<!-- Saved searches -->
 				{#if $savedSearches.length > 0}
 					<div class="px-2 pt-3">
-						<div class="section-label">Saved searches</div>
+						<div class="section-label">{$t('Saved searches')}</div>
 						{#each $savedSearches as saved (saved.id)}
 							<a
 								href="/?q={encodeURIComponent(saved.query)}"
@@ -1335,7 +1335,7 @@
 				{/if}
 
 				<!-- Notes tree -->
-				<nav class="flex-1 px-2 pb-2 pt-3" aria-label="Notes list">
+				<nav class="flex-1 px-2 pb-2 pt-3" aria-label={$t('Notes list')}>
 					<FolderTree
 						onNoteClick={handleNoteClick}
 						onNewNoteInFolder={handleNewNoteInFolder}
@@ -1355,10 +1355,10 @@
 					class="nav-row min-w-0 flex-1"
 					class:nav-row-active={isActive('/settings')}
 					aria-current={isActive('/settings') ? 'page' : undefined}
-					title={`Settings (${modKey},)`}
+					title={$t('Settings ({key})', { key: `${modKey},` })}
 				>
 					<Settings class="nav-icon" />
-					<span class="truncate">Settings</span>
+					<span class="truncate">{$t('Settings')}</span>
 				</a>
 				<!-- Help stays one click away: a newcomer won't look for it in a menu. -->
 				<a
@@ -1366,8 +1366,8 @@
 					onclick={handleNoteClick}
 					class="k-icon-btn"
 					class:footer-active={isActive('/help')}
-					title="Guide: first steps and how-tos"
-					aria-label="Guide"
+					title={$t('Guide: first steps and how-tos')}
+					aria-label={$t('Guide')}
 				>
 					<LifeBuoy class="h-4 w-4" />
 				</a>
@@ -1375,8 +1375,8 @@
 					onclick={() => (showAgentPane = !showAgentPane)}
 					class="k-icon-btn"
 					class:footer-active={showAgentPane}
-					title={'Kurumi Agent (' + modKey + '`)'}
-					aria-label="Kurumi Agent"
+					title={$t('Kurumi Agent ({key})', { key: modKey + '`' })}
+					aria-label={$t('Kurumi Agent')}
 					aria-pressed={showAgentPane}
 				>
 					<Bot class="h-4 w-4" />
@@ -1384,8 +1384,8 @@
 				<button
 					onclick={cycleTheme}
 					class="k-icon-btn"
-					title="Theme: {theme} (click to change)"
-					aria-label="Change theme, currently {theme}"
+					title={$t('Theme: {theme} (click to change)', { theme: $t(themeName) })}
+					aria-label={$t('Change theme, currently {theme}', { theme: $t(themeName) })}
 				>
 					{#if theme === 'light'}
 						<Sun class="h-4 w-4" />
@@ -1400,8 +1400,8 @@
 					onclick={() => (showFooterMenu = !showFooterMenu)}
 					class="k-icon-btn relative"
 					class:footer-active={showFooterMenu}
-					title="Graph, Read mode, References, Trash"
-					aria-label="More places"
+					title={$t('Graph, Read mode, References, Trash')}
+					aria-label={$t('More places')}
 					aria-haspopup="menu"
 					aria-expanded={showFooterMenu}
 				>
@@ -1415,7 +1415,7 @@
 						class="k-menu absolute bottom-full right-2 z-50 mb-1 w-56"
 						style="--pop-origin: bottom right"
 						role="menu"
-						aria-label="More places"
+						aria-label={$t('More places')}
 						use:menu={{ onClose: () => (showFooterMenu = false), inside: [footerMenuButton] }}
 						out:popOut
 					>
@@ -1426,14 +1426,14 @@
 								class="k-menu-item no-underline"
 								class:footer-active={isActive(item.href)}
 								role="menuitem"
-								aria-label={item.label}
+								aria-label={item.key ? $t('{name} ({key})', { name: $t(item.label), key: item.key }) : $t(item.label)}
 							>
 								<item.icon class="h-4 w-4 text-[var(--color-text-muted)]" />
-								<span class="flex-1 truncate">{placeName(item.label)}</span>
+								<span class="flex-1 truncate">{$t(item.label)}</span>
 								{#if item.label === 'Trash' && $trashCount > 0}
 									<span class="nav-count">{$trashCount > 99 ? '99+' : $trashCount}</span>
-								{:else if placeKey(item.label)}
-									<span class="k-kbd !text-[0.625rem]">{placeKey(item.label)}</span>
+								{:else if item.key}
+									<span class="k-kbd !text-[0.625rem]">{item.key}</span>
 								{/if}
 							</a>
 						{/each}
@@ -1449,7 +1449,7 @@
 				class="group relative z-10 -ml-1.5 flex w-1.5 shrink-0 cursor-col-resize justify-center"
 				onmousedown={startResize}
 				ondblclick={() => { sidebarWidth = DEFAULT_SIDEBAR_WIDTH; localStorage.setItem('kurumi-sidebar-width', String(sidebarWidth)); }}
-				title="Drag to resize · double-click to reset"
+				title={$t('Drag to resize · double-click to reset')}
 			>
 				<div
 					class="h-full w-px transition-colors delay-100 group-hover:bg-[var(--color-accent)]"
@@ -1473,7 +1473,7 @@
 				<!-- A landmark: the open notes and the note's controls. -->
 				<header
 					class="tab-bar"
-					aria-label="Top bar"
+					aria-label={$t('Top bar')}
 					class:bar-no-path={barWidth > 0 && barWidth < 980}
 					class:bar-no-words={barWidth > 0 && barWidth < 860}
 					class:bar-no-edited={barWidth > 0 && barWidth < 720}
@@ -1485,15 +1485,15 @@
 							onclick={toggleSidebar}
 							class="k-icon-btn my-auto mr-1 shrink-0"
 							transition:growX
-							title={'Expand sidebar (' + modKey + '\\)'}
-							aria-label="Expand sidebar"
+							title={$t('Expand sidebar ({key})', { key: modKey + '\\' })}
+							aria-label={$t('Expand sidebar')}
 						>
 							<PanelLeftOpen class="h-4 w-4" />
 						</button>
 					{/if}
 					<!-- The tabs get the width the controls leave. They shrink evenly to a minimum; what
 					     still doesn't fit is stacked behind one control ($lib/tab-strip.ts). -->
-					<nav class="tab-area" aria-label="Open notes" bind:this={tabArea}>
+					<nav class="tab-area" aria-label={$t('Open notes')} bind:this={tabArea}>
 					<!-- After a tab is closed with the pointer the others keep their width
 					     until the pointer leaves the bar, so the next close button is where
 					     the last one was (as in browsers). -->
@@ -1515,7 +1515,7 @@
 							animate:flip={flipParams()}
 							in:tabIn
 							out:growX
-							title={tabPath(tab) + (tab.pinned ? ' (pinned; right-click to unpin)' : '')}
+							title={tab.pinned ? $t('{path} (pinned; right-click to unpin)', { path: tabPath(tab) }) : tabPath(tab)}
 							ondragstart={(e) => { e.dataTransfer?.setData('text/plain', tab.id); e.dataTransfer!.effectAllowed = 'move'; }}
 							ondragover={(e) => e.preventDefault()}
 							ondrop={(e) => { e.preventDefault(); const from = e.dataTransfer?.getData('text/plain'); if (from) moveTabTo(from, tab.id); }}
@@ -1525,13 +1525,13 @@
 							{#if tab.icon}
 								<NoteIcon icon={tab.icon} class="h-3.5 w-3.5 shrink-0" />
 							{/if}
-							<span class="truncate">{tab.title || 'Untitled'}</span>
+							<span class="truncate">{tab.title || $t('Untitled')}</span>
 							{#if tab.pinned}
 								<button
 									class="tab-close tab-pin is-pinned"
 									onclick={(e) => { e.preventDefault(); e.stopPropagation(); unpinTab(tab.id); }}
-									aria-label="Unpin tab"
-									title="Unpin"
+									aria-label={$t('Unpin tab')}
+									title={$t('Unpin')}
 								>
 									<Pin class="h-3 w-3" />
 								</button>
@@ -1539,15 +1539,15 @@
 								<button
 									class="tab-close tab-pin"
 									onclick={(e) => { e.preventDefault(); e.stopPropagation(); pinTab(tab.id); }}
-									aria-label="Pin tab"
-									title="Pin: keep this tab, across restarts"
+									aria-label={$t('Pin tab')}
+									title={$t('Pin: keep this tab, across restarts')}
 								>
 									<Pin class="h-3 w-3" />
 								</button>
 								<button
 									class="tab-close"
 									onclick={(e) => { e.preventDefault(); e.stopPropagation(); closeTabFromBar(tab.id, e.detail > 0); }}
-									aria-label="Close tab"
+									aria-label={$t('Close tab')}
 								>
 									<X class="h-3 w-3" />
 								</button>
@@ -1565,8 +1565,8 @@
 								onkeydown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); openTabStack(); } }}
 								aria-haspopup="menu"
 								aria-expanded={showTabStack}
-								aria-label="{fitted.stacked.length} more {fitted.stacked.length === 1 ? 'tab' : 'tabs'}"
-								title="{fitted.stacked.length} more {fitted.stacked.length === 1 ? 'tab' : 'tabs'}"
+								aria-label={$t.n(fitted.stacked.length, '{n} more tab', '{n} more tabs')}
+								title={$t.n(fitted.stacked.length, '{n} more tab', '{n} more tabs')}
 							>
 								<Layers class="h-3.5 w-3.5" aria-hidden="true" />
 								<span class="tabular-nums">{fitted.stacked.length}</span>
@@ -1579,11 +1579,11 @@
 									class="k-menu tab-stack-menu absolute right-0 top-full z-50 mt-1"
 									style="--pop-origin: top right"
 									role="menu"
-									aria-label="More tabs"
+									aria-label={$t('More tabs')}
 									onkeydown={stackKeydown}
 									out:popOut
 								>
-									<div class="k-menu-label">More tabs</div>
+									<div class="k-menu-label">{$t('More tabs')}</div>
 									{#each fitted.stacked as tab (tab.id)}
 										<div class="tab-stack-row">
 											<a
@@ -1595,7 +1595,7 @@
 											>
 												{#if tab.icon}<NoteIcon icon={tab.icon} class="h-3.5 w-3.5 shrink-0" />{:else if tab.pinned}<Pin class="h-3.5 w-3.5 shrink-0 text-[var(--color-accent)]" />{/if}
 												<span class="min-w-0 flex-1">
-													<span class="block truncate">{tab.title || 'Untitled'}</span>
+													<span class="block truncate">{tab.title || $t('Untitled')}</span>
 													{#if tabFolder(tab)}<span class="block truncate text-xs text-[var(--color-text-faint)]">{tabFolder(tab)}</span>{/if}
 												</span>
 											</a>
@@ -1603,15 +1603,15 @@
 												class="k-icon-btn tab-stack-close"
 												tabindex="-1"
 												onclick={() => closeStackedTab(tab.id)}
-												aria-label="Close {tab.title || 'Untitled'}"
-												title="Close tab"
+												aria-label={$t('Close {title}', { title: tab.title || $t('Untitled') })}
+												title={$t('Close tab')}
 											>
 												<X class="h-3.5 w-3.5" />
 											</button>
 										</div>
 									{/each}
 									<div class="k-menu-sep"></div>
-									<div class="px-2 pb-1 pt-0.5 text-xs text-[var(--color-text-faint)]">↑↓ to move · Enter to open · Delete to close</div>
+									<div class="px-2 pb-1 pt-0.5 text-xs text-[var(--color-text-faint)]">{$t('↑↓ to move · Enter to open · Delete to close')}</div>
 								</div>
 							{/if}
 						</div>
@@ -1625,7 +1625,7 @@
 			{/if}
 
 		<!-- Main Content -->
-		<main id="main-content" tabindex="-1" class="shell-panel relative flex min-w-0 flex-1 flex-col" class:overflow-hidden={!isReadMode} aria-label="Main content">
+		<main id="main-content" tabindex="-1" class="shell-panel relative flex min-w-0 flex-1 flex-col" class:overflow-hidden={!isReadMode} aria-label={$t('Main content')}>
 			<!-- Mobile header (hidden in read mode, on notes — which have their
 			     own top bar — and on desktop) -->
 			{#if !isReadMode && !editNoteId}
@@ -1636,7 +1636,7 @@
 					<button
 						onclick={toggleSidebar}
 						class="shrink-0 rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-hover)]"
-						aria-label="Open sidebar"
+						aria-label={$t('Open sidebar')}
 					>
 						<Menu class="h-5 w-5" />
 					</button>
@@ -1657,8 +1657,8 @@
 					type="button"
 					onclick={openSearch}
 					class="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-hover)]"
-					aria-label="Search"
-					title="Search"
+					aria-label={$t('Search')}
+					title={$t('Search')}
 				>
 					<Search class="h-5 w-5" />
 				</button>
@@ -1667,8 +1667,8 @@
 					onclick={handleNewNote}
 					class="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-hover)]"
 					class:hidden={!$currentVaultCaps.createNotes}
-					aria-label="New note"
-					title="New note"
+					aria-label={$t('New note')}
+					title={$t('New note')}
 				>
 					<SquarePen class="h-5 w-5" />
 				</button>
@@ -1716,6 +1716,12 @@
 	{/if}
 
 	<!-- Pairing devices: show this one's code, or scan another's -->
+	{#if $reportDialog}
+		{#await import('$lib/components/ReportProblem.svelte') then { default: ReportProblem }}
+			<ReportProblem />
+		{/await}
+	{/if}
+
 	{#if $deviceDialog}
 		{#await import('$lib/components/DeviceDialog.svelte') then { default: DeviceDialog }}
 			{#key $deviceDialog}
@@ -1754,17 +1760,20 @@
 		<!-- Stays until read: it answers "where did my notes go?" -->
 		<div class="newer-vault" role="status" data-testid="recovered-records">
 			{#if $recoveredRecords.notes > 0}
-				Kurumi brought back {$recoveredRecords.notes === 1 ? '1 note' : `${$recoveredRecords.notes} notes`} that an earlier sync
-				had hidden{$recoveredRecords.other > 0 ? ', and other records with them' : ''}. Nothing else changed.
+				{#if $recoveredRecords.other > 0}
+					{$t.n($recoveredRecords.notes, 'Kurumi brought back {n} note that an earlier sync had hidden, and other records with them. Nothing else changed.', 'Kurumi brought back {n} notes that an earlier sync had hidden, and other records with them. Nothing else changed.')}
+				{:else}
+					{$t.n($recoveredRecords.notes, 'Kurumi brought back {n} note that an earlier sync had hidden. Nothing else changed.', 'Kurumi brought back {n} notes that an earlier sync had hidden. Nothing else changed.')}
+				{/if}
 			{:else}
-				Kurumi brought back records that an earlier sync had hidden. Nothing else changed.
+				{$t('Kurumi brought back records that an earlier sync had hidden. Nothing else changed.')}
 			{/if}
-			<button class="k-btn k-btn-sm k-btn-primary" onclick={() => recoveredRecords.set(null)}>OK</button>
+			<button class="k-btn k-btn-sm k-btn-primary" onclick={() => recoveredRecords.set(null)}>{$t('OK')}</button>
 		</div>
 	{:else if $vaultNeedsNewerApp}
 		<div class="newer-vault" role="alert">
-			This vault was saved by a newer version of Kurumi.
-			<button class="k-btn k-btn-sm k-btn-primary" onclick={() => location.reload()}>Reload to update</button>
+			{$t('This vault was saved by a newer version of Kurumi.')}
+			<button class="k-btn k-btn-sm k-btn-primary" onclick={() => location.reload()}>{$t('Reload to update')}</button>
 		</div>
 	{/if}
 	<LockScreen />

@@ -39,6 +39,7 @@ import type {
 	RealtimeSessionHandle
 } from '../types';
 import type { ControlledLabel } from '../../db/types';
+import { tr } from '$lib/i18n';
 
 export interface OpenAICompatConfig {
 	id: string;
@@ -86,7 +87,7 @@ async function callChat(
 	if (!apiKey) {
 		return {
 			ok: false,
-			error: `${config.name} API key not configured`,
+			error: tr('{name} API key not configured', { name: config.name }),
 			target: 'remote',
 			providerId: config.id,
 			model,
@@ -125,7 +126,7 @@ async function callChat(
 			const text = await response.text().catch(() => '');
 			return {
 				ok: false,
-				error: `${config.name} error (${response.status}): ${text.slice(0, 200) || 'no body'}`,
+				error: tr('{name} error ({status}): {body}', { name: config.name, status: response.status, body: text.slice(0, 200) || tr('no body') }),
 				target: 'remote',
 				providerId: config.id,
 				model,
@@ -138,7 +139,7 @@ async function callChat(
 		if (!content) {
 			return {
 				ok: false,
-				error: `${config.name} returned empty response`,
+				error: tr('{name} returned empty response', { name: config.name }),
 				target: 'remote',
 				providerId: config.id,
 				model,
@@ -157,7 +158,7 @@ async function callChat(
 	} catch (err) {
 		return {
 			ok: false,
-			error: err instanceof Error ? err.message : 'Network error',
+			error: err instanceof Error ? err.message : tr('Network error'),
 			target: 'remote',
 			providerId: config.id,
 			model,
@@ -237,7 +238,7 @@ export function createOpenAICompatProvider(config: OpenAICompatConfig): Inferenc
 					}
 				};
 			} catch {
-				return { ...result, ok: false, error: 'Failed to parse meeting summary JSON', value: undefined } as InferenceResult<MeetingSummary>;
+				return { ...result, ok: false, error: tr('Failed to parse meeting summary JSON'), value: undefined } as InferenceResult<MeetingSummary>;
 			}
 		},
 

@@ -11,6 +11,7 @@
 	} from '$lib/db';
 	import { goto } from '$app/navigation';
 	import { showNewNoteSnackbar } from '$lib/stores/snackbar';
+	import { t } from '$lib/i18n';
 	import {
 		FileText,
 		X,
@@ -62,7 +63,7 @@
 		const needsTitle = templateHasVariable(template.content, 'title');
 
 		if (needsTitle) {
-			const title = prompt('Note title:');
+			const title = prompt($t('Note title:'));
 			if (title === null) return; // Cancelled
 			createFromTemplate(template, title || 'Untitled');
 		} else {
@@ -117,8 +118,8 @@
 >
 	<div class="k-dialog chooser" use:dialog={{ onClose, escape: false }} onclick={(e) => e.stopPropagation()} role="document">
 		<div class="chooser-header">
-			<h2 id="new-note-title">New note</h2>
-			<button type="button" class="k-icon-btn" onclick={onClose} aria-label="Close">
+			<h2 id="new-note-title">{$t('New note')}</h2>
+			<button type="button" class="k-icon-btn" onclick={onClose} aria-label={$t('Close')}>
 				<X class="h-4 w-4" />
 			</button>
 		</div>
@@ -127,13 +128,13 @@
 			<button type="button" class="k-row option" bind:this={blankRef} onclick={handleBlankNote}>
 				<FileText class="option-icon h-4 w-4" />
 				<span class="option-info">
-					<span class="option-name">Blank note</span>
-					<span class="option-desc">Start from scratch</span>
+					<span class="option-name">{$t('Blank note')}</span>
+					<span class="option-desc">{$t('Start from scratch')}</span>
 				</span>
 			</button>
 
 			{#if userTemplates.length > 0}
-				<div class="k-menu-label">Templates</div>
+				<div class="k-menu-label">{$t('Templates')}</div>
 			{/if}
 			{#each userTemplates as template (template.id)}
 				{@const Icon = templateIcon(template.name)}
@@ -150,7 +151,7 @@
 		<div class="chooser-footer">
 			<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={handleManageTemplates}>
 				<Settings2 class="h-3.5 w-3.5" />
-				Manage templates
+				{$t('Manage templates')}
 			</button>
 		</div>
 	</div>

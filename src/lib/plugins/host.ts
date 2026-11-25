@@ -16,6 +16,7 @@
  */
 
 import { get, writable } from 'svelte/store';
+import { msg } from '$lib/i18n';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { addMemoryObject, getMemoryObject, memoryObjects, updateMemoryObject } from '$lib/db';
 import { search } from '$lib/search';
@@ -213,7 +214,7 @@ export async function startPlugins(): Promise<void> {
 
 /** Read a plugin file without installing it (for the approval dialog). */
 export function inspectPlugin(code: string): PluginManifest {
-	if (code.length > MAX_CODE) throw new Error('The plugin file is too large (over 512 KB)');
+	if (code.length > MAX_CODE) throw new Error(msg('The plugin file is too large (over 512 KB)'));
 	return parsePlugin(code);
 }
 

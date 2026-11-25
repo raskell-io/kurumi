@@ -37,6 +37,7 @@ import type {
 	RealtimeSessionHandle
 } from '../types';
 import type { ControlledLabel, TranscriptSegment } from '../../db/types';
+import { tr } from '$lib/i18n';
 
 const OPENAI_KEY_STORAGE = 'kurumi-openai-key';
 const TRANSCRIBE_MODEL = 'whisper-1';
@@ -120,19 +121,19 @@ async function callChat(
 				ok: false,
 				error:
 					response.status === 401
-						? 'Invalid OpenAI API key'
-						: `OpenAI request failed (${response.status}): ${errText.slice(0, 200)}`
+						? tr('Invalid OpenAI API key')
+						: tr('OpenAI request failed ({status}): {body}', { status: response.status, body: errText.slice(0, 200) })
 			};
 		}
 
 		const data = (await response.json()) as ChatCompletionResponse;
 		const text = data.choices?.[0]?.message?.content?.trim();
 		if (!text) {
-			return { ok: false, error: 'OpenAI returned an empty response' };
+			return { ok: false, error: tr('OpenAI returned an empty response') };
 		}
 		return { ok: true, text };
 	} catch (err) {
-		return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+		return { ok: false, error: err instanceof Error ? err.message : tr('Network error') };
 	}
 }
 
@@ -157,7 +158,7 @@ export class OpenAIProvider implements InferenceProvider {
 		if (!apiKey) {
 			return {
 				ok: false,
-				error: 'OpenAI API key not configured',
+				error: tr('OpenAI API key not configured'),
 				target: 'remote',
 				providerId: 'openai',
 				model: TRANSCRIBE_MODEL,
@@ -189,8 +190,8 @@ export class OpenAIProvider implements InferenceProvider {
 					ok: false,
 					error:
 						response.status === 401
-							? 'Invalid OpenAI API key'
-							: `Whisper request failed (${response.status}): ${errText.slice(0, 200)}`,
+							? tr('Invalid OpenAI API key')
+							: tr('Whisper request failed ({status}): {body}', { status: response.status, body: errText.slice(0, 200) }),
 					target: 'remote',
 					providerId: 'openai',
 					model: TRANSCRIBE_MODEL,
@@ -221,7 +222,7 @@ export class OpenAIProvider implements InferenceProvider {
 		} catch (err) {
 			return {
 				ok: false,
-				error: err instanceof Error ? err.message : 'Network error',
+				error: err instanceof Error ? err.message : tr('Network error'),
 				target: 'remote',
 				providerId: 'openai',
 				model: TRANSCRIBE_MODEL,
@@ -241,7 +242,7 @@ export class OpenAIProvider implements InferenceProvider {
 		if (!apiKey) {
 			return {
 				ok: false,
-				error: 'OpenAI API key not configured',
+				error: tr('OpenAI API key not configured'),
 				target: 'remote',
 				providerId: 'openai',
 				model: CHAT_MODEL,
@@ -293,7 +294,7 @@ export class OpenAIProvider implements InferenceProvider {
 		if (!apiKey) {
 			return {
 				ok: false,
-				error: 'OpenAI API key not configured',
+				error: tr('OpenAI API key not configured'),
 				target: 'remote',
 				providerId: 'openai',
 				model: CHAT_MODEL,
@@ -373,7 +374,7 @@ If the transcript is too short or unclear for a section, return an empty array f
 		} catch (err) {
 			return {
 				ok: false,
-				error: `Failed to parse meeting summary JSON: ${err instanceof Error ? err.message : 'unknown'}`,
+				error: tr('Failed to parse meeting summary JSON: {message}', { message: err instanceof Error ? err.message : tr('unknown') }),
 				target: 'remote',
 				providerId: 'openai',
 				model: CHAT_MODEL,
@@ -400,7 +401,7 @@ If the transcript is too short or unclear for a section, return an empty array f
 		if (!apiKey) {
 			return {
 				ok: false,
-				error: 'OpenAI API key not configured',
+				error: tr('OpenAI API key not configured'),
 				target: 'remote',
 				providerId: 'openai',
 				model: CHAT_MODEL,
@@ -476,7 +477,7 @@ Rules:
 		} catch (err) {
 			return {
 				ok: false,
-				error: `Failed to parse entities JSON: ${err instanceof Error ? err.message : 'unknown'}`,
+				error: tr('Failed to parse entities JSON: {message}', { message: err instanceof Error ? err.message : tr('unknown') }),
 				target: 'remote',
 				providerId: 'openai',
 				model: CHAT_MODEL,
@@ -503,7 +504,7 @@ Rules:
 		if (!apiKey) {
 			return {
 				ok: false,
-				error: 'OpenAI API key not configured',
+				error: tr('OpenAI API key not configured'),
 				target: 'remote',
 				providerId: 'openai',
 				model,
@@ -556,7 +557,7 @@ Rules:
 				const text = await response.text().catch(() => '');
 				return {
 					ok: false,
-					error: `OpenAI proposeReminders failed (${response.status}): ${text || 'no body'}`,
+					error: tr('OpenAI proposeReminders failed ({status}): {body}', { status: response.status, body: text || tr('no body') }),
 					target: 'remote',
 					providerId: 'openai',
 					model,
@@ -583,7 +584,7 @@ Rules:
 			} catch {
 				return {
 					ok: false,
-					error: 'OpenAI returned non-JSON reminders payload',
+					error: tr('OpenAI returned non-JSON reminders payload'),
 					target: 'remote',
 					providerId: 'openai',
 					model,
@@ -657,7 +658,7 @@ Rules:
 		if (!apiKey) {
 			return {
 				ok: false,
-				error: 'OpenAI API key not configured',
+				error: tr('OpenAI API key not configured'),
 				target: 'remote',
 				providerId: 'openai',
 				model,
@@ -710,7 +711,7 @@ Rules:
 				const text = await response.text().catch(() => '');
 				return {
 					ok: false,
-					error: `OpenAI proposeDrafts failed (${response.status}): ${text || 'no body'}`,
+					error: tr('OpenAI proposeDrafts failed ({status}): {body}', { status: response.status, body: text || tr('no body') }),
 					target: 'remote',
 					providerId: 'openai',
 					model,
@@ -809,7 +810,7 @@ Rules:
 		if (!apiKey) {
 			return {
 				ok: false,
-				error: 'OpenAI API key not configured',
+				error: tr('OpenAI API key not configured'),
 				target: 'remote',
 				providerId: 'openai',
 				model: CHAT_MODEL,
@@ -820,7 +821,7 @@ Rules:
 		if (input.context.length === 0) {
 			return {
 				ok: false,
-				error: 'No context memories to answer from',
+				error: tr('No context memories to answer from'),
 				target: 'remote',
 				providerId: 'openai',
 				model: CHAT_MODEL,
@@ -898,7 +899,7 @@ Return ONLY a JSON object with this exact shape:
 			if (!answer) {
 				return {
 					ok: false,
-					error: 'OpenAI returned an empty answer',
+					error: tr('OpenAI returned an empty answer'),
 					target: 'remote',
 					providerId: 'openai',
 					model: CHAT_MODEL,
@@ -921,7 +922,7 @@ Return ONLY a JSON object with this exact shape:
 		} catch (err) {
 			return {
 				ok: false,
-				error: `Failed to parse answer JSON: ${err instanceof Error ? err.message : 'unknown'}`,
+				error: tr('Failed to parse answer JSON: {message}', { message: err instanceof Error ? err.message : tr('unknown') }),
 				target: 'remote',
 				providerId: 'openai',
 				model: CHAT_MODEL,
@@ -939,7 +940,7 @@ Return ONLY a JSON object with this exact shape:
 		if (!apiKey) {
 			return {
 				ok: false,
-				error: 'OpenAI API key not configured',
+				error: tr('OpenAI API key not configured'),
 				target: 'remote',
 				providerId: 'openai',
 				model: CHAT_MODEL,
@@ -1000,7 +1001,7 @@ Return ONLY a JSON object with this exact shape:
 		if (!apiKey) {
 			return {
 				ok: false,
-				error: 'OpenAI API key not configured',
+				error: tr('OpenAI API key not configured'),
 				target: 'remote',
 				providerId: 'openai',
 				model,
@@ -1027,7 +1028,7 @@ Return ONLY a JSON object with this exact shape:
 				const text = await response.text().catch(() => '');
 				return {
 					ok: false,
-					error: `OpenAI TTS failed (${response.status}): ${text || 'no body'}`,
+					error: tr('OpenAI TTS failed ({status}): {body}', { status: response.status, body: text || tr('no body') }),
 					target: 'remote',
 					providerId: 'openai',
 					model,

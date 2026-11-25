@@ -41,6 +41,20 @@ The *Add a device* code and link work like a key to the server. Keep them
 to yourself. If you've turned on [encryption](encryption.md), the new
 device also needs the passphrase, which is never part of them.
 
+## Remove a device
+
+Each device you add gets a key of its own. Settings → Sync → **Devices
+that sync** lists them; the bin removes one, a lost phone for instance.
+It can no longer sync, and your other devices are untouched. Notes
+already on that device stay on it: if they matter, turn on
+[encryption](encryption.md) too, so a copy it fetched later can't be read.
+
+Devices connected before Kurumi 0.11 share one key and appear as one
+entry, *Devices connected earlier*, which can only be removed as a whole;
+connect them again with *Add a device*. The last device that can sync
+can't be removed. A server deployed before 0.11 has no such list until
+it is updated (redeploy it from the same button; your data stays).
+
 ## Already set up the old way?
 
 Servers deployed with a `SYNC_TOKEN` secret keep working. In Kurumi:

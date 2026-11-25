@@ -9,6 +9,7 @@
 		tickFocus
 	} from '$lib/stores/focus';
 	import { Timer, Pause, Play, X, Check } from 'lucide-svelte';
+	import { t } from '$lib/i18n';
 
 	let interval: ReturnType<typeof setInterval> | null = null;
 
@@ -60,7 +61,7 @@
 {#if $focusSession}
 	<!-- Rendered above every page; takes no space unless a session is running -->
 	<div class="focus-wrap">
-		<div class="focus-pill" class:complete={isComplete} class:paused={$focusSession.paused} role="timer" aria-label="Focus timer">
+		<div class="focus-pill" class:complete={isComplete} class:paused={$focusSession.paused} role="timer" aria-label={$t('Focus timer')}>
 			<div class="focus-progress" style="width: {progress}%"></div>
 			{#if isComplete}
 				<Check class="focus-icon h-3.5 w-3.5 shrink-0" />
@@ -68,23 +69,23 @@
 				<Timer class="focus-icon h-3.5 w-3.5 shrink-0" />
 			{/if}
 			<span class="focus-label">{$focusSession.actionItemText}</span>
-			<span class="focus-time">{isComplete ? 'Done' : timeDisplay}</span>
+			<span class="focus-time">{isComplete ? $t('Done') : timeDisplay}</span>
 			<div class="focus-actions">
 				{#if isComplete}
-					<button class="focus-btn" onclick={stopFocus} aria-label="Dismiss" title="Dismiss">
+					<button class="focus-btn" onclick={stopFocus} aria-label={$t('Dismiss')} title={$t('Dismiss')}>
 						<X class="h-3.5 w-3.5" />
 					</button>
 				{:else}
 					{#if $focusSession.paused}
-						<button class="focus-btn" onclick={resumeFocus} aria-label="Resume" title="Resume">
+						<button class="focus-btn" onclick={resumeFocus} aria-label={$t('Resume')} title={$t('Resume')}>
 							<Play class="h-3.5 w-3.5" />
 						</button>
 					{:else}
-						<button class="focus-btn" onclick={pauseFocus} aria-label="Pause" title="Pause">
+						<button class="focus-btn" onclick={pauseFocus} aria-label={$t('Pause')} title={$t('Pause')}>
 							<Pause class="h-3.5 w-3.5" />
 						</button>
 					{/if}
-					<button class="focus-btn" onclick={stopFocus} aria-label="Stop" title="Stop">
+					<button class="focus-btn" onclick={stopFocus} aria-label={$t('Stop')} title={$t('Stop')}>
 						<X class="h-3.5 w-3.5" />
 					</button>
 				{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	/**
 	 * One database property value, shown and edited in place: a table cell,
 	 * a board card or a row of the Properties panel on a note.
@@ -23,7 +24,7 @@
 		placeholder?: string;
 	}
 
-	let { prop, value, options = prop.options ?? [], onChange, onAddOption, readonly = false, placeholder = 'Empty' }: Props = $props();
+	let { prop, value, options = prop.options ?? [], onChange, onAddOption, readonly = false, placeholder }: Props = $props();
 
 	let editing = $state(false);
 	let draft = $state('');
@@ -142,10 +143,10 @@
 			bind:this={trigger}
 			onclick={startEdit}
 			disabled={readonly}
-			aria-label="{prop.label}: {isEmptyValue(value) ? 'empty' : asList(value).join(', ')}"
+			aria-label={$t('{label}: {value}', { label: prop.label, value: isEmptyValue(value) ? $t('empty') : asList(value).join(', ') })}
 		>
 			{#if isEmptyValue(value)}
-				<span class="pv-empty">{placeholder}</span>
+				<span class="pv-empty">{placeholder ?? $t('Empty')}</span>
 			{:else if prop.type === 'select' || prop.type === 'multiSelect'}
 				<span class="pv-chips">
 					{#each selected as option (option)}
@@ -163,7 +164,7 @@
 			{/if}
 		</button>
 		{#if prop.type === 'url' && typeof value === 'string' && isUrl(value)}
-			<a href={value} target="_blank" rel="noopener noreferrer" class="pv-open" title="Open link" aria-label="Open link">
+			<a href={value} target="_blank" rel="noopener noreferrer" class="pv-open" title={$t('Open link')} aria-label={$t('Open link')}>
 				<ExternalLink class="h-3.5 w-3.5" />
 			</a>
 		{/if}
@@ -171,10 +172,10 @@
 {/if}
 
 {#if picking && trigger}
-	<Popover anchor={trigger} onClose={() => (picking = false)} label="{prop.label} options">
+	<Popover anchor={trigger} onClose={() => (picking = false)} label={$t('{label} options', { label: prop.label })}>
 		<input
 			class="k-input !h-8 !text-[0.8125rem]"
-			placeholder={onAddOption ? 'Find or add an option' : 'Find an option'}
+			placeholder={onAddOption ? $t('Find or add an option') : $t('Find an option')}
 			bind:value={query}
 			onkeydown={pickKey}
 			use:focusInput
@@ -188,17 +189,17 @@
 			{/each}
 			{#if canCreate && onAddOption}
 				<button type="button" class="k-menu-item" onclick={create}>
-					Add <span class="k-chip hue-{optionHue(query.trim())}">{query.trim()}</span>
+					{@html $t.html('Add <span class="k-chip hue-{hue}">{option}</span>', { hue: optionHue(query.trim()), option: query.trim() })}
 				</button>
 			{/if}
 			{#if !filtered.length && !canCreate}
-				<p class="k-menu-label">No options yet: type one.</p>
+				<p class="k-menu-label">{$t('No options yet: type one.')}</p>
 			{/if}
 		</div>
 		{#if selected.length > 0}
 			<div class="k-menu-sep"></div>
 			<button type="button" class="k-menu-item" onclick={() => { onChange(null); picking = false; }}>
-				<X class="h-3.5 w-3.5" /> Clear
+				<X class="h-3.5 w-3.5" /> {$t('Clear')}
 			</button>
 		{/if}
 	</Popover>

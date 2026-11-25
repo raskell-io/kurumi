@@ -40,6 +40,7 @@ import type {
 import type { ControlledLabel } from '../../db/types';
 import { loadPipeline } from '../local-models';
 import { getLocalInferenceSettings, textModelId } from '../settings';
+import { tr } from '$lib/i18n';
 
 interface ChatMessage {
 	role: 'system' | 'user' | 'assistant';
@@ -74,7 +75,7 @@ function notImplemented<T>(method: string): InferenceResult<T> {
 function notEnabled<T>(model: string): InferenceResult<T> {
 	return {
 		ok: false,
-		error: 'Local text generation is disabled in settings',
+		error: tr('Local text generation is disabled in settings'),
 		target: 'local',
 		providerId: 'text-local',
 		model,
@@ -121,13 +122,13 @@ async function runChat(
 
 		text = text.trim();
 		if (!text) {
-			return { ok: false, error: 'Local model returned empty output', model: modelId };
+			return { ok: false, error: tr('Local model returned empty output'), model: modelId };
 		}
 		return { ok: true, text };
 	} catch (err) {
 		return {
 			ok: false,
-			error: err instanceof Error ? err.message : 'Local inference failed',
+			error: err instanceof Error ? err.message : tr('Local inference failed'),
 			model: modelId
 		};
 	}

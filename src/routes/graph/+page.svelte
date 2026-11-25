@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Graph from '$lib/components/Graph.svelte';
 	import { memoryObjects, extractWikilinks, vaultLinkResolver, type MemoryObject } from '$lib/db';
+	import { t } from '$lib/i18n';
 	import { Link2 } from 'lucide-svelte';
 
 	// Store subscription for Svelte 5 runes mode
@@ -30,31 +31,31 @@
 </script>
 
 <svelte:head>
-	<title>Graph - Kurumi</title>
+	<title>{$t('Graph - Kurumi')}</title>
 </svelte:head>
 
 <div class="relative h-full bg-[var(--color-bg)]">
 	{#if memoriesData.length === 0}
 		<div class="k-empty h-full justify-center">
 			<Link2 />
-			<p class="k-empty-title">No notes yet</p>
-			<p>Create notes and link them with [[wikilinks]] to see how they connect.</p>
+			<p class="k-empty-title">{$t('No notes yet')}</p>
+			<p>{$t('Create notes and link them with [[wikilinks]] to see how they connect.')}</p>
 		</div>
 	{:else}
 		<Graph />
 
 		<!-- Floating title + stats (doesn't block canvas interaction) -->
 		<div class="pointer-events-none absolute top-3 left-4 z-10 md:left-5">
-			<h1 class="text-sm font-semibold text-[var(--color-text)]">Graph</h1>
+			<h1 class="text-sm font-semibold text-[var(--color-text)]">{$t('Graph')}</h1>
 			<p class="text-xs tabular-nums text-[var(--color-text-faint)]">
-				{memoriesData.length} {memoriesData.length === 1 ? 'note' : 'notes'} · {linkCount} {linkCount === 1 ? 'link' : 'links'}
+				{$t.n(memoriesData.length, '{n} note', '{n} notes')} · {$t.n(linkCount, '{n} link', '{n} links')}
 			</p>
 		</div>
 
 		<div class="k-hints pointer-events-none absolute bottom-3 left-4 z-10 !mt-0 md:left-5">
-			<span>Click a node to preview</span>
-			<span><kbd class="k-kbd">/</kbd> search</span>
-			<span>Scroll to zoom · drag to pan</span>
+			<span>{$t('Click a node to preview')}</span>
+			<span><kbd class="k-kbd">/</kbd> {$t('search')}</span>
+			<span>{$t('Scroll to zoom · drag to pan')}</span>
 		</div>
 	{/if}
 </div>

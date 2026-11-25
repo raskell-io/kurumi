@@ -1,3 +1,4 @@
+import { msg } from '$lib/i18n';
 import type { VaultCapabilities, VaultKind } from './types';
 
 const KURUMI: VaultCapabilities = { kind: 'kurumi', editNotes: true, createNotes: true, records: true, sync: true, generated: true };
@@ -13,11 +14,11 @@ export function capabilitiesFor(vault: { kind?: VaultKind } | null | undefined, 
 	return vault?.kind !== 'linked' ? KURUMI : readOnly ? LINKED : LINKED_WRITABLE;
 }
 
-export const NO_NEW_NOTES = "New notes aren't available in a read-only linked folder. Turn on editing in its settings, or switch to a Kurumi vault to capture.";
-export const NO_CAPTURE = "Recordings and uploads aren't available in a linked folder. Switch to a Kurumi vault to capture.";
-export const NO_RECORDS = 'This vault is a linked folder. To-dos and other records are kept in Kurumi vaults.';
-export const READ_ONLY_NOTE = 'This linked folder is read-only. Editing can be turned on in its settings.';
+export const NO_NEW_NOTES = msg("New notes aren't available in a read-only linked folder. Turn on editing in its settings, or switch to a Kurumi vault to capture.");
+export const NO_CAPTURE = msg("Recordings and uploads aren't available in a linked folder. Switch to a Kurumi vault to capture.");
+export const NO_RECORDS = msg('This vault is a linked folder. To-dos and other records are kept in Kurumi vaults.');
+export const READ_ONLY_NOTE = msg('This linked folder is read-only. Editing can be turned on in its settings.');
 /** Images, photos and attachments: Kurumi keeps those as its own blobs, which a file in a linked folder can't point at. */
-export const NO_FILES = "Files can't be added to a note of a linked folder yet.";
+export const NO_FILES = msg("Files can't be added to a note of a linked folder yet.");
 /** For what Kurumi never does in a linked folder, writable or not: moving, renaming, deleting, icons, favourites. */
-export const NOT_IN_LINKED = "That isn't available in a linked folder: Kurumi reads and edits its notes, and leaves the rest to you.";
+export const NOT_IN_LINKED = msg("That isn't available in a linked folder: Kurumi reads and edits its notes, and leaves the rest to you.");

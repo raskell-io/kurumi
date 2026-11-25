@@ -2,6 +2,8 @@
  * Git provider configurations for GitHub, GitLab, and Codeberg
  */
 
+import { msg } from '$lib/i18n';
+
 export type GitProviderId = 'github' | 'gitlab' | 'codeberg';
 
 export interface GitProvider {
@@ -20,7 +22,7 @@ export const GIT_PROVIDERS: Record<GitProviderId, GitProvider> = {
 		name: 'GitHub',
 		host: 'github.com',
 		tokenUrl: 'https://github.com/settings/tokens/new',
-		tokenHelp: 'Create a fine-grained token with "Contents" read/write access',
+		tokenHelp: msg('Create a fine-grained token with "Contents" read/write access'),
 		repoUrlPattern: /^https:\/\/github\.com\/[\w-]+\/[\w.-]+(?:\.git)?$/,
 		exampleUrl: 'https://github.com/your-username/kurumi-notes'
 	},
@@ -29,7 +31,7 @@ export const GIT_PROVIDERS: Record<GitProviderId, GitProvider> = {
 		name: 'GitLab',
 		host: 'gitlab.com',
 		tokenUrl: 'https://gitlab.com/-/user_settings/personal_access_tokens',
-		tokenHelp: 'Create a token with "api" or "write_repository" scope',
+		tokenHelp: msg('Create a token with "api" or "write_repository" scope'),
 		repoUrlPattern: /^https:\/\/gitlab\.com\/[\w-]+\/[\w.-]+(?:\.git)?$/,
 		exampleUrl: 'https://gitlab.com/your-username/kurumi-notes'
 	},
@@ -38,7 +40,7 @@ export const GIT_PROVIDERS: Record<GitProviderId, GitProvider> = {
 		name: 'Codeberg',
 		host: 'codeberg.org',
 		tokenUrl: 'https://codeberg.org/user/settings/applications',
-		tokenHelp: 'Create an access token with "repository" scope',
+		tokenHelp: msg('Create an access token with "repository" scope'),
 		repoUrlPattern: /^https:\/\/codeberg\.org\/[\w-]+\/[\w.-]+(?:\.git)?$/,
 		exampleUrl: 'https://codeberg.org/your-username/kurumi-notes'
 	}

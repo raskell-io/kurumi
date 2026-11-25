@@ -15,6 +15,7 @@
 		focusCurrentMatch,
 		escapeRegExp
 	} from '$lib/editor/findReplace';
+	import { t } from '$lib/i18n';
 	import { ChevronUp, ChevronDown, X, Replace, CaseSensitive, SlidersHorizontal } from 'lucide-svelte';
 
 	// Find (Cmd+F) / find & replace (Cmd+Option+F) bar for the open note,
@@ -117,13 +118,13 @@
 	function doReplaceAll() {
 		const n = replaceAll(view, replacement);
 		tick++;
-		notice = n ? `Replaced ${n} in this note` : null;
+		notice = n ? $t('Replaced {n} in this note', { n }) : null;
 	}
 
 	function doReplaceInAllNotes() {
 		// Not across a linked folder: that would rewrite many of its files at once.
 		if (get(currentVaultCaps).kind === 'linked') {
-			notice = 'Replacing in all notes is not available in a linked folder';
+			notice = $t('Replacing in all notes is not available in a linked folder');
 			return;
 		}
 		const previous = otherNotes.map(({ memory }) => ({ id: memory.id, body: memory.bodyMarkdown }));
@@ -135,9 +136,9 @@
 		const inThisNote = replaceAll(view, replacement);
 		tick++;
 		confirmAll = false;
-		notice = `Replaced ${total + inThisNote} in ${previous.length + (inThisNote ? 1 : 0)} notes`;
+		notice = $t('Replaced {count} in {notes} notes', { count: total + inThisNote, notes: previous.length + (inThisNote ? 1 : 0) });
 		pushUndo({
-			label: `Replaced “${query}” in ${previous.length} other notes`,
+			label: $t('Replaced “{query}” in {count} other notes', { query, count: previous.length }),
 			undo: () => {
 				for (const p of previous) updateMemoryObject(p.id, { bodyMarkdown: p.body });
 			}
@@ -146,14 +147,14 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div use:belowHeader class="find-bar k-menu" onkeydown={handleKeydown} role="search" aria-label="Find in note">
+<div use:belowHeader class="find-bar k-menu" onkeydown={handleKeydown} role="search" aria-label={$t('Find in note')}>
 	<div class="flex items-center gap-1">
 		<!-- Phones: match case and replace sit behind one button, so the field keeps its width. -->
 		<button
 			class="k-icon-btn find-narrow !h-7 !w-7"
 			class:active={showOptions || showReplace || caseSensitive}
 			onclick={() => (showOptions = !showOptions)}
-			aria-label="Find options"
+			aria-label={$t('Find options')}
 			aria-expanded={showOptions}
 		>
 			<SlidersHorizontal class="h-3.5 w-3.5" />
@@ -162,8 +163,8 @@
 			class="k-icon-btn find-wide !h-7 !w-7"
 			class:active={showReplace}
 			onclick={() => (showReplace = !showReplace)}
-			title="Toggle replace (⌥⌘F)"
-			aria-label="Toggle replace"
+			title={$t('Toggle replace (⌥⌘F)')}
+			aria-label={$t('Toggle replace')}
 			aria-pressed={showReplace}
 		>
 			<Replace class="h-3.5 w-3.5" />
@@ -173,30 +174,30 @@
 			bind:value={query}
 			use:autofocus={{ select: true }}
 			type="text"
-			placeholder="Find in note"
-			aria-label="Find"
+			placeholder={$t('Find in note')}
+			aria-label={$t('Find')}
 			class="find-input"
 		/>
 		<span class:find-count-empty={!query} class="find-count shrink-0 text-right text-xs tabular-nums text-[var(--color-text-faint)]">
-			{#if query}{find.matches.length ? `${find.current + 1} of ${find.matches.length}` : 'No results'}{/if}
+			{#if query}{find.matches.length ? $t('{current} of {total}', { current: find.current + 1, total: find.matches.length }) : $t('No results')}{/if}
 		</span>
 		<button
 			class="k-icon-btn find-wide !h-7 !w-7"
 			class:active={caseSensitive}
 			onclick={() => (caseSensitive = !caseSensitive)}
-			title="Match case"
-			aria-label="Match case"
+			title={$t('Match case')}
+			aria-label={$t('Match case')}
 			aria-pressed={caseSensitive}
 		>
 			<CaseSensitive class="h-4 w-4" />
 		</button>
-		<button class="k-icon-btn !h-7 !w-7" onclick={() => step(-1)} title="Previous (⇧↵)" aria-label="Previous match">
+		<button class="k-icon-btn !h-7 !w-7" onclick={() => step(-1)} title={$t('Previous (⇧↵)')} aria-label={$t('Previous match')}>
 			<ChevronUp class="h-4 w-4" />
 		</button>
-		<button class="k-icon-btn !h-7 !w-7" onclick={() => step(1)} title="Next (↵)" aria-label="Next match">
+		<button class="k-icon-btn !h-7 !w-7" onclick={() => step(1)} title={$t('Next (↵)')} aria-label={$t('Next match')}>
 			<ChevronDown class="h-4 w-4" />
 		</button>
-		<button class="k-icon-btn !h-7 !w-7" onclick={close} title="Close (Esc)" aria-label="Close find">
+		<button class="k-icon-btn !h-7 !w-7" onclick={close} title={$t('Close (Esc)')} aria-label={$t('Close find')}>
 			<X class="h-4 w-4" />
 		</button>
 	</div>
@@ -204,10 +205,10 @@
 	{#if showOptions}
 		<div class="find-narrow mt-1 flex items-center gap-1">
 			<button class="k-btn k-btn-sm" class:active={caseSensitive} aria-pressed={caseSensitive} onclick={() => (caseSensitive = !caseSensitive)}>
-				<CaseSensitive class="h-4 w-4" /> Match case
+				<CaseSensitive class="h-4 w-4" /> {$t('Match case')}
 			</button>
 			<button class="k-btn k-btn-sm" class:active={showReplace} aria-pressed={showReplace} onclick={() => (showReplace = !showReplace)}>
-				<Replace class="h-3.5 w-3.5" /> Replace
+				<Replace class="h-3.5 w-3.5" /> {$t('Replace')}
 			</button>
 		</div>
 	{/if}
@@ -217,8 +218,8 @@
 			<input
 				bind:value={replacement}
 				type="text"
-				placeholder="Replace with"
-				aria-label="Replace with"
+				placeholder={$t('Replace with')}
+				aria-label={$t('Replace with')}
 				class="find-input"
 				onkeydown={(e) => {
 					if (e.key === 'Enter') {
@@ -228,20 +229,20 @@
 					}
 				}}
 			/>
-			<button class="k-btn k-btn-sm" onclick={doReplace} disabled={!find.matches.length}>Replace</button>
-			<button class="k-btn k-btn-sm" onclick={doReplaceAll} disabled={!find.matches.length}>All</button>
+			<button class="k-btn k-btn-sm" onclick={doReplace} disabled={!find.matches.length}>{$t('Replace')}</button>
+			<button class="k-btn k-btn-sm" onclick={doReplaceAll} disabled={!find.matches.length}>{$t('All')}</button>
 		</div>
 		{#if otherCount > 0}
 			<div class="mt-1.5 flex items-center justify-between gap-2 pl-8 text-xs text-[var(--color-text-muted)]">
 				{#if confirmAll}
-					<span>Replace in {otherNotes.length + (find.matches.length ? 1 : 0)} notes?</span>
+					<span>{$t('Replace in {count} notes?', { count: otherNotes.length + (find.matches.length ? 1 : 0) })}</span>
 					<span class="flex gap-1">
-						<button class="k-btn k-btn-sm k-btn-ghost" onclick={() => (confirmAll = false)}>Cancel</button>
-						<button class="k-btn k-btn-sm k-btn-primary" onclick={doReplaceInAllNotes}>Replace all</button>
+						<button class="k-btn k-btn-sm k-btn-ghost" onclick={() => (confirmAll = false)}>{$t('Cancel')}</button>
+						<button class="k-btn k-btn-sm k-btn-primary" onclick={doReplaceInAllNotes}>{$t('Replace all')}</button>
 					</span>
 				{:else}
-					<span>{otherCount} more in {otherNotes.length} other {otherNotes.length === 1 ? 'note' : 'notes'}</span>
-					<button class="k-btn k-btn-sm k-btn-ghost" onclick={() => (confirmAll = true)}>Replace in all notes…</button>
+					<span>{$t.n(otherNotes.length, '{count} more in {n} other note', '{count} more in {n} other notes', { count: otherCount })}</span>
+					<button class="k-btn k-btn-sm k-btn-ghost" onclick={() => (confirmAll = true)}>{$t('Replace in all notes…')}</button>
 				{/if}
 			</div>
 		{/if}

@@ -3,14 +3,15 @@
  */
 
 import type { MeetingCadence, MemoryObject } from './db/types';
+import { msg } from '$lib/i18n';
 
 const CADENCE_DAYS: Record<MeetingCadence, number | null> = { weekly: 7, biweekly: 14, monthly: 30, none: null };
 
 export const CADENCE_LABELS: Record<MeetingCadence, string> = {
-	weekly: 'Weekly',
-	biweekly: 'Every two weeks',
-	monthly: 'Monthly',
-	none: 'No fixed rhythm'
+	weekly: msg('Weekly'),
+	biweekly: msg('Every two weeks'),
+	monthly: msg('Monthly'),
+	none: msg('No fixed rhythm')
 };
 
 /** The series' meeting notes, newest first. */

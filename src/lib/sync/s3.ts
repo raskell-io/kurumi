@@ -1,3 +1,4 @@
+import { msg } from '$lib/i18n';
 /**
  * S3-compatible sync client.
  *
@@ -284,13 +285,13 @@ export async function s3Test(config: S3Config): Promise<{ success: boolean; erro
 		const response = await fetch(url, { method: 'HEAD', headers });
 		// 200 or 404 both mean the connection works; 403 means bad creds.
 		if (response.status === 403 || response.status === 401) {
-			return { success: false, error: 'Authentication failed — check access key and secret.' };
+			return { success: false, error: msg('Authentication failed — check access key and secret.') };
 		}
 		return { success: true };
 	} catch (err) {
 		return {
 			success: false,
-			error: err instanceof Error ? err.message : 'Connection failed'
+			error: err instanceof Error ? err.message : msg('Connection failed')
 		};
 	}
 }

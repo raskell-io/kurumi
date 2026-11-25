@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { X } from 'lucide-svelte';
 	import { resourceColors, getResourceIcon, type ResourceType } from '$lib/types/resources';
 
@@ -40,7 +41,7 @@
 		<button
 			onclick={onClose}
 			class="ml-2 shrink-0 rounded-lg p-1 text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-hover)] hover:text-[var(--color-text)]"
-			aria-label="Dismiss"
+			aria-label={$t('Dismiss')}
 		>
 			<X class="h-4 w-4" />
 		</button>
