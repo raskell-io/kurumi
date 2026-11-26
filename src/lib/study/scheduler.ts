@@ -66,6 +66,6 @@ export const isDue = (memory: Memory, now: Date) => new Date(memory.due).getTime
 /** The chance, 0 to 1, that the card would be remembered right now. A card never studied: 0. */
 export function recall(memory: Memory | undefined, now: Date): number {
 	if (!memory || isNew(memory)) return 0;
-	const value = scheduler(DEFAULT_RETENTION).retrievability(revive(memory), now) as unknown;
+	const value = scheduler(DEFAULT_RETENTION).get_retrievability(revive(memory), now, false) as unknown;
 	return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 }

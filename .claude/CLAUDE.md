@@ -489,7 +489,8 @@ OpenAI to MMS when the API key is missing.
 ### Study (`src/lib/study/`, `/study`, docs/study.md)
 - Every toggle (`<details>`) in the current vault's notes is a card: title
   = front, content = back. Nothing is set up and no inference is used:
-  `scheduler.ts` wraps ts-fsrs (FSRS), the rest is counting
+  `scheduler.ts` wraps ts-fsrs (FSRS; the 5.x line, since 6 needs Node 24
+  and CI installs with `engine-strict` on Node 22), the rest is counting
 - `toggles.ts` (pure, line-based, skips fenced code) reads them, nested
   ones included. A card is tied to its toggle by `<details id="kt-…">`,
   written only by `giveTogglesIds` when the Study page sees toggles
