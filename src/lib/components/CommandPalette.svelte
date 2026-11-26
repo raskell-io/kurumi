@@ -207,6 +207,17 @@
 			}
 		},
 		{
+			id: 'study',
+			type: 'action',
+			title: msg('Study'),
+			description: msg('Learn the toggles in your notes as cards, a few minutes a day'),
+			icon: 'sparkles',
+			action: () => {
+				onClose();
+				goto('/study');
+			}
+		},
+		{
 			id: 'report-problem',
 			type: 'action',
 			title: msg('Report a problem'),

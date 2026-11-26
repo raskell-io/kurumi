@@ -253,7 +253,8 @@ OpenAI to MMS when the API key is missing.
 - Callouts (`> [!type] Title`, `$lib/callouts`, `editor/callout.ts`), `==highlights==`
   (`editor/highlightText.ts`), link brackets and `//dates` (wikilink.ts, datePeople.ts)
   are drawn by decorations only: the document and the Markdown don't change. Toggles
-  (`<details>`) are a real node (`editor/toggle.ts`) whose remark side
+  (`<details>`) are a real node (`editor/toggle.ts`; leave with Shift+Enter or
+  ⌘/Ctrl+Enter, or Enter on a second empty last line) whose remark side
   (`toggle-markdown.ts`, tested without a DOM) keeps the tags as written and writes
   back the same paragraphs Milkdown read, so linked folders see no change. Dates for
   people: `$lib/dates/format` (the one date helper; Intl, the user's locale)
@@ -484,6 +485,64 @@ OpenAI to MMS when the API key is missing.
 - Changing the language reloads the page: some text is made once
 - Browser tests run in English and select by English `aria-label`s; app
   code must not (use a `data-` attribute)
+
+### Study (`src/lib/study/`, `/study`, docs/study.md)
+- Every toggle (`<details>`) in the current vault's notes is a card: title
+  = front, content = back. Nothing is set up and no inference is used:
+  `scheduler.ts` wraps ts-fsrs (FSRS), the rest is counting
+- `toggles.ts` (pure, line-based, skips fenced code) reads them, nested
+  ones included. A card is tied to its toggle by `<details id="kt-…">`,
+  written only by `giveTogglesIds` when the Study page sees toggles
+  without one (never by the editor, which keeps the tags byte for byte;
+  the note open in the split pane is skipped). No `updatedAt` bump
+- Card text is never stored: `studyIndex` derives the cards from the
+  notes (parse cached per note body). `doc.studyCards[toggleId]` holds the
+  FSRS memory and `seen`, a fingerprint of the card's words (to flag a
+  rewritten card), `doc.studyDays['<date>:<device>']` the day's totals
+  per device (summed, so devices never overwrite each other),
+  `doc.studySettings` the options. All three are made on first use, with
+  no schema version bump
+- Decks are computed (`decks.ts`): folder › note › H1 › H2. A record
+  whose toggle is in no note is "archived" by not being found, not by a
+  write. `session.ts` builds the queue (due first by lowest recall,
+  interleaved across notes, new cards up to the day's allowance) and
+  puts a card back a few cards on if it is due again within 20 minutes
+- `game.ts`: points, levels, streak, daily goal. No nagging, by design
+- Not in linked folders. The older Flashcards lab (SM-2, AI-written
+  pairs) is separate and unchanged
+
+### Agent (`src/lib/agent.ts`, `src/lib/agent/`, `AgentPane.svelte`, docs/ai.md)
+- Providers (`agent/providers/`): Claude through `@anthropic-ai/sdk` (dynamic
+  import, `dangerouslyAllowBrowser`: the key is the user's own, on their
+  device), OpenAI and any OpenAI-compatible address (`openai.ts`, plain
+  fetch; "Your own model", `kurumi-agent-custom`). All speak one
+  `TranscriptItem[]`; a provider turns it into its wire format
+- **The transcript is append-only and the system prompt and tools are fixed
+  per conversation** (`session.system`, `session.transcript`). Never put a
+  date or anything per-message into the system prompt, never rebuild earlier
+  turns: it breaks prompt caching, and Claude rejects replayed reasoning
+  blocks whose history changed. What changes goes into the user message as a
+  `<kurumi-context>` block (`agent/context.ts`: vault map with the first
+  message, then only a newly opened note). The one rewrite is `compact`
+  (long conversations), which also drops every provider-native turn. Cutting
+  the conversation back (editing an earlier message) resets the transcript
+- Claude requests: no `thinking`, `temperature` or forced `tool_choice`
+  (rejected on current models); `output_config.effort`; `fallbacks: "default"`
+  where supported; `eager_input_streaming` on tools, so **arguments are
+  checked against the tool's schema before anything runs**
+  (`agent/validate.ts`); a reply that was cut off or declined never has its
+  tool calls run
+- Notes are read with `read_note` (whole, by section, or in pieces) and
+  changed with `edit_note` (`agent/notes.ts`: exact passage that occurs once,
+  one section, append/prepend). A change is applied at once, kept on the tool
+  call as `change` (before/after) for the diff card, pushed to the global
+  undo stack, and undone only if the note still reads as the agent left it.
+  Write tools are refused in linked folders (`WRITE_TOOLS`)
+- A new tool: a spec in `TOOLS`, a case in `executeTool`, a status label,
+  an icon and past-tense label in the pane, and `WRITE_TOOLS` if it writes.
+  Workflows get `WORKFLOW_TOOLS` (reading and proposing only)
+- Browser tests stand in for both APIs by request interception, the real SDK
+  running in the page ("agent: knows the vault…", "agent with Claude…")
 
 ### Safety net
 - Snapshots (`db/snapshots.ts`, Settings → Data): a daily copy of the

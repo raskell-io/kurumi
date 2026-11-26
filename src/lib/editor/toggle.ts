@@ -6,7 +6,9 @@
  * - The caret (a button) opens and closes it. That's a view setting, never
  *   written: a toggle starts closed unless it says `<details open>`, or the
  *   cursor is in it (a new one).
- * - Enter in the title goes inside; Enter on an empty last line leaves it.
+ * - Enter in the title goes inside. Leaving: Shift+Enter (or ⌘/Ctrl+Enter)
+ *   from anywhere in it, or Enter on a second empty line at its end. One
+ *   empty line stays inside: it may be the gap before the next paragraph.
  * - Backspace at the start of the title unwraps it: the title becomes a
  *   paragraph and the content stays where it was.
  */
@@ -175,6 +177,32 @@ function nodesOf(fragment: PMNode['content']): PMNode[] {
 	return nodes;
 }
 
+/** The innermost toggle around the cursor. */
+function toggleAround(state: EditorState): { pos: number; node: PMNode } | null {
+	const { $from } = state.selection;
+	for (let depth = $from.depth; depth > 0; depth--) {
+		if ($from.node(depth).type.name === 'toggle') return { pos: $from.before(depth), node: $from.node(depth) };
+	}
+	return null;
+}
+
+const isEmptyParagraph = (node: PMNode | null | undefined) => node?.type.name === 'paragraph' && node.content.size === 0;
+
+/** Out of the toggle, onto a new line below it. Empty lines left at its end go. */
+function leave(view: EditorView, at: { pos: number; node: PMNode }) {
+	const { state } = view;
+	let tr = state.tr;
+	let end = at.pos + at.node.nodeSize;
+	for (let i = at.node.childCount - 1; i >= 1 && isEmptyParagraph(at.node.child(i)); i--) {
+		const childSize = at.node.child(i).nodeSize;
+		tr = tr.delete(end - 1 - childSize, end - 1);
+		end -= childSize;
+	}
+	if (!isEmptyParagraph(tr.doc.nodeAt(end))) tr = tr.insert(end, state.schema.nodes.paragraph.create());
+	tr.setSelection(TextSelection.create(tr.doc, end + 1));
+	view.dispatch(tr.scrollIntoView());
+}
+
 export const togglePlugin = $prose(
 	() =>
 		new Plugin({
@@ -184,8 +212,35 @@ export const togglePlugin = $prose(
 					toggle: (node, view, getPos) => toggleView(node, view, getPos as () => number | undefined)
 				},
 				handleKeyDown(view, event) {
-					if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return false;
+					if (event.altKey || event.isComposing) return false;
 					const { state } = view;
+					// Shift+Enter or ⌘/Ctrl+Enter: done with this toggle.
+					if (event.key === 'Enter' && (event.shiftKey || event.metaKey || event.ctrlKey)) {
+						const around = toggleAround(state);
+						if (!around) return false;
+						event.preventDefault();
+						leave(view, around);
+						return true;
+					}
+					if (event.metaKey || event.ctrlKey) return false;
+					// Enter on an empty line at the toggle's end: the first stays inside
+					// (there may be more to write), the second leaves.
+					if (event.key === 'Enter' && state.selection.empty && isEmptyParagraph(state.selection.$from.parent)) {
+						const { $from } = state.selection;
+						const parent = $from.depth >= 2 ? $from.node($from.depth - 1) : null;
+						const index = $from.depth >= 2 ? $from.index($from.depth - 1) : -1;
+						if (parent?.type.name === 'toggle' && index === parent.childCount - 1 && index >= 1) {
+							event.preventDefault();
+							if (index >= 2 && isEmptyParagraph(parent.child(index - 1))) {
+								leave(view, { pos: $from.before($from.depth - 1), node: parent });
+							} else {
+								const tr = state.tr.insert($from.after(), state.schema.nodes.paragraph.create());
+								tr.setSelection(TextSelection.create(tr.doc, $from.after() + 1));
+								view.dispatch(tr.scrollIntoView());
+							}
+							return true;
+						}
+					}
 					if (event.key === 'Enter' && !event.shiftKey) {
 						const at = summaryAt(state);
 						if (!at) return false;

@@ -85,7 +85,7 @@
 		</header>
 
 		{#if !keyed}
-			<p class="notice">{$t('Workflows use the agent, which needs an OpenAI API key (Settings → AI assistant).')}</p>
+			<p class="notice">{$t('Workflows use the agent, which needs a model: an API key in Settings → AI assistant, or your own model, set in the agent pane.')}</p>
 		{/if}
 		<label class="run-here">
 			<input type="checkbox" class="k-check" bind:checked={runHere} onchange={() => setWorkflowsRunHere(runHere)} />

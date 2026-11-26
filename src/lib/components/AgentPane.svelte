@@ -9,6 +9,12 @@
 		AVAILABLE_MODELS,
 		getAgentModel,
 		setAgentModel,
+		CUSTOM_MODEL,
+		getCustomModel,
+		setCustomModel,
+		changeDiff,
+		undoNoteChange,
+		type NoteChange,
 		type AgentSession,
 		type AgentMessage,
 		type ToolCall,
@@ -16,6 +22,8 @@
 	} from '$lib/agent';
 	import { addMemoryObject, memoryObjects, getAllPeople, getAllTags, canCreateNotes } from '$lib/db';
 	import { ensureMemoryNote } from '$lib/agent-memory';
+	import { withoutNative } from '$lib/agent/transcript';
+	import { showNotice } from '$lib/stores/notice';
 	import GraphFragment from './GraphFragment.svelte';
 	import type { GraphNode, GraphEdge } from '$lib/graph-walk';
 	import { goto } from '$app/navigation';
@@ -25,6 +33,14 @@
 	import {
 		Sparkles,
 		ArrowUp,
+		Square,
+		Undo2,
+		Eye,
+		BookOpen,
+		GraduationCap,
+		Gavel,
+		CircleHelp,
+		List,
 		X,
 		Wrench,
 		Search,
@@ -104,7 +120,16 @@
 
 	function persistConversation(id: string, s: AgentSession) {
 		try {
-			const data = JSON.stringify(s);
+			// Kept small: no provider-native copies, and a change's two texts only while they are short.
+			const data = JSON.stringify({
+				...s,
+				transcript: s.transcript ? withoutNative(s.transcript) : undefined,
+				messages: s.messages.map((m) =>
+					m.toolCalls?.some((tc) => tc.change && tc.change.before.length + tc.change.after.length > 20_000)
+						? { ...m, toolCalls: m.toolCalls.map((tc) => ({ ...tc, change: undefined })) }
+						: m
+				)
+			});
 			sessionStorage?.setItem(SESSION_PREFIX + id, data);
 			localStorage?.setItem(SESSION_PREFIX + id, data);
 		} catch { /* quota exceeded */ }
@@ -200,9 +225,57 @@
 	let selectedModel = $state(getAgentModel());
 	let showModelPicker = $state(false);
 	let showMoreMenu = $state(false);
+	let custom = $state(getCustomModel());
+	let customUrl = $state(getCustomModel()?.url ?? 'http://localhost:11434/v1');
+	let customName = $state(getCustomModel()?.model ?? '');
+	let customKey = $state(getCustomModel()?.key ?? '');
+	let showCustomForm = $state(false);
 	let modelLabel = $derived(
-		(AVAILABLE_MODELS.find((m) => m.id === selectedModel)?.label ?? selectedModel).replace(/\s*\(.*\)$/, '')
+		selectedModel === CUSTOM_MODEL
+			? (custom?.model ?? $t('Your own model'))
+			: (AVAILABLE_MODELS.find((m) => m.id === selectedModel)?.label ?? selectedModel).replace(/\s*\(.*\)$/, '')
 	);
+
+	function saveCustomModel() {
+		setCustomModel({ url: customUrl, model: customName, key: customKey });
+		custom = getCustomModel();
+		if (!custom) return;
+		showCustomForm = false;
+		handleModelChange(CUSTOM_MODEL);
+	}
+
+	// One reply at a time; Stop ends it where it is.
+	let stopper: AbortController | null = null;
+	function sendOptions(extra: Partial<SendOptions> = {}): SendOptions {
+		stopper = new AbortController();
+		return { model: selectedModel, signal: stopper.signal, onUpdate: (s) => { session = s; smartScroll(); }, ...extra };
+	}
+	function stopReply() {
+		stopper?.abort();
+	}
+
+	// Names of the parts of the context (agent/context.ts), for people.
+	const PART_LABELS: Record<string, string> = {
+		Vault: mark('Vault'),
+		Folders: mark('Folders'),
+		Projects: mark('Projects'),
+		People: mark('People'),
+		Tags: mark('Tags'),
+		'Recent notes': mark('Recent notes'),
+		'Right now': mark('Right now'),
+		'Open note': mark('Open note')
+	};
+	const partLabel = (label: string) => $t(PART_LABELS[label] ?? label);
+
+	// What Kurumi told the model about the vault, and what the conversation has used.
+	let showContext = $state(false);
+	let cachedShare = $derived(session.usage && session.usage.input > 0 ? Math.round((session.usage.cached / session.usage.input) * 100) : 0);
+	const compactNumber = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
+
+	function undoChange(change: NoteChange) {
+		if (undoNoteChange(change)) session = { ...session };
+		else showNotice($t('That note has changed since, so the edit was left in place.'));
+	}
 
 	function closeMenus() {
 		showModelPicker = false;
@@ -760,11 +833,7 @@
 		hasSentMessage = true;
 		sessionStorage?.removeItem(DRAFT_KEY);
 		if (textareaEl) textareaEl.style.height = 'auto';
-		session = await sendAgentMessage(session, trimmed, {
-			images: imagesToSend,
-			model: selectedModel,
-			onUpdate: (s) => { session = s; smartScroll(); }
-		});
+		session = await sendAgentMessage(session, trimmed, sendOptions({ images: imagesToSend }));
 		playNotificationSound();
 		smartScroll();
 		// The textarea was disabled while thinking; hand focus back (not on
@@ -844,10 +913,7 @@
 				'Please distill our entire conversation into a single, clean markdown note. ' +
 				'Start with a # heading as the title, then the body content. ' +
 				'Write clean prose, not a transcript of our chat. No JSON, no code fences wrapping the whole note.',
-				{
-					model: selectedModel,
-					onUpdate: (s) => { session = s; smartScroll(); }
-				}
+				sendOptions()
 			);
 			smartScroll();
 
@@ -920,10 +986,10 @@
 		editText = '';
 		hasSentMessage = true;
 
-		session = await sendAgentMessage(session, trimmed, {
-			model: selectedModel,
-			onUpdate: (s) => { session = s; smartScroll(); }
-		});
+		// The conversation was cut back to an earlier message: what the model is sent starts over from what is left.
+		session.transcript = undefined;
+		session.told = undefined;
+		session = await sendAgentMessage(session, trimmed, sendOptions());
 		playNotificationSound();
 		smartScroll();
 	}
@@ -1119,6 +1185,12 @@
 			case 'add_action_item': return CheckSquare;
 			case 'list_action_items': return CheckSquare;
 			case 'add_reminder': return Bell;
+			case 'read_note': return BookOpen;
+			case 'list_notes': return List;
+			case 'edit_note': return Pencil;
+			case 'add_study_cards': return GraduationCap;
+			case 'log_decision': return Gavel;
+			case 'log_question': return CircleHelp;
 			default: return Wrench;
 		}
 	}
@@ -1145,8 +1217,19 @@
 			case 'explore_graph': return $t('Explored the graph from "{start}"', { start: String(tc.args.start ?? '') });
 			case 'search_people': return $t('Searched people: "{query}"', { query: String(tc.args.query ?? 'all') });
 			case 'search_topics': return $t('Searched topics: "{query}"', { query: String(tc.args.query ?? 'all') });
+			case 'read_note': return $t('Read: "{title}"', { title: noteName(tc) });
+			case 'list_notes': return $t('Looked through notes');
+			case 'edit_note': return $t('Edited: "{title}"', { title: noteName(tc) });
+			case 'add_study_cards': return $t('Added study cards to "{title}"', { title: noteName(tc) });
+			case 'log_decision': return $t('Logged decision: "{text}"', { text: String(tc.args.text ?? '') });
+			case 'log_question': return $t('Logged question: "{text}"', { text: String(tc.args.text ?? '') });
 			default: return tc.name;
 		}
+	}
+
+	// The note a call was about: its title once known, else what the model called it.
+	function noteName(tc: ToolCall): string {
+		return tc.change?.title ?? (tc.result as { title?: string } | null)?.title ?? String(tc.args.note ?? '');
 	}
 
 	const STARTERS = [
@@ -1190,6 +1273,7 @@
 					title={$t('Change model')}
 					aria-haspopup="menu"
 					aria-expanded={showModelPicker}
+					data-model-picker
 				>
 					{modelLabel}
 					<ChevronDown class="h-3 w-3" />
@@ -1273,6 +1357,28 @@
 						{/if}
 					</button>
 				{/each}
+				<div class="k-menu-sep"></div>
+				<button
+					type="button"
+					role="menuitemradio"
+					aria-checked={selectedModel === CUSTOM_MODEL}
+					class="k-menu-item"
+					onclick={() => (custom && !showCustomForm && selectedModel !== CUSTOM_MODEL ? handleModelChange(CUSTOM_MODEL) : (showCustomForm = !showCustomForm))}
+				>
+					<span class="flex-1">{custom ? custom.model : $t('Your own model…')}</span>
+					{#if selectedModel === CUSTOM_MODEL}
+						<Check class="h-3.5 w-3.5 text-[var(--color-accent)]" />
+					{/if}
+				</button>
+				{#if showCustomForm || (!custom && selectedModel === CUSTOM_MODEL)}
+					<form class="custom-model" onsubmit={(e) => { e.preventDefault(); saveCustomModel(); }}>
+						<p>{$t('Any model behind an OpenAI-compatible address: Ollama or LM Studio on this computer, or a gateway. Nothing is sent anywhere else.')}</p>
+						<input class="k-input" bind:value={customUrl} placeholder="http://localhost:11434/v1" aria-label={$t('Address')} autocomplete="off" spellcheck="false" />
+						<input class="k-input" bind:value={customName} placeholder={$t('Model name, e.g. qwen3:14b')} aria-label={$t('Model name')} autocomplete="off" spellcheck="false" />
+						<input class="k-input" type="password" bind:value={customKey} placeholder={$t('API key (if it needs one)')} aria-label={$t('API key')} autocomplete="off" />
+						<button type="submit" class="k-btn k-btn-primary k-btn-sm" disabled={!customUrl.trim() || !customName.trim()}>{$t('Use this model')}</button>
+					</form>
+				{/if}
 			</div>
 		{/if}
 
@@ -1538,6 +1644,22 @@
 												<pre class="tool-result">{renderToolResult(tc)}</pre>
 											</div>
 										{/if}
+										{#if tc.change}
+											{@const diff = changeDiff(tc.change)}
+											<div class="change" class:undone={tc.change.undone} data-change={tc.change.noteId}>
+												<div class="change-head">
+													<a href="/memory/{tc.change.noteId}" onclick={(e) => { e.preventDefault(); goto(`/memory/${tc.change!.noteId}`); }}>{tc.change.title}</a>
+													<span class="change-stat"><span class="plus">+{diff.added}</span> <span class="minus">−{diff.removed}</span></span>
+													{#if tc.change.undone}
+														<span class="change-undone">{$t('Undone')}</span>
+													{:else}
+														<button type="button" class="change-undo" onclick={() => undoChange(tc.change!)}><Undo2 class="h-3 w-3" />{$t('Undo')}</button>
+													{/if}
+												</div>
+												<pre class="change-lines">{#each diff.lines.slice(0, 60) as line}<span class={line.kind}>{line.kind === 'add' ? '+' : line.kind === 'remove' ? '−' : ' '} {line.text}
+</span>{/each}{#if diff.lines.length > 60}<span class="same">  …</span>{/if}</pre>
+											</div>
+										{/if}
 										{#if tc.name === 'explore_graph' && tc.status === 'done' && graphOf(tc)}
 											{@const g = graphOf(tc)!}
 											<GraphFragment nodes={g.nodes} edges={g.edges} />
@@ -1629,6 +1751,31 @@
 				</div>
 			{/if}
 
+			{#if session.context?.length}
+				<div class="context-line">
+					<button type="button" class="context-toggle" onclick={() => (showContext = !showContext)} aria-expanded={showContext} data-context-toggle>
+						<Eye class="h-3 w-3" />
+						<span>{$t('Kurumi sees: {parts}', { parts: session.context.map((p) => partLabel(p.label)).join(' · ') })}</span>
+					</button>
+					{#if session.usage}
+						<span class="context-usage" title={$t('Tokens read and written in this conversation; the share read from the provider’s cache costs a fraction.')}>
+							{$t('{input} in · {output} out', { input: compactNumber(session.usage.input), output: compactNumber(session.usage.output) })}{cachedShare > 0 ? ` · ${$t('{percent}% cached', { percent: cachedShare })}` : ''}
+						</span>
+					{/if}
+				</div>
+				{#if showContext}
+					<div class="context-panel">
+						<p>{$t('This is what Kurumi told the model about your vault with your last message. The rest it has to look up, and you see each lookup above.')}</p>
+						{#each session.context as part (part.label)}
+							<details>
+								<summary>{partLabel(part.label)}</summary>
+								<pre>{part.text}</pre>
+							</details>
+						{/each}
+					</div>
+				{/if}
+			{/if}
+
 			<div class="composer" class:disabled={session.thinking || distilling}>
 				<!-- Pending image previews -->
 				{#if pendingImages.length > 0}
@@ -1684,20 +1831,22 @@
 							<span class="k-kbd">↵</span> {$t('send')} · <span class="k-kbd">⇧↵</span> {$t('newline')}
 						{/if}
 					</span>
-					<button
-						type="button"
-						class="send-btn"
-						disabled={!input.trim() || session.thinking || distilling}
-						onclick={handleSend}
-						title={$t('Send (Enter)')}
-						aria-label={$t('Send message')}
-					>
-						{#if session.thinking}
-							<Loader2 class="h-3.5 w-3.5 animate-spin" />
-						{:else}
+					{#if session.thinking}
+						<button type="button" class="send-btn" onclick={stopReply} title={$t('Stop')} aria-label={$t('Stop the reply')} data-stop>
+							<Square class="h-3 w-3" fill="currentColor" />
+						</button>
+					{:else}
+						<button
+							type="button"
+							class="send-btn"
+							disabled={!input.trim() || distilling}
+							onclick={handleSend}
+							title={$t('Send (Enter)')}
+							aria-label={$t('Send message')}
+						>
 							<ArrowUp class="h-4 w-4" />
-						{/if}
-					</button>
+						</button>
+					{/if}
 				</div>
 			</div>
 		</div>
@@ -2305,6 +2454,186 @@
 	.tool-mem-link:hover {
 		background: var(--color-active, var(--color-hover));
 		color: var(--color-accent);
+	}
+
+	/* A change the agent made to a note */
+	.change {
+		margin-top: 0.375rem;
+		overflow: hidden;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		font-size: 0.75rem;
+	}
+
+	.change.undone {
+		opacity: 0.6;
+	}
+
+	.change-head {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.3125rem 0.5rem;
+		background: var(--color-bg-secondary);
+		color: var(--color-text);
+	}
+
+	.change-head a {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: 500;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.change-head a:hover {
+		text-decoration: underline;
+	}
+
+	.change-stat {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.change .plus,
+	.change-lines .add {
+		color: #2f8a1f;
+	}
+
+	.change .minus,
+	.change-lines .remove {
+		color: #d20f39;
+	}
+
+	.change-undo {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.125rem 0.375rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-sm);
+		background: var(--color-bg);
+		color: var(--color-text);
+	}
+
+	.change-undo:hover {
+		background: var(--color-bg-secondary);
+	}
+
+	.change-undone {
+		color: var(--color-text-muted);
+	}
+
+	.change-lines {
+		max-height: 220px;
+		margin: 0;
+		padding: 0.375rem 0.5rem;
+		overflow: auto;
+		font-family: var(--font-mono, ui-monospace, monospace);
+		font-size: 0.6875rem;
+		line-height: 1.5;
+		white-space: pre-wrap;
+		word-break: break-word;
+		color: var(--color-text-muted);
+	}
+
+	.change-lines .add {
+		background: color-mix(in srgb, #40a02b 12%, transparent);
+	}
+
+	.change-lines .remove {
+		background: color-mix(in srgb, #d20f39 10%, transparent);
+		text-decoration: line-through;
+		text-decoration-color: color-mix(in srgb, #d20f39 40%, transparent);
+	}
+
+	.change-lines span {
+		display: block;
+	}
+
+	/* What the model was told, and what the conversation used */
+	.context-line {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0 0.75rem 0.25rem;
+		font-size: 0.6875rem;
+		color: var(--color-text-faint);
+	}
+
+	.context-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3125rem;
+		min-width: 0;
+		color: inherit;
+	}
+
+	.context-toggle span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.context-toggle:hover {
+		color: var(--color-text-muted);
+	}
+
+	.context-usage {
+		flex-shrink: 0;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.context-panel {
+		max-height: 40vh;
+		margin: 0 0.75rem 0.5rem;
+		padding: 0.5rem 0.625rem;
+		overflow-y: auto;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		font-size: 0.75rem;
+		color: var(--color-text-muted);
+	}
+
+	.context-panel p {
+		margin: 0 0 0.375rem;
+	}
+
+	.context-panel summary {
+		cursor: pointer;
+		color: var(--color-text);
+	}
+
+	.context-panel pre {
+		margin: 0.25rem 0 0.5rem;
+		font-family: var(--font-mono, ui-monospace, monospace);
+		font-size: 0.6875rem;
+		line-height: 1.5;
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+
+	.custom-model {
+		display: grid;
+		gap: 0.375rem;
+		padding: 0.375rem 0.5rem 0.5rem;
+		width: 17rem;
+		max-width: 100%;
+	}
+
+	.custom-model p {
+		margin: 0;
+		font-size: 0.6875rem;
+		line-height: 1.4;
+		color: var(--color-text-muted);
+	}
+
+	.custom-model .k-input {
+		height: 1.875rem;
+		font-size: 0.75rem;
 	}
 
 	.tool-result {

@@ -114,6 +114,7 @@ import { t, tr, msg } from '$lib/i18n';
 		LifeBuoy,
 		CalendarDays,
 		CheckSquare,
+		GraduationCap,
 		Bell,
 		Bot,
 		Inbox,
@@ -428,6 +429,7 @@ import { t, tr, msg } from '$lib/i18n';
 		{ href: '/inbox', label: msg('Inbox'), icon: Inbox, hint: msg('Inbox ({key})'), key: `${modKey}⇧I` },
 		{ href: '/calendar', label: msg('Calendar'), icon: Calendar, hint: msg('Calendar ({key})'), key: `${modKey}⇧C` },
 		{ href: '/actions', label: msg('To-dos'), icon: CheckSquare, hint: msg('To-dos ({key})'), key: `${modKey}⇧A`, count: () => openActionCount },
+		{ href: '/study', label: msg('Study'), icon: GraduationCap, hint: msg('Study: the toggles in your notes as cards') },
 		{ href: '/proposals', label: msg('Suggested reminders'), icon: Bell, hint: msg('Reminders suggested from your notes, to approve or skip'), count: () => pendingProposalCount, warn: true },
 		{ href: '/drafts', label: msg('Drafts'), icon: Pencil, hint: msg('Email and calendar drafts from your notes') }
 	];

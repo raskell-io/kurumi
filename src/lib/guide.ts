@@ -15,7 +15,7 @@ import { wikilinksToText } from '$lib/wikilinks';
 export const DOCS_URL = 'https://github.com/raskell-io/kurumi/blob/main/docs';
 
 /** What a step or guide's button does; the components map these to the app. */
-export type GuideAction = 'new-note' | 'voice' | 'meeting' | 'search' | 'daily' | 'add-device' | 'connect-device' | 'export' | 'ai';
+export type GuideAction = 'new-note' | 'voice' | 'meeting' | 'search' | 'daily' | 'add-device' | 'connect-device' | 'export' | 'ai' | 'study';
 
 export type StepId = 'note' | 'link' | 'tag' | 'voice' | 'search' | 'devices';
 
@@ -171,6 +171,19 @@ export const GUIDES: Guide[] = [
 			],
 			actions: [{ action: 'search', label: msg('Open search') }],
 			doc: 'organize-and-recall.md'
+		},
+		{
+			id: 'study',
+			title: msg('Learn what is in your notes'),
+			summary: msg('Toggles become cards. A few minutes a day.'),
+			steps: [
+				msg('In a note, type /toggle. The title is the question, what you put inside is the answer.'),
+				msg('Open Study in the sidebar. Every toggle is there as a card, sorted by folder, note and heading.'),
+				msg('Press Study. Say the answer to yourself, show it, and tell Kurumi how well you knew it.'),
+				msg('Cards you know come back later and later; ones you forget come back soon. Nothing leaves your device.')
+			],
+			actions: [{ action: 'study', label: msg('Open Study') }],
+			doc: 'study.md'
 		},
 		{
 			id: 'meetings',

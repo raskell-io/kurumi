@@ -96,9 +96,10 @@ export function setWorkflowsRunHere(on: boolean): void {
 	}
 }
 
+/** Whether the agent's chosen model can be used here (its key or address is set). */
 export const hasAgentKey = () => {
 	try {
-		return !!localStorage.getItem('kurumi-openai-key');
+		return !!(localStorage.getItem('kurumi-openai-key') || localStorage.getItem('kurumi-anthropic-key') || localStorage.getItem('kurumi-agent-custom'));
 	} catch {
 		return false;
 	}
@@ -118,7 +119,7 @@ export async function runWorkflow(w: Workflow): Promise<{ ok: boolean; noteId: s
 	running.add(w.id);
 	const at = Date.now();
 	try {
-		if (!hasAgentKey()) throw new Error('Needs an OpenAI API key (Settings → AI assistant)');
+		if (!hasAgentKey()) throw new Error('Needs a model for the agent: an API key in Settings → AI assistant, or your own model in the agent pane');
 		const { createAgentSession, sendAgentMessage, WORKFLOW_TOOLS } = await import('$lib/agent');
 		const today = todayIso();
 		const session = await sendAgentMessage(createAgentSession(), w.instructions, {

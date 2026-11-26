@@ -1001,6 +1001,125 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'study: toggles are cards, sorted by folder and heading, scheduled and scored'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.goto(`${BASE}/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		const toggle = (title, body, attrs = '') => `<details${attrs}>\n<summary>${title}</summary>\n\n${body}\n\n</details>`;
+		const ids = await db(page, `
+			const folder = db.addFolder('Biology');
+			const cells = db.addMemoryObject('Cells', arg.cells, folder.id);
+			const loose = db.addMemoryObject('Capitals', arg.capitals);
+			return { folder: folder.id, cells: cells.id, loose: loose.id };
+		`, {
+			cells: ['# Basics', '', toggle('What is a cell?', 'The smallest unit of **life**.'), '', '## Parts', '', toggle('Organelles', 'Parts of a cell.\n\n' + toggle('Mitochondria', 'The powerhouse.')), '', toggle('Nothing in here yet', '')].join('\n'),
+			capitals: toggle('Capital of France', 'Paris')
+		});
+		const body = (id) => db(page, `return db.getMemoryObject(arg).bodyMarkdown;`, id);
+		const before = await body(ids.cells);
+		// The sidebar leads there; the toggles are cards without anything to set up
+		await clickText(page, 'aside a', 'Study');
+		await page.waitForSelector('[data-testid="study-start"]');
+		await page.waitForFunction(() => document.querySelector('[data-testid="study-start"]').textContent.includes('4'));
+		assert.match(await page.$eval('[data-testid="study-start"]', (b) => b.textContent.trim()), /Study 4 cards/);
+		// Each toggle got an id in its tag, and nothing else in the note changed
+		const after = await body(ids.cells);
+		assert.equal(after.replace(/ id="kt-[a-z0-9]{8}"/g, ''), before);
+		assert.equal((after.match(/<details id="kt-[a-z0-9]{8}">/g) ?? []).length, 4);
+		// Decks follow folder, note and headings; the empty toggle is left out and listed
+		const rows = () => page.$$eval('.decks .deck[data-deck]', (els) => els.map((e) => [e.dataset.deck, ...[...e.querySelectorAll('.num')].map((n) => n.textContent.trim())]));
+		assert.deepEqual(await rows(), [['Biology', '', '3', '3'], ['Cells', '', '3', '3'], ['Capitals', '', '1', '1']]);
+		await clickText(page, '.decks .deck .name', 'Cells');
+		// The H2 "Parts" stands under the H1 "Basics": a deck inside a deck
+		assert.deepEqual((await rows()).slice(1, 3), [['Cells', '', '3', '3'], ['Basics', '', '3', '3']]);
+		await clickText(page, '.decks .deck .name', 'Basics');
+		assert.deepEqual((await rows())[3], ['Parts', '', '2', '2']);
+		assert.match(await page.$eval('[data-testid="study-page"]', (e) => e.innerText), /1 empty toggle, left out/);
+
+		// One deck: the note "Capitals". Question first, then the answer, then a grade
+		await page.click('.deck[data-deck="Capitals"] button[aria-label="Study Capitals"]');
+		await page.waitForSelector('[data-testid="study-front"]');
+		assert.equal(await page.$eval('[data-testid="study-front"]', (e) => e.textContent), 'Capital of France');
+		assert.equal(await page.$('[data-testid="study-back"]'), null, 'the answer is showing before it was asked for');
+		await page.keyboard.press('Space');
+		await page.waitForSelector('[data-testid="study-back"]');
+		assert.match(await page.$eval('[data-testid="study-back"]', (e) => e.innerText), /Paris/);
+		const waits = await page.$$eval('.grade .when', (els) => els.map((e) => e.textContent.trim()));
+		assert.equal(waits.length, 4);
+		assert.match(waits[0], /min/);
+		assert.match(waits[3], /\d+ d/);
+		await page.keyboard.press('4'); // easy: gone for days
+		await page.waitForSelector('[data-testid="study-summary"]');
+		assert.match(await page.$eval('[data-testid="study-summary"]', (e) => e.innerText), /1 card answered · 100% remembered · \+17 points/);
+		await clickText(page, '[data-testid="study-summary"] button', 'Back to the decks');
+		await page.waitForSelector('[data-testid="study-start"]');
+		assert.equal(await page.$eval('[data-testid="study-today"]', (e) => e.textContent.trim()), '1');
+		assert.equal(await page.$eval('[data-testid="study-streak"]', (e) => e.textContent.trim()), '1');
+		assert.deepEqual((await rows()).find((r) => r[0] === 'Capitals'), ['Capitals', '', '', '1']);
+		assert.match(await page.$eval('.deck[data-deck="Capitals"] .mastery', (e) => e.textContent.trim()), /^(9\d|100)%$/);
+
+		// The rest. A new card is asked once more in the same session before it counts as learned,
+		// a forgotten one a further time; a parent's back hides its child's answer
+		await page.click('[data-testid="study-start"]');
+		await page.waitForSelector('[data-testid="study-front"]');
+		const seen = [];
+		for (let i = 0; i < 12 && !(await page.$('[data-testid="study-summary"]')); i++) {
+			const front = await page.$eval('[data-testid="study-front"]', (e) => e.textContent);
+			seen.push(front);
+			await page.keyboard.press('Space');
+			await page.waitForSelector('[data-testid="study-back"]');
+			if (front === 'Organelles') {
+				const back = await page.$eval('[data-testid="study-back"]', (e) => ({ text: e.innerText, open: !!e.querySelector('details[open]'), details: e.querySelectorAll('details').length }));
+				assert.match(back.text, /Parts of a cell/);
+				assert.equal(back.details, 1);
+				assert.equal(back.open, false, 'the nested answer is showing');
+			}
+			// The first card is forgotten once, everything else is known
+			await page.keyboard.press(i === 0 ? '1' : '3');
+			await page.waitForFunction((was) => document.querySelector('[data-testid="study-summary"]') || !document.querySelector('[data-testid="study-back"]'), {}, front);
+		}
+		const times = (front) => seen.filter((f) => f === front).length;
+		assert.deepEqual([...new Set(seen)].sort(), ['Mitochondria', 'Organelles', 'What is a cell?']);
+		assert.equal(times(seen[0]), 3, `the forgotten card: ${seen.join(' | ')}`);
+		assert.deepEqual(seen.slice(1, 3).map(times), [2, 2]);
+		// Never the same card twice in a row
+		assert.ok(seen.every((front, at) => at === 0 || front !== seen[at - 1]), seen.join(' | '));
+		await page.waitForSelector('[data-testid="study-summary"]');
+		// What was learned is in the synced document, by toggle id; the text of the cards is not
+		const stored = await db(page, `
+			const doc = JSON.parse(db.exportFullJSON());
+			let cards; db.studyCards.subscribe((v) => (cards = v))();
+			let days; db.studyDays.subscribe((v) => (days = v))();
+			return { cards: Object.values(cards).map((c) => [c.id.slice(0, 3), !!c.memory, JSON.stringify(c).includes('powerhouse')]), reviews: days.reduce((n, d) => n + d.reviews, 0) };
+		`);
+		assert.deepEqual(stored.cards, Array(4).fill(['kt-', true, false]));
+		assert.equal(stored.reviews, 8);
+
+		// Editing a card's text keeps its history; rewriting it flags it; removing the toggle keeps what was learned
+		await db(page, `
+			const note = db.getMemoryObject(arg);
+			db.updateMemoryObject(arg, { bodyMarkdown: note.bodyMarkdown.replace('Paris', 'Rome is the capital of Italy, on the Tiber').replace('Capital of France', 'Capital of Italy') });
+		`, ids.loose);
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="study-start"]');
+		await page.waitForFunction(() => document.querySelector('[data-testid="study-page"]').innerText.includes('Changed since you learned them'));
+		await clickText(page, '.look button', 'Start over');
+		await page.waitForFunction(() => !document.querySelector('[data-testid="study-page"]').innerText.includes('Changed since you learned them'));
+		assert.deepEqual((await rows()).find((r) => r[0] === 'Capitals'), ['Capitals', '', '1', '1']);
+		await db(page, `db.updateMemoryObject(arg, { bodyMarkdown: 'No toggles any more.' });`, ids.cells);
+		await page.waitForFunction(() => document.querySelector('[data-testid="study-page"]').innerText.includes('3 cards whose toggle is gone'));
+		// A note can be left out, and brought back
+		await page.hover('.deck[data-deck="Capitals"]');
+		await page.click('.deck[data-deck="Capitals"] button[aria-label="Don’t study this note"]');
+		await page.waitForFunction(() => document.querySelector('[data-testid="study-page"]').innerText.includes('1 switched off'));
+		assert.equal(await page.$('.deck[data-deck="Capitals"]'), null);
+		// …also when it held the last cards: the way back stays on the page
+		await clickText(page, '.look summary', 'switched off');
+		await clickText(page, '.look button', 'Study again');
+		await page.waitForSelector('.deck[data-deck="Capitals"]');
+		assert.deepEqual(errors, []);
+	},
+
 	async 'languages: the device\'s own by default, any of seven from Settings, kept on this device'(browser) {
 		const { page, errors } = await freshPage(browser);
 		// A device set to Swiss German gets German without asking
@@ -1651,6 +1770,28 @@ const scenarios = {
 		assert.match(md, /Last line edited\n\n> \[!warning\]\n> Mind the gap\n\n<details>\n<summary>My toggle<\/summary>\n\nToggle body\n\n<\/details>\n/, md);
 		assert.equal(await page.$$eval('main blockquote.callout-warning', (q) => q.length), 1);
 		assert.equal(await page.$$eval('main .kurumi-toggle.is-open', (t) => t.length), 2);
+		// Leaving a toggle: Shift+Enter from anywhere in it. One empty line stays inside (there may be
+		// more to write, and it is kept as a gap like anywhere else in a note); a second one leaves,
+		// and the empty lines at the end go with it.
+		await page.keyboard.down('Shift');
+		await page.keyboard.press('Enter');
+		await page.keyboard.up('Shift');
+		await page.keyboard.type('Out by shift');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/toggle');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Second');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('One');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Two');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Out by enter');
+		const left = await savedBody(page, 'Finished', (md) => md.includes('Out by enter'));
+		assert.match(left, /Toggle body\n\n<\/details>\n\nOut by shift\n\n<details>\n<summary>Second<\/summary>\n\nOne\n\n<br \/>\n\nTwo\n\n<\/details>\n\nOut by enter\n/, left);
 		assert.deepEqual(errors, []);
 	},
 
@@ -4354,6 +4495,186 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'agent: knows the vault and the open note, edits one place, shows the diff with undo'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.evaluate(() => localStorage.setItem('kurumi-openai-key', 'sk-test'));
+		const id = await db(page, `
+			const f = db.addFolder('Projects');
+			db.addMemoryObject('Budget', 'Numbers, see [[Falcon plan]].');
+			return db.addMemoryObject('Falcon plan', '# Plan\\n\\nIntro.\\n\\n## Goals\\n\\n- ship it\\n- keep it small\\n\\n## Risks\\n\\nNone yet.\\n', f.id).id;
+		`);
+		const body = () => db(page, `return db.getMemoryObject(arg).bodyMarkdown;`, id);
+		const original = await body();
+		// Stand in for the model: read a section, edit one line (plus a call that doesn't fit its tool), then answer.
+		const requests = [];
+		const local = [];
+		const call = (index, cid, name, args) => ({ choices: [{ delta: { tool_calls: [{ index, id: cid, function: { name, arguments: JSON.stringify(args) } }] } }] });
+		const say = (text) => [{ choices: [{ delta: { content: text } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }, { choices: [], usage: { prompt_tokens: 1200, completion_tokens: 40, prompt_tokens_details: { cached_tokens: 600 } } }];
+		const script = [
+			[call(0, 'c1', 'read_note', { note: id, section: 'Goals' }), { choices: [{ delta: {}, finish_reason: 'tool_calls' }] }],
+			[call(0, 'c2', 'edit_note', { note: id, find: '- ship it', replace: '- ship it in March' }), call(1, 'c3', 'read_note', { note: 5 }), { choices: [{ delta: {}, finish_reason: 'tool_calls' }] }],
+			say('Done: [[Falcon plan]] now says March.'),
+			say('Three to five words'),
+			say('Sure.')
+		];
+		await page.setRequestInterception(true);
+		page.on('request', (req) => {
+			const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Allow-Methods': 'POST' };
+			const stream = (chunks) => req.respond({ status: 200, contentType: 'text/event-stream', headers: cors, body: chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n' });
+			if (req.url() === 'http://localhost:11434/v1/chat/completions') {
+				if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+				local.push({ auth: req.headers().authorization ?? null, body: JSON.parse(req.postData()) });
+				return stream(say('Hello from your own machine.'));
+			}
+			if (!req.url().startsWith('https://api.openai.com/v1/chat/completions')) return req.continue();
+			if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+			const sent = JSON.parse(req.postData());
+			// The title for the conversation is asked for on the side; it isn't part of it.
+			const titling = /^Write a title/.test(sent.messages[0].content);
+			if (!titling) requests.push(sent);
+			const chunks = titling ? say('Falcon in March') : script[requests.length - 1 + (requests.length > 3 ? 1 : 0)];
+			stream(chunks);
+		});
+		await page.goto(`${BASE}/#/memory/${id}`, { waitUntil: 'load' });
+		await page.waitForSelector('main .ProseMirror');
+		await press(page, MOD, '`');
+		await page.waitForSelector('textarea[aria-label="Message the agent"]');
+		await page.type('textarea[aria-label="Message the agent"]', 'Make the first goal say March');
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('[data-change]');
+		await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant')].some((m) => m.textContent.includes('now says March')));
+
+		// It was told about the vault and the note on screen, and given the tools to read and edit
+		const first = requests[0].messages;
+		assert.match(first[0].content, /^You are Kurumi, the assistant built into/);
+		assert.match(first[1].content, /^<kurumi-context>\nVault "[^"]+": 2 notes in 1 folders\. Today is \d{4}-\d\d-\d\d\./);
+		assert.match(first[1].content, /- Projects\/ \(1\)\n- \(no folder\) \(1\)/);
+		assert.match(first[1].content, new RegExp(`The user is looking at the note "Falcon plan" \\[${id}\\] in Projects\\.`));
+		assert.match(first[1].content, /Headings: # Plan, ## Goals, ## Risks\nLinked from: Budget\n/);
+		assert.match(first[1].content, /<\/kurumi-context>\n\nMake the first goal say March$/);
+		const offered = requests[0].tools.map((t) => t.function.name);
+		for (const name of ['read_note', 'list_notes', 'edit_note', 'add_study_cards', 'explore_graph', 'search_memory']) assert.ok(offered.includes(name), name);
+		assert.ok(!offered.includes('propose_todo'));
+		// It read only the section it asked for
+		const read = JSON.parse(requests[1].messages.at(-1).content);
+		assert.equal(read.text, '## Goals\n\n- ship it\n- keep it small\n');
+		assert.deepEqual(read.headings, ['# Plan', '## Goals', '## Risks']);
+		// The edit changed one line; the call that didn't fit its tool was refused, not run
+		assert.equal(await body(), original.replace('- ship it', '- ship it in March'));
+		const [edited, refused] = requests[2].messages.slice(-2).map((m) => JSON.parse(m.content));
+		assert.deepEqual([edited.ok, edited.linesAdded, edited.linesRemoved], [true, 1, 1]);
+		assert.deepEqual(refused, { ok: false, error: 'note must be text' });
+		// Nothing said earlier is rewritten: each request starts with the one before it
+		for (const [at, later] of requests.slice(1, 3).entries()) {
+			assert.deepEqual(later.messages.slice(0, requests[at].messages.length), requests[at].messages);
+		}
+		// The person sees what changed, and what the model was told
+		const change = await page.$eval('[data-change]', (e) => ({ stat: e.querySelector('.change-stat').textContent.replace(/\s+/g, ' '), add: e.querySelector('.change-lines .add').textContent.trim(), remove: e.querySelector('.change-lines .remove').textContent.trim() }));
+		assert.deepEqual(change, { stat: '+1 −1', add: '+ - ship it in March', remove: '− - ship it' });
+		assert.match(await page.$eval('[data-context-toggle]', (e) => e.textContent), /Kurumi sees: Vault · Folders · Recent notes · Open note/);
+		assert.match(await page.$eval('.context-usage', (e) => e.textContent.replace(/\s+/g, ' ')), /1\.2k in · 40 out · 50% cached/);
+		// Undo puts the line back, from the card
+		await clickText(page, '.change-undo', 'Undo');
+		await page.waitForFunction(() => document.querySelector('[data-change] .change-undone'));
+		assert.equal(await body(), original);
+
+		// A second message: the same instructions, the same history, and no second map of the vault
+		await page.type('textarea[aria-label="Message the agent"]', 'Thanks');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant')].some((m) => m.textContent.includes('Sure.')));
+		const last = requests.at(-1).messages;
+		assert.deepEqual(last.slice(0, requests[2].messages.length), requests[2].messages);
+		assert.deepEqual(last.slice(-2), [{ role: 'assistant', content: 'Done: [[Falcon plan]] now says March.' }, { role: 'user', content: 'Thanks' }]);
+
+		// Your own model: any OpenAI-compatible address, no key needed
+		await page.click('[data-model-picker]');
+		await clickText(page, '.k-menu-item', 'Your own model');
+		await page.waitForSelector('.custom-model');
+		await page.type('.custom-model input[aria-label="Model name"]', 'qwen3:14b');
+		await clickText(page, '.custom-model button', 'Use this model');
+		await page.waitForFunction(() => document.querySelector('[data-model-picker]').textContent.includes('qwen3:14b'));
+		await page.type('textarea[aria-label="Message the agent"]', 'Are you local?');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant')].some((m) => m.textContent.includes('Hello from your own machine.')));
+		const mine = local.find((r) => !/^Write a title/.test(r.body.messages[0].content));
+		assert.equal(mine.body.model, 'qwen3:14b');
+		assert.equal(mine.auth, null);
+		// The conversation carries over to the other model as it stands
+		assert.deepEqual(mine.body.messages.slice(0, last.length), last);
+		assert.deepEqual(errors, []);
+	},
+
+	async 'agent with Claude: cached instructions, tool input checked, its reasoning replayed as it came'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.evaluate(() => {
+			localStorage.setItem('kurumi-anthropic-key', 'sk-ant-test');
+			localStorage.setItem('kurumi-agent-model', 'claude-opus-5-5');
+		});
+		const id = await db(page, `return db.addMemoryObject('Falcon plan', '# Plan\\n\\nShip in March.\\n').id;`);
+		// Stand in for Anthropic's Messages API (the real SDK runs in the page).
+		const requests = [];
+		const events = (list) => list.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
+		const start = { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 40, cache_read_input_tokens: 900, cache_creation_input_tokens: 60, output_tokens: 1 } } };
+		const end = (reason) => [{ type: 'message_delta', delta: { stop_reason: reason, stop_sequence: null }, usage: { output_tokens: 30 } }, { type: 'message_stop' }];
+		const block = (index, content_block, deltas) => [{ type: 'content_block_start', index, content_block }, ...deltas.map((delta) => ({ type: 'content_block_delta', index, delta })), { type: 'content_block_stop', index }];
+		const script = [
+			[
+				start,
+				...block(0, { type: 'thinking', thinking: '', signature: '' }, [{ type: 'signature_delta', signature: 'sig-abc' }]),
+				...block(1, { type: 'tool_use', id: 'toolu_1', name: 'read_note', input: {} }, [{ type: 'input_json_delta', partial_json: '{"note":' }, { type: 'input_json_delta', partial_json: `"${id}"}` }]),
+				...end('tool_use')
+			],
+			[start, ...block(0, { type: 'text', text: '' }, [{ type: 'text_delta', text: 'It ships ' }, { type: 'text_delta', text: 'in March.' }]), ...end('end_turn')]
+		];
+		await page.setRequestInterception(true);
+		page.on('request', (req) => {
+			if (!req.url().startsWith('https://api.anthropic.com/v1/messages')) return req.continue();
+			const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST' };
+			if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+			const sent = JSON.parse(req.postData());
+			const titling = typeof sent.system?.[0]?.text === 'string' && sent.system[0].text.startsWith('Write a title');
+			if (!titling) requests.push({ headers: req.headers(), body: sent });
+			req.respond({ status: 200, contentType: 'text/event-stream', headers: cors, body: events(titling ? script[1] : script[requests.length - 1]) });
+		});
+		await page.goto(`${BASE}/#/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		await press(page, MOD, '`');
+		await page.waitForSelector('textarea[aria-label="Message the agent"]');
+		assert.match(await page.$eval('[data-model-picker]', (e) => e.textContent), /Claude Opus 5\.5/);
+		await page.type('textarea[aria-label="Message the agent"]', 'When does Falcon ship?');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant')].some((m) => m.textContent.includes('It ships in March.')), { timeout: 20000 });
+
+		const [one, two] = requests;
+		// However the SDK presents the key, it is the one from this device and goes nowhere else
+		assert.ok([one.headers['x-api-key'], one.headers.authorization].some((h) => h?.endsWith('sk-ant-test')));
+		assert.match(one.headers['anthropic-beta'], /server-side-fallback-2026-07-01/);
+		assert.equal(one.body.model, 'claude-opus-5-5');
+		assert.equal(one.body.stream, true);
+		assert.equal(one.body.fallbacks, 'default');
+		assert.deepEqual(one.body.output_config, { effort: 'medium' });
+		assert.equal(one.body.thinking, undefined);
+		assert.equal(one.body.temperature, undefined);
+		// The instructions are one cached block; the conversation is cached as it grows
+		assert.equal(one.body.system.length, 1);
+		assert.deepEqual(one.body.system[0].cache_control, { type: 'ephemeral' });
+		assert.deepEqual(one.body.cache_control, { type: 'ephemeral' });
+		assert.match(one.body.system[0].text, /^You are Kurumi/);
+		assert.doesNotMatch(one.body.system[0].text, /\d{4}-\d\d-\d\d/, 'a date in the instructions would break the cache every day');
+		assert.ok(one.body.tools.every((t) => t.eager_input_streaming === true && t.input_schema.type === 'object'));
+		assert.match(one.body.messages[0].content, /^<kurumi-context>\nVault /);
+		// Second request: same instructions and tools, its own turn back exactly as it came, the result after it
+		assert.deepEqual(two.body.system, one.body.system);
+		assert.deepEqual(two.body.tools, one.body.tools);
+		assert.deepEqual(two.body.messages[0], one.body.messages[0]);
+		assert.deepEqual(two.body.messages[1], { role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 'sig-abc' }, { type: 'tool_use', id: 'toolu_1', name: 'read_note', input: { note: id } }] });
+		assert.equal(two.body.messages[2].content[0].type, 'tool_result');
+		assert.equal(two.body.messages[2].content[0].tool_use_id, 'toolu_1');
+		assert.match(two.body.messages[2].content[0].content, /Ship in March/);
+		assert.match(await page.$eval('.context-usage', (e) => e.textContent.replace(/\s+/g, ' ')), /2\.0k in · 60 out · 90% cached/);
+		assert.deepEqual(errors, []);
+	},
+
 	async 'workflows: run with read-only tools, report saved as a note'(browser) {
 		const { page, errors } = await freshPage(browser);
 		await page.evaluate(() => {
@@ -4390,7 +4711,7 @@ const scenarios = {
 		await page.click('[data-testid="run-workflow"]');
 		await page.waitForFunction(() => document.querySelector('.workflow .last')?.textContent.includes('Last run'), { timeout: 15000 });
 		// Only read tools + propose_todo were offered.
-		assert.deepEqual(requests[0].tools.map((t) => t.function.name).sort(), ['explore_graph', 'list_action_items', 'propose_todo', 'search_memory', 'search_people', 'search_topics']);
+		assert.deepEqual(requests[0].tools.map((t) => t.function.name).sort(), ['explore_graph', 'list_action_items', 'list_notes', 'propose_todo', 'read_note', 'search_memory', 'search_people', 'search_topics']);
 		assert.match(requests[0].messages[0].content, /scheduled workflow "Monday planning"/);
 		const state = await db(page, `
 			let ms; db.memoryObjects.subscribe((v) => (ms = v))();

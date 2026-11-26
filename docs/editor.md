@@ -81,7 +81,7 @@ Selected text takes `Cmd/Ctrl+B` / `I`.
 | `[] ` or `/checkbox` | A to-do checkbox you can click |
 | `==text==` | Highlight. `Cmd/Ctrl+Shift+H` highlights the selection |
 | `> [!info] Title` (also `note`, `tip`, `success`, `warning`, `danger`, `quote`) | A callout: a tinted box with an icon and the title, in the editor as in Read mode. Click the icon to change its type; Backspace at the start of the title makes it a plain quote |
-| `<details><summary>Title</summary> … </details>` | A toggle: a title with a caret, the content inside. The caret opens and closes it (it starts closed unless written `<details open>`); Enter in the title goes inside, Backspace at its start unwraps it |
+| `<details><summary>Title</summary> … </details>` | A toggle: a title with a caret, the content inside. The caret opens and closes it (it starts closed unless written `<details open>`); Enter in the title goes inside, Backspace at its start unwraps it. To leave it: Shift+Enter (or ⌘/Ctrl+Enter) from anywhere inside, or Enter on a second empty line at its end; a single empty line stays inside. Toggles are also [study cards](study.md) |
 | ```` ```mermaid ```` | A diagram, rendered |
 | `::::columns` | Side-by-side columns; `/columns` adds them. Type in each, any blocks |
 | `$x^2$`, `$$ … $$` | Math (LaTeX), typeset by KaTeX. Typing the closing `$` turns `$…$` into a formula; click it to edit. `$$` then Enter starts a block, which shows its source while the cursor is in it. A `$` with a space after it, or a digit after the closing one, stays text: `$5 and $10` is safe |

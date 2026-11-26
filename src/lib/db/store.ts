@@ -86,6 +86,7 @@ import {
 	type MeetingCadence,
 	type AgendaItem
 } from './types';
+import type { StudyCardRecord, StudyDayRecord, StudySettings } from './types';
 
 const STORAGE_KEY = 'kurumi-doc';
 // Changes saved since the snapshot under STORAGE_KEY (see saveDoc).
@@ -4064,6 +4065,137 @@ export function seriesMeetings(seriesId: string): MemoryObject[] {
 		.sort((a, b) => b.createdAt - a.createdAt);
 }
 
+// ---------------------------------------------------------------------------
+// Study: toggles as cards (src/lib/study). The cards' text is read from the
+// notes; what is stored is only what is remembered of each, and day totals.
+// ---------------------------------------------------------------------------
+
+/** What is remembered of every studied card, by toggle id (all vaults). */
+export const studyCards: Readable<Record<string, StudyCardRecord>> = derived(docStore, ($doc) => ($doc?.studyCards ?? {}) as Record<string, StudyCardRecord>);
+
+/** Every day studied, per device. */
+export const studyDays: Readable<StudyDayRecord[]> = derived(docStore, ($doc) => Object.values(($doc?.studyDays ?? {}) as Record<string, StudyDayRecord>));
+
+export const studySettings: Readable<StudySettings> = derived(docStore, ($doc) => ({ ...($doc?.studySettings ?? {}) }) as StudySettings);
+
+export function setStudySettings(patch: StudySettings): void {
+	updateDoc((d) => {
+		if (!d.studySettings) d.studySettings = {};
+		for (const [key, value] of Object.entries(patch)) {
+			if (value === undefined) delete (d.studySettings as Record<string, unknown>)[key];
+			else (d.studySettings as Record<string, unknown>)[key] = value;
+		}
+	});
+}
+
+/**
+ * A card was answered: keep its new memory, and add the answer to this
+ * device's totals for the day, in one change.
+ */
+export function saveStudyReview(
+	card: { id: string; noteId: string; vaultId: string; memory: Record<string, unknown>; seen: string },
+	day: { id: string; date: string; remembered: boolean; learned: boolean; points: number }
+): void {
+	const now = Date.now();
+	updateDoc((d) => {
+		if (!d.studyCards) d.studyCards = {};
+		const existing = d.studyCards[card.id];
+		if (existing) {
+			existing.noteId = card.noteId;
+			existing.vaultId = card.vaultId;
+			existing.memory = card.memory;
+			existing.seen = card.seen;
+			existing.updatedAt = now;
+		} else {
+			d.studyCards[card.id] = { ...card, createdAt: now, updatedAt: now };
+		}
+		if (!d.studyDays) d.studyDays = {};
+		const total = d.studyDays[day.id];
+		if (total) {
+			total.reviews += 1;
+			total.remembered += day.remembered ? 1 : 0;
+			total.learned += day.learned ? 1 : 0;
+			total.points += day.points;
+			total.updatedAt = now;
+		} else {
+			d.studyDays[day.id] = { id: day.id, date: day.date, reviews: 1, remembered: day.remembered ? 1 : 0, learned: day.learned ? 1 : 0, points: day.points, updatedAt: now };
+		}
+	});
+}
+
+/**
+ * Change a card's record: switch it off or on, take its text as learned
+ * (`seen`), or forget what was learned (`memory: null`). Makes the record
+ * if the card was never studied.
+ */
+export function updateStudyCard(
+	card: { id: string; noteId: string; vaultId: string },
+	patch: { off?: boolean; seen?: string; memory?: null }
+): void {
+	const now = Date.now();
+	updateDoc((d) => {
+		if (!d.studyCards) d.studyCards = {};
+		const record = d.studyCards[card.id] ?? (d.studyCards[card.id] = { id: card.id, noteId: card.noteId, vaultId: card.vaultId, seen: patch.seen ?? '', createdAt: now, updatedAt: now });
+		if (patch.off !== undefined) {
+			if (patch.off) record.off = true;
+			else delete record.off;
+		}
+		if (patch.seen !== undefined) record.seen = patch.seen;
+		if (patch.memory === null) delete record.memory;
+		record.updatedAt = now;
+	});
+}
+
+/** Forget cards for good (ones whose toggle is gone). */
+export function deleteStudyCards(ids: string[]): void {
+	if (ids.length === 0) return;
+	updateDoc((d) => {
+		for (const id of ids) if (d.studyCards?.[id]) delete d.studyCards[id];
+	});
+}
+
+/** Whether the toggles of a note are studied. Doesn't count as an edit of the note. */
+export function setNoteStudyOff(noteId: string, off: boolean): void {
+	if (refuseLinked(noteId)) return;
+	updateDoc((d) => {
+		const memory = d.memoryObjects[noteId];
+		if (!memory) return;
+		if (off) memory.studyOff = true;
+		else delete memory.studyOff;
+	});
+}
+
+/**
+ * Give every toggle in this vault's notes an id (`<details id="…">`), so
+ * its card keeps its history when the text changes or the toggle moves.
+ * Only the tag changes, and it doesn't count as an edit (no `updatedAt`).
+ * `skip`: notes open in an editor right now, which would overwrite it.
+ * Returns how many toggles got one.
+ */
+export function giveTogglesIds(assign: (markdown: string, taken: Set<string>) => { markdown: string; assigned: number }, skip: string[] = []): number {
+	if (!doc) return 0;
+	const vaultId = getCurrentVaultId();
+	const notes = Object.values(memoriesView())
+		.filter((m) => m.vaultId === vaultId && !m.deletedAt && /<details/i.test(m.bodyMarkdown ?? ''))
+		.sort((a, b) => a.createdAt - b.createdAt);
+	const taken = new Set<string>();
+	const changes: [string, string][] = [];
+	let assigned = 0;
+	for (const note of notes) {
+		// A skipped note's ids still count as taken.
+		const result = assign(note.bodyMarkdown, taken);
+		if (result.assigned === 0 || skip.includes(note.id)) continue;
+		assigned += result.assigned;
+		changes.push([note.id, result.markdown]);
+	}
+	if (changes.length > 0) {
+		updateDoc((d) => {
+			for (const [id, markdown] of changes) setMemoryText(d, id, 'bodyMarkdown', markdown);
+		});
+	}
+	return assigned;
+}
+
 // Derived store for flashcards in the current vault, sorted by next
 // review date ascending so cards due soonest come first.
 export const flashcards: Readable<Flashcard[]> = derived(
@@ -4949,7 +5081,7 @@ function plainJSON(d: Automerge.Doc<KurumiDocument>): Record<string, unknown> {
 }
 
 // Top-level fields that aren't collections of records.
-const SCALAR_KEYS = new Set(['currentVaultId', 'version', 'syncEncrypted', 'epoch', 'textFormat', 'minAppVersion', 'notes', 'recoveredCollections']);
+const SCALAR_KEYS = new Set(['currentVaultId', 'version', 'syncEncrypted', 'epoch', 'textFormat', 'minAppVersion', 'notes', 'recoveredCollections', 'studySettings']);
 
 /** When a record last changed, from whichever timestamps it has. */
 function recordStamp(record: unknown): number {

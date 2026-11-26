@@ -28,6 +28,44 @@ export interface Vault {
 	kind?: VaultKind;
 }
 
+/** The memory of one study card (a toggle). The card's text is not here: it is read from the note. */
+export interface StudyCardRecord {
+	/** The toggle's id (`<details id="…">`). */
+	id: string;
+	/** The note it was last seen in. */
+	noteId: string;
+	vaultId: string;
+	/** FSRS state as plain JSON (src/lib/study/scheduler.ts). Absent: not studied yet. */
+	memory?: Record<string, unknown>;
+	/** What the card said when it was last studied, boiled down (`signature`), to notice a changed card. */
+	seen: string;
+	/** Not studied, by choice. */
+	off?: boolean;
+	createdAt: number;
+	updatedAt: number;
+	[key: string]: unknown;
+}
+
+export interface StudyDayRecord {
+	id: string;
+	date: string;
+	reviews: number;
+	remembered: number;
+	learned: number;
+	points: number;
+	updatedAt: number;
+	[key: string]: unknown;
+}
+
+export interface StudySettings {
+	/** The share of cards meant to be remembered when they come due, 0.7 to 0.97. */
+	retention?: number;
+	newPerDay?: number;
+	dailyGoal?: number;
+	/** Type an answer before seeing the card's. */
+	typing?: boolean;
+}
+
 export interface Folder {
 	id: string;
 	name: string;
@@ -215,6 +253,8 @@ export interface MemoryObject {
 	icon?: string;
 	// Set when the note is pinned to Favorites; also its sort key there.
 	favoritedAt?: number;
+	/** The toggles of this note aren't studied (Study page). */
+	studyOff?: boolean;
 	// Last time the note was starred or unstarred. Starring doesn't bump
 	// updatedAt, so git sync merges favorites on this instead.
 	favoriteChangedAt?: number;
@@ -611,6 +651,12 @@ export interface KurumiDocument {
 	/** Sync end-to-end encryption is on (src/lib/sync/crypto.ts). In the
 	 * document so every device follows the choice; keys stay per device. */
 	syncEncrypted?: boolean;
+	/** What is remembered of each studied toggle, by the toggle's id (src/lib/study). Made on first use. */
+	studyCards?: Record<string, StudyCardRecord>;
+	/** What was studied on each day, per device (`<date>:<device>`), so devices add up instead of overwriting. */
+	studyDays?: Record<string, StudyDayRecord>;
+	/** Study choices that follow the person to every device. */
+	studySettings?: StudySettings;
 	/** Collections a merge had hidden whose records have been merged back in,
 	 * by the id of the operation that made each (store.ts, recoverHiddenRecords). */
 	recoveredCollections?: Record<string, boolean>;

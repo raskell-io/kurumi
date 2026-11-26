@@ -34,7 +34,8 @@ that provider.
 | Provider | Used for |
 |----------|----------|
 | **OpenAI** | Transcription, summaries, meeting summaries, extraction of people/to-dos/reminders/drafts, Ask Kurumi, the agent, voice (TTS and realtime conversation) |
-| **Anthropic** or OpenAI | Editor actions on selected text: improve, expand, summarize, simplify, translate |
+| **Anthropic** or OpenAI | The agent (Claude); editor actions on selected text: improve, expand, summarize, simplify, translate |
+| **Your own model** | The agent, through any OpenAI-compatible address (Ollama, LM Studio, a gateway): set in the agent pane's model menu |
 | Mistral, Perplexity, Grok (xAI), Qwen (DashScope), Azure OpenAI, Groq | Text tasks (summaries, extraction, Ask Kurumi) |
 
 ## What runs where
@@ -51,7 +52,8 @@ models run, and tasks that need a remote provider wait.
 | Meeting summary, reminders, drafts | (needs a capable model) | OpenAI, others |
 | Search by meaning | MiniLM / e5 | none needed |
 | Ask Kurumi | Local text model | OpenAI, others |
-| Agent chat, realtime voice | none | OpenAI |
+| Agent chat | Your own model (Ollama, LM Studio) | Claude, OpenAI |
+| Realtime voice | none | OpenAI |
 | Read answers aloud | MMS | OpenAI |
 
 **What leaves your device:** with only local models, nothing. With a
@@ -68,12 +70,55 @@ questions, and each answer has a speaker button to read it aloud. See
 
 ## The agent
 
-`Cmd/Ctrl+`` ` opens a chat pane that can act on your vault: search
-notes, create and update notes, add to-dos, propose reminders, look up
-people and topics. Each tool call shows as a card in the chat; changes
-are approved inline. Type `[[`, `@`, `#` or `//` to point it at a note,
-person, tag or date. Save the conversation, or a single answer, as a
-note. Needs an OpenAI key.
+`Cmd/Ctrl+`` ` opens a chat pane that works inside your vault: it reads
+and searches notes, edits them, adds to-dos, decisions and questions,
+proposes reminders and writes study cards. Type `[[`, `@`, `#` or `//`
+to point it at a note, person, tag or date. Save the conversation, or a
+single answer, as a note.
+
+**It knows where it is.** With your first message Kurumi tells the model
+how the vault is laid out (folders, projects, people, tags, what you
+edited lately, what is due) and which note is on screen, so "tidy up
+this note" or "what's left on Falcon?" needs no explaining. The line
+above the message box (*Kurumi sees: …*) shows exactly what was sent;
+everything else the agent has to look up, and each lookup is a card in
+the chat.
+
+**It reads before it writes, and changes one place.** The agent reads
+whole notes, or one section of a long one, and edits by replacing an
+exact passage, rewriting one section or appending. The rest of the note
+stays byte for byte. An edit that could land in the wrong place (the
+passage occurs twice, or not at all) is refused and the model has to
+look again.
+
+**You see every change, and can take it back.** Each edit shows as a
+diff under its card with an **Undo** button (`Cmd/Ctrl+Z` works too).
+Undo only applies while the note still reads as the agent left it, so it
+never overwrites what you wrote since. That is why the agent doesn't ask
+before each step. Reminders remain proposals for you to approve.
+**Stop** (the square where Send was) ends a reply where it is.
+
+**Pick the model.** The chip at the top of the pane:
+
+| Model | Needs |
+|-------|-------|
+| Claude Opus 5.5, Sonnet 5.5, Haiku 5.5 | An Anthropic key (Settings → AI assistant) |
+| GPT-4o, GPT-4.1 and their smaller versions | An OpenAI key |
+| **Your own model…** | An address and a model name: Ollama (`http://localhost:11434/v1`), LM Studio, or any OpenAI-compatible gateway. Nothing leaves your machine with a local one |
+
+Requests go from your browser straight to the provider you chose; Kurumi
+has no server in between. You can switch models mid-conversation. The
+same line above the message box shows the tokens the conversation has
+used and how much of that was read from the provider's cache (the
+instructions and earlier turns are sent in a form providers can cache,
+which makes long conversations cheaper and faster).
+
+A local model has to support tool calling to do more than chat, and its
+server has to accept requests from the page (for Ollama: `OLLAMA_ORIGINS`).
+
+**Study cards from a note.** "Make study cards from this note" appends
+toggles to it (question as the title, answer inside), which are then on
+the [Study](study.md) page.
 
 **It remembers across conversations.** Tell it something lasting ("I
 prefer summaries as bullet points", "remember that Ana leads design") or

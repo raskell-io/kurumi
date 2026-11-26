@@ -33,6 +33,9 @@ export function runGuideAction(action: GuideAction): void {
 		case 'export':
 			goto('/settings/data');
 			break;
+		case 'study':
+			goto('/study');
+			break;
 		case 'ai':
 			goto('/settings/local-ai');
 			break;

@@ -12,6 +12,7 @@ The [project README](../README.md) is the short overview.
 | [Capture](capture.md) | Notes, voice memos, meetings, files, photos, sharing from other apps, daily notes |
 | [Editor](editor.md) | Markdown syntax, links to headings and blocks, embeds and synced blocks, columns, math, live queries, themes and CSS, vim mode |
 | [Organize & recall](organize-and-recall.md) | Vaults, folders, databases (relations, rollups, formulas, timelines), canvases, tags, people, search, Ask Kurumi, graph, read mode |
+| [Study](study.md) | The toggles in your notes as cards: spaced repetition without setup, decks from your folders, points and streaks |
 | [Work](work.md) | To-dos, projects, recurring meetings, decisions, open questions, proposals, inbox |
 | [AI](ai.md) | On-device models, remote providers, the agent, voice, what leaves your device |
 | [Keyboard shortcuts](keyboard-shortcuts.md) | Every shortcut, and how to change them |
