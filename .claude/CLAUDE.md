@@ -319,7 +319,15 @@ OpenAI to MMS when the API key is missing.
 - Person page (`/people/{name}`) — contact profile (edit, vCard),
   waiting-for, open questions, recurring meetings and mentioning notes.
   @mentions, References → People and the People list all open it
-- References (`/references`) — tidied in place: rename and merge on each
+- Related notes (`$lib/related.ts`, pure): what notes share (people,
+  projects, topics, organisations, tags, link targets), rarer things
+  weighing more; shown at once under a note, semantic hits first when the
+  embedding model is loaded. Tags and people are read from the text
+  (`extractTags`, `extractPeople`), not from stored arrays
+- References (`/references`) — also Organizations (`MemoryObject.organizations`,
+  `NameField`), Files and Unwritten links (`$lib/references.ts`, pure);
+  remove from all notes (`removeName`, `removeTag`: the word stays);
+  topics by hand on a note (`NoteTopics.svelte`, `setMemoryName`). Tidied in place: rename and merge on each
   tag / topic / project row, merge on people, *Add person*, *Add event*
   (each one undo; gated on `currentVaultCaps`). Renaming onto an existing
   name is a merge. `renameTag` matches any capitalisation. Tags, people,
@@ -553,6 +561,15 @@ OpenAI to MMS when the API key is missing.
   comes seconds later, so the one shared player is started silently then.
   `forSpeech` turns a reply into words. The phone top bar has the button
   that opens the pane (`data-open-agent`)
+- Reorganising: `move_notes` applies up to `MOVE_WITHOUT_ASKING` notes at once;
+  more become a `MovePlan` on the tool call (`plan`, status pending) that the
+  person applies or skips from its card (`applyMovePlan` / `undoMovePlan`).
+  `set_properties` fills database values by property label
+- The selected passage (`stores/note-selection.ts`, watched by the layout
+  because opening the pane moves the browser's selection) goes into the
+  context block of the next message. `answerFromNotes` answers Ask Kurumi
+  with the chosen model when it is Claude or the user's own (`ask.ts`
+  imports the agent on demand)
 - Browser tests stand in for both APIs by request interception, the real SDK
   running in the page ("agent: knows the vault…", "agent with Claude…")
 
@@ -872,7 +889,7 @@ src/
 | `Cmd/Ctrl + Option/Alt + F` | Find and replace |
 | `Escape` | Close menu/modal/sidebar |
 
-`Cmd/Ctrl + K`, `O`, `P`, `N`, `F` and `\` also fire while typing in an input or the editor.
+`Cmd/Ctrl + K`, `O`, `P`, `N`, `F`, `\` and `` ` `` also fire while typing in an input or the editor.
 
 App shortcuts are defined in `src/lib/shortcuts.ts` and can be rebound
 per device in Settings → Keyboard shortcuts.

@@ -21,7 +21,10 @@ The squared norm of the weights, scaled by λ.
 - A toggle inside a toggle is a card of its own. On the outer card's
   answer, the inner one shows as its closed title.
 - An empty toggle isn't a card. Study lists those at the bottom.
-- The title is plain text; formatting and formulas go inside.
+- A formula (`$x^2$`), `code` or emphasis in the title is drawn when the
+  card is asked.
+- *Study* in the row of buttons under a note's title starts on that
+  note's cards. The sidebar shows how many cards are due.
 
 ## Decks come from where the note is
 

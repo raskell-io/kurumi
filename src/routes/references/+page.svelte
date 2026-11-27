@@ -19,6 +19,15 @@
 		renameProject,
 		mergeProjects,
 		restoreFromStringArrayRenameSnapshot,
+		renameOrganization,
+		getAllOrganizations,
+		getMemoryObjectsByOrganization,
+		removeName,
+		removeTag,
+		topicIsOrganization,
+		extractWikilinks,
+		vaultLinkResolver,
+		addMemoryObject,
 		mergePeople,
 		restoreFromPeopleMergeSnapshot,
 		addPerson,
@@ -38,13 +47,15 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { t, msg } from '$lib/i18n';
-	import { Tag, User, Calendar, Link, ChevronRight, ExternalLink, Globe, Hash, FolderKanban, Pencil, GitMerge, Plus, Check, X } from 'lucide-svelte';
+	import { Tag, User, Calendar, Link, ChevronRight, ExternalLink, Globe, Hash, FolderKanban, Pencil, GitMerge, Plus, Check, X, Building2, Paperclip, FileQuestion, Trash2, Image as ImageIcon, FileText, AudioLines, FilePlus } from 'lucide-svelte';
+	import { filesIn, unwrittenLinks, type FileKind } from '$lib/references';
+	import { openAttachment } from '$lib/attachments';
 	import { pushUndo } from '$lib/stores/undo';
 	import { autofocus } from '$lib/actions/autofocus';
 	import AgendaView from '$lib/components/AgendaView.svelte';
 	import ExportMenu from '$lib/components/ExportMenu.svelte';
 
-	type TabType = 'tags' | 'people' | 'topics' | 'projects' | 'dates' | 'links';
+	type TabType = 'tags' | 'people' | 'topics' | 'projects' | 'organizations' | 'dates' | 'links' | 'files' | 'unwritten';
 
 	// Get initial values from URL params
 	let initialTab = ($page.url.searchParams.get('tab') as TabType) || 'tags';
@@ -55,8 +66,11 @@
 		{ id: 'people', label: msg('People'), icon: User },
 		{ id: 'topics', label: msg('Topics'), icon: Hash },
 		{ id: 'projects', label: msg('Projects'), icon: FolderKanban },
+		{ id: 'organizations', label: msg('Organizations'), icon: Building2 },
 		{ id: 'dates', label: msg('Dates'), icon: Calendar },
-		{ id: 'links', label: msg('Links'), icon: Link }
+		{ id: 'links', label: msg('Links'), icon: Link },
+		{ id: 'files', label: msg('Files'), icon: Paperclip },
+		{ id: 'unwritten', label: msg('Unwritten'), icon: FileQuestion }
 	];
 
 	// Old person links (?tab=people&item=…) now go to the person page.
@@ -93,6 +107,27 @@
 		void $memoryObjects;
 		return getAllExtractedProjects();
 	});
+	let allOrganizations = $derived.by(() => {
+		void $memoryObjects;
+		return getAllOrganizations();
+	});
+	// Files the notes hold, and links to notes nobody has written yet
+	let allFiles = $derived(filesIn($memoryObjects));
+	let allUnwritten = $derived.by(() => {
+		const resolver = vaultLinkResolver($memoryObjects);
+		return unwrittenLinks($memoryObjects, extractWikilinks, (target) => !!resolver.resolve(target));
+	});
+	const FILE_KINDS: { kind: FileKind; label: string; icon: typeof FileText }[] = [
+		{ kind: 'pdf', label: msg('PDFs'), icon: FileText },
+		{ kind: 'file', label: msg('Attachments'), icon: Paperclip },
+		{ kind: 'audio', label: msg('Recordings'), icon: AudioLines },
+		{ kind: 'image', label: msg('Images'), icon: ImageIcon }
+	];
+
+	function writeNote(target: string) {
+		const note = addMemoryObject(target, '');
+		if (note) goto(`/memory/${note.id}`);
+	}
 	let allPeople = $derived.by(() => {
 		void peopleData; // Dependency trigger
 		return getAllPeopleWithMetadata();
@@ -148,6 +183,8 @@
 				return getMemoryObjectsByTopic(expandedItem);
 			case 'projects':
 				return getMemoryObjectsByProject(expandedItem);
+			case 'organizations':
+				return getMemoryObjectsByOrganization(expandedItem);
 			case 'links':
 				return getMemoryObjectsByLink(expandedItem);
 			default:
@@ -165,6 +202,12 @@
 				return allTopics.length;
 			case 'projects':
 				return allProjects.length;
+			case 'organizations':
+				return allOrganizations.length;
+			case 'files':
+				return allFiles.length;
+			case 'unwritten':
+				return allUnwritten.length;
 			case 'dates':
 				return allDates.length;
 			case 'links':
@@ -190,13 +233,21 @@
 	// Rename one, or merge it into another: every note that uses it follows, and
 	// one Undo (⌘Z) takes it back. Not in a read-only vault.
 
-	type Named = 'tags' | 'topics' | 'projects';
+	type Named = 'tags' | 'topics' | 'projects' | 'organizations';
 	let canCurate = $derived($currentVaultCaps.records && $currentVaultCaps.editNotes);
 	let edit = $state<{ kind: Named | 'people'; name: string; mode: 'rename' | 'merge'; value: string } | null>(null);
 
 	const sigil = (kind: Named | 'people') => (kind === 'tags' ? '#' : kind === 'people' ? '@' : '');
 	const namesOf = (kind: Named | 'people'): string[] =>
-		kind === 'tags' ? allTags.map((x) => x.tag) : kind === 'topics' ? allTopics.map((x) => x.name) : kind === 'projects' ? allProjects.map((x) => x.name) : allPeople.map((x) => x.name);
+		kind === 'tags'
+			? allTags.map((x) => x.tag)
+			: kind === 'topics'
+				? allTopics.map((x) => x.name)
+				: kind === 'projects'
+					? allProjects.map((x) => x.name)
+					: kind === 'organizations'
+						? allOrganizations.map((x) => x.name)
+						: allPeople.map((x) => x.name);
 
 	function startEdit(kind: Named | 'people', name: string, mode: 'rename' | 'merge') {
 		edit = edit?.kind === kind && edit.name === name && edit.mode === mode ? null : { kind, name, mode, value: mode === 'rename' ? name : '' };
@@ -218,10 +269,31 @@
 			const snapshot = merged ? mergeTags(from, to) : renameTag(from, to);
 			if (snapshot) pushUndo({ label, undo: () => restoreFromTagRenameSnapshot(snapshot) });
 		} else {
-			const snapshot = kind === 'topics' ? (merged ? mergeTopics(from, to) : renameTopic(from, to)) : merged ? mergeProjects(from, to) : renameProject(from, to);
+			const snapshot =
+				kind === 'topics' ? (merged ? mergeTopics(from, to) : renameTopic(from, to)) : kind === 'organizations' ? renameOrganization(from, to) : merged ? mergeProjects(from, to) : renameProject(from, to);
 			if (snapshot) pushUndo({ label, undo: () => restoreFromStringArrayRenameSnapshot(snapshot) });
 		}
 		if (expandedItem === from) expandedItem = to;
+	}
+
+	/** Off every note. A tag's word stays in the text, without its #. */
+	function removeEverywhere(kind: Named, name: string) {
+		const label = $t('Removed {name} from your notes', { name: sigil(kind) + name });
+		if (kind === 'tags') {
+			const snapshot = removeTag(name);
+			if (snapshot) pushUndo({ label, undo: () => restoreFromTagRenameSnapshot(snapshot) });
+		} else {
+			const snapshot = removeName(kind, name);
+			if (snapshot) pushUndo({ label, undo: () => restoreFromStringArrayRenameSnapshot(snapshot) });
+		}
+		if (expandedItem === name) expandedItem = null;
+		edit = null;
+	}
+
+	/** A topic that is a company goes to Organizations. */
+	function toOrganization(name: string) {
+		const snapshot = topicIsOrganization(name);
+		if (snapshot) pushUndo({ label: $t('{name} is an organization now', { name }), undo: () => restoreFromStringArrayRenameSnapshot(snapshot) });
 	}
 
 	function saveRename() {
@@ -348,9 +420,9 @@
 		{/if}
 
 		<!-- Tags, topics and projects: names on notes, tidied the same way -->
-		{#if activeTab === 'tags' || activeTab === 'topics' || activeTab === 'projects'}
+		{#if activeTab === 'tags' || activeTab === 'topics' || activeTab === 'projects' || activeTab === 'organizations'}
 			{@const kind = activeTab}
-			{@const items = kind === 'tags' ? allTags.map((x) => ({ name: x.tag, count: x.count })) : kind === 'topics' ? allTopics : allProjects}
+			{@const items = kind === 'tags' ? allTags.map((x) => ({ name: x.tag, count: x.count })) : kind === 'topics' ? allTopics : kind === 'organizations' ? allOrganizations : allProjects}
 			{#if items.length === 0}
 				<div class="k-empty">
 					{#if kind === 'tags'}
@@ -361,6 +433,10 @@
 						<Hash />
 						<p class="k-empty-title">{$t('No topics yet')}</p>
 						<p>{$t('Topics are found when a recording or meeting is processed.')}</p>
+					{:else if kind === 'organizations'}
+						<Building2 />
+						<p class="k-empty-title">{$t('No organizations yet')}</p>
+						<p>{$t('Companies named in recordings land here. A topic that is really a company can be moved over from Topics.')}</p>
 					{:else}
 						<FolderKanban />
 						<p class="k-empty-title">{$t('No projects yet')}</p>
@@ -393,6 +469,10 @@
 											{#if items.length > 1}
 												<button class="k-icon-btn" onclick={() => startEdit(kind, item.name, 'merge')} aria-pressed={editing?.mode === 'merge'} aria-label={$t('Merge into another')} title={$t('Merge into another')} data-action="merge"><GitMerge class="h-3.5 w-3.5" /></button>
 											{/if}
+											{#if kind === 'topics'}
+												<button class="k-icon-btn" onclick={() => toOrganization(item.name)} aria-label={$t('This is an organization')} title={$t('This is an organization')} data-action="organization"><Building2 class="h-3.5 w-3.5" /></button>
+											{/if}
+											<button class="k-icon-btn" onclick={() => removeEverywhere(kind, item.name)} aria-label={$t('Remove from all notes')} title={kind === 'tags' ? $t('Remove from all notes (the word stays, without its #)') : $t('Remove from all notes')} data-action="remove"><Trash2 class="h-3.5 w-3.5" /></button>
 										</span>
 									{/if}
 								{/if}
@@ -412,6 +492,71 @@
 									{/each}
 								</ul>
 							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+
+			<!-- Files: what the notes hold, by kind; the name opens the file, the note names open the note -->
+		{:else if activeTab === 'files'}
+			{#if allFiles.length === 0}
+				<div class="k-empty">
+					<Paperclip />
+					<p class="k-empty-title">{$t('No files yet')}</p>
+					<p>{$t('Paste or drop a file, an image or a recording into a note and it is listed here.')}</p>
+				</div>
+			{:else}
+				{#each FILE_KINDS as group (group.kind)}
+					{@const files = allFiles.filter((f) => f.kind === group.kind)}
+					{#if files.length > 0}
+						<h2 class="group-title"><group.icon class="h-3.5 w-3.5" />{$t(group.label)} <span class="item-count">{files.length}</span></h2>
+						<ul class="items-list">
+							{#each files as file (file.ref)}
+								<li data-file={file.name}>
+									<div class="k-row ref-row">
+										<button class="ref-toggle" onclick={() => (file.kind === 'pdf' || file.kind === 'file' ? openAttachment(file.ref, file.name) : openMemory(file.notes[0].id))}>
+											<span class="item-name">{file.name || $t('Untitled')}</span>
+										</button>
+										<span class="in-notes">
+											{#each file.notes.slice(0, 3) as note (note.id)}
+												<a href="/memory/{note.id}">{note.title || $t('Untitled')}</a>
+											{/each}
+											{#if file.notes.length > 3}<span>+{file.notes.length - 3}</span>{/if}
+										</span>
+									</div>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				{/each}
+			{/if}
+
+			<!-- Unwritten: [[links]] to notes that don't exist yet -->
+		{:else if activeTab === 'unwritten'}
+			{#if allUnwritten.length === 0}
+				<div class="k-empty">
+					<FileQuestion />
+					<p class="k-empty-title">{$t('Every link leads somewhere')}</p>
+					<p>{$t('A [[link]] to a note you haven’t written yet shows up here, ready to be written.')}</p>
+				</div>
+			{:else}
+				<ul class="items-list">
+					{#each allUnwritten as link (link.target)}
+						<li data-unwritten={link.target}>
+							<div class="k-row ref-row">
+								<span class="ref-toggle">
+									<span class="item-name">{link.target}</span>
+								</span>
+								<span class="in-notes">
+									{#each link.notes.slice(0, 3) as note (note.id)}
+										<a href="/memory/{note.id}">{note.title || $t('Untitled')}</a>
+									{/each}
+									{#if link.notes.length > 3}<span>+{link.notes.length - 3}</span>{/if}
+								</span>
+								{#if $currentVaultCaps.createNotes}
+									<button class="k-btn k-btn-sm" onclick={() => writeNote(link.target)} data-action="write"><FilePlus class="h-3.5 w-3.5" />{$t('Write it')}</button>
+								{/if}
+							</div>
 						</li>
 					{/each}
 				</ul>
@@ -600,6 +745,46 @@
 	.item-header {
 		width: 100%;
 		text-align: left;
+	}
+
+	.tabs {
+		flex-wrap: wrap;
+	}
+
+	.group-title {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		margin: 1rem 0 0.25rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--color-text-muted);
+	}
+
+	.in-notes {
+		display: flex;
+		flex-shrink: 1;
+		gap: 0.5rem;
+		min-width: 0;
+		overflow: hidden;
+		font-size: 0.75rem;
+		white-space: nowrap;
+		color: var(--color-text-faint);
+	}
+
+	.in-notes a {
+		overflow: hidden;
+		max-width: 10rem;
+		text-overflow: ellipsis;
+		color: var(--color-text-muted);
+		text-decoration: none;
+	}
+
+	.in-notes a:hover {
+		color: var(--color-text);
+		text-decoration: underline;
 	}
 
 	/* A row with its actions beside it: the name opens it, the buttons tidy it */

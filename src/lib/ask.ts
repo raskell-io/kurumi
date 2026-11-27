@@ -160,6 +160,25 @@ export async function askKurumi(
 
 	const contextBlocks = buildContextBlocks(candidateMemories);
 
+	// The model chosen for the agent answers when it is Claude or the user's own
+	// (loaded on demand: the agent is not part of the first load).
+	try {
+		const startedAt = Date.now();
+		const { answerFromNotes } = await import('./agent');
+		const own = await answerFromNotes(trimmed, contextBlocks, priorTurns);
+		if (own) {
+			return {
+				answer: own.answer,
+				citations: candidateMemories.filter((m) => own.citations.includes(m.id)),
+				candidates: candidateMemories,
+				model: own.model,
+				latencyMs: Date.now() - startedAt
+			};
+		}
+	} catch {
+		// Fall through to the inference router.
+	}
+
 	// 3. Find a provider that can answer with context. The router doesn't
 	// have a per-task capability flag for this yet, so we walk providers
 	// and try the first one whose answerWithContext succeeds.
@@ -188,7 +207,7 @@ export async function askKurumi(
 
 	return {
 		error:
-			tr('No inference provider could answer the question. Configure your OpenAI API key in Settings → AI Assistant.')
+			tr('No model could answer the question. Add an API key in Settings → AI assistant, or set your own model in the agent pane.')
 	};
 }
 

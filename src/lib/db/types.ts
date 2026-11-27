@@ -233,6 +233,8 @@ export interface MemoryObject {
 	entities: string[]; // entity ids
 	projects: string[]; // entity ids
 	topics: string[]; // entity ids
+	/** Companies and other organisations the note is about (found in recordings, or sorted out of topics by hand). */
+	organizations?: string[];
 	dates: string[]; // ISO dates referenced
 	actionItems: string[]; // ActionItem ids
 	decisions: string[];

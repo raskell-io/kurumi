@@ -169,10 +169,17 @@ assistant); until one is set up, the home page offers both. See
 ## References
 
 `/references` (`Cmd/Ctrl+R`) gathers what your notes point at: **tags**,
-**people**, **topics**, **projects**, **links** to the web, and
-**dates**: every `//date`, event, open to-do by due date and the next
-date of each recurring meeting, grouped into overdue, today, next week
-and later.
+**people**, **topics**, **projects**, **organizations**, **links** to
+the web, **files**, and **dates**: every `//date`, event, open to-do by
+due date and the next date of each recurring meeting, grouped into
+overdue, today, next week and later.
+
+- **Files** lists every PDF, attachment, recording and image your notes
+  hold, with the notes each is in. A PDF or attachment opens from there.
+- **Unwritten** lists every `[[link]]` to a note that doesn't exist yet,
+  most-linked first. *Write it* creates the note and opens it.
+- **Organizations** are companies named in recordings. A topic that is
+  really a company moves over with the building icon on its row.
 
 **Tidy it where you see it.** Point at a tag, topic or project (on a
 phone the buttons are always there):
@@ -183,8 +190,14 @@ phone the buttons are always there):
 - **Merge into another** (branch icon): pick the one to keep from the
   list, or type to narrow it. People merge the same way, and their
   `@mentions` are rewritten.
+- **Remove from all notes** (bin): takes a topic, project name or
+  organization off every note. For a tag, the `#` goes and the word
+  stays, so no sentence loses a word.
 - **Add person** and **Add event** put in someone or something no note
   mentions yet.
+
+Topics can be added to a note by hand too: *Topic* in the row of buttons
+under a note's title, and the × on a chip removes it.
 
 Each change is one **Undo** (`Cmd/Ctrl+Z`). A tag is found whatever its
 capitals: `#Falcon` and `#falcon` are one tag. *Manage* still opens the
@@ -195,6 +208,21 @@ can browse but not change.
   <source media="(prefers-color-scheme: dark)" srcset="images/references-dates-dark.webp">
   <img src="images/references-dates.webp" alt="References, Dates tab: an overdue to-do, one due today, next week's to-dos and meeting, and later dates">
 </picture>
+
+## Related notes
+
+Under every note, **Related** lists the notes that share the most with
+it: the same people, projects, topics, organizations and tags, and links
+to the same places. Rare things count for more than common ones, and the
+line beside each title says what they have in common. It needs no AI and
+no download. When the on-device search model is loaded, notes that are
+close in meaning are listed first.
+
+## Note history
+
+The clock button at the top of a note opens its earlier versions.
+*Changes since* shows what has been added and removed since the version
+you are looking at, line by line; *Restore* takes the note back to it.
 
 ## Graph
 

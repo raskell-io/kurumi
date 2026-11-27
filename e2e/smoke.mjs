@@ -4609,6 +4609,7 @@ const scenarios = {
 		const ids = await db(page, `
 			const a = db.addMemoryObject('Kickoff', 'Met @Ana Lopez and @Anna Lopez about #falcon and #Falcon-project.');
 			const b = db.addMemoryObject('Budget', 'Numbers for #falcon-project, ask @Ana Lopez. #finance');
+			db.addMemoryObject('Sources', 'The [report.pdf](blob:abc123) backs [[Kickoff]] and the [[Risk register]].');
 			db.updateMemoryObject(a.id, { topics: ['Hiring', 'Recruiting'], projects: ['Falcon'] });
 			db.updateMemoryObject(b.id, { topics: ['Recruiting'], projects: ['Project Falcon'] });
 			return [a.id, b.id];
@@ -4623,7 +4624,7 @@ const scenarios = {
 		};
 		await page.goto(`${BASE}/#/references`, { waitUntil: 'load' });
 		await page.waitForSelector('[data-ref="falcon"]');
-		assert.deepEqual(await page.$$eval('.tabs button', (b) => b.map((x) => x.textContent.replace(/\s+/g, ' ').trim())), ['Tags 3', 'People 2', 'Topics 2', 'Projects 2', 'Dates 0', 'Links 0']);
+		assert.deepEqual(await page.$$eval('.tabs button', (b) => b.map((x) => x.textContent.replace(/\s+/g, ' ').trim())), ['Tags 3', 'People 2', 'Topics 2', 'Projects 2', 'Organizations 0', 'Dates 0', 'Links 0', 'Files 1', 'Unwritten 1']);
 
 		// Rename a tag where it is listed: the notes follow
 		await act('finance', 'rename');
@@ -4686,6 +4687,189 @@ const scenarios = {
 		await page.waitForFunction(() => document.querySelector('.content').innerText.includes('Falcon launch'));
 		const events = await db(page, `let ev; db.events.subscribe((v) => (ev = v))(); return ev.map((e) => e.date + ' ' + e.title);`);
 		assert.deepEqual(events, ['2027-01-15 Falcon launch']);
+
+		// A topic that is a company moves to Organizations; a tag can be taken off every note (its word stays)
+		await clickText(page, '.tabs button', 'Topics');
+		await page.waitForSelector('[data-ref="Recruiting"]');
+		await act('Recruiting', 'organization');
+		await page.waitForFunction(() => !document.querySelector('[data-ref="Recruiting"]'));
+		await clickText(page, '.tabs button', 'Organizations');
+		await page.waitForSelector('[data-ref="Recruiting"]');
+		assert.deepEqual(await rows(), ['Recruiting:2 notes']);
+		await act('Recruiting', 'remove');
+		await page.waitForFunction(() => !document.querySelector('[data-ref="Recruiting"]'));
+		await clickText(page, '.tabs button', 'Tags');
+		await page.waitForSelector('[data-ref="money"]');
+		await act('money', 'remove');
+		await page.waitForFunction(() => !document.querySelector('[data-ref="money"]'));
+		assert.match((await bodies())[1].body, /ask @Ana Lopez\. money$/);
+		await press(page, MOD, 'z');
+		await page.waitForSelector('[data-ref="money"]');
+		assert.match((await bodies())[1].body, /#money$/);
+
+		// Files the notes hold, and the note nobody has written yet: one click writes it
+		await clickText(page, '.tabs button', 'Files');
+		await page.waitForSelector('[data-file="report.pdf"]');
+		assert.equal(await page.$eval('[data-file="report.pdf"] .in-notes', (e) => e.textContent.trim()), 'Sources');
+		await clickText(page, '.tabs button', 'Unwritten');
+		await page.waitForSelector('[data-unwritten="Risk register"]');
+		assert.deepEqual(await page.$$eval('[data-unwritten]', (els) => els.map((e) => e.dataset.unwritten)), ['Risk register']);
+		await page.click('[data-unwritten="Risk register"] [data-action="write"]');
+		await page.waitForFunction(() => location.hash.includes('/memory/'));
+		await page.waitForSelector('main .ProseMirror');
+		assert.equal(await page.$eval('[data-note-title]', (e) => e.value ?? e.textContent), 'Risk register');
+		// On a note, a topic is added and removed by hand
+		await page.click('[data-add-topic]');
+		await focused('.adding input');
+		await page.keyboard.type('Risk');
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('[data-topic="Risk"]');
+		await page.click('[data-topic="Risk"] button');
+		await page.waitForFunction(() => !document.querySelector('[data-topic="Risk"]'));
+		assert.deepEqual(errors, []);
+	},
+
+	async 'small comforts: related notes without a model, study from a note, formulas in questions, ask about a selection'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.evaluate(() => localStorage.setItem('kurumi-openai-key', 'sk-test'));
+		const id = await db(page, `
+			db.addMemoryObject('Kickoff', 'With @Ana Lopez about #falcon.');
+			db.addMemoryObject('Groceries', 'Milk. #home');
+			return db.addMemoryObject('Ridge', 'Notes with @Ana Lopez. #falcon\\n\\nThe penalty shrinks the weights towards zero.\\n\\n<details>\\n<summary>What is $x^2$ at 3?</summary>\\n\\nNine.\\n\\n</details>\\n').id;
+		`);
+		const requests = [];
+		await page.setRequestInterception(true);
+		page.on('request', (req) => {
+			if (!req.url().startsWith('https://api.openai.com/v1/chat/completions')) return req.continue();
+			const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST' };
+			if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+			const sent = JSON.parse(req.postData());
+			if (!/^Write a title/.test(sent.messages[0].content)) requests.push(sent.messages.at(-1).content);
+			const chunks = [{ choices: [{ delta: { content: 'It keeps weights small.' } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }];
+			req.respond({ status: 200, contentType: 'text/event-stream', headers: cors, body: chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n' });
+		});
+		await page.goto(`${BASE}/#/memory/${id}`, { waitUntil: 'load' });
+		await page.waitForSelector('main .ProseMirror');
+		// Related: the note that shares a person and a tag, said so, with no model loaded; the unrelated one isn't there
+		await page.waitForSelector('[data-related="Kickoff"]');
+		assert.deepEqual(await page.$$eval('[data-related]', (els) => els.map((e) => e.dataset.related)), ['Kickoff']);
+		assert.match(await page.$eval('[data-related="Kickoff"]', (e) => e.textContent), /@ana lopez · #falcon/);
+
+		// Select a passage, open the assistant: it offers what fits a selection, and "this" is the passage
+		// (a triple click selects the paragraph, as a person would)
+		const passage = await page.evaluateHandle(() => [...document.querySelectorAll('main .ProseMirror p')].find((e) => e.textContent.includes('penalty')));
+		await passage.click({ clickCount: 3 });
+		await page.waitForFunction(() => getSelection().toString().includes('penalty'));
+		await press(page, MOD, '`');
+		await page.waitForSelector('[data-selection]');
+		assert.match(await page.$eval('[data-selection]', (e) => e.textContent), /The penalty shrinks the weights towards zero\./);
+		assert.deepEqual(await page.$$eval('.starter', (b) => b.map((x) => x.textContent.trim())), ['Explain this', 'Make this shorter and clearer', 'Turn this into a study card', 'What else do my notes say about this?']);
+		await clickText(page, '.starter', 'Explain this');
+		await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant')].some((m) => m.textContent.includes('keeps weights small')));
+		assert.match(requests[0], /"this" in their message means it:\n<selection>\nThe penalty shrinks the weights towards zero\.\n<\/selection>\n<\/kurumi-context>\n\nExplain this$/);
+		assert.equal(await page.$('[data-selection]'), null);
+		await page.click('button[aria-label="Close agent pane"]');
+
+		// Study this note: straight into its card, and the formula in the question is drawn
+		await page.click('[data-study-note]');
+		await page.waitForSelector('[data-testid="study-front"] .katex');
+		assert.match(await page.$eval('[data-testid="study-front"]', (e) => e.textContent), /What is/);
+		await page.keyboard.press('Space');
+		await page.waitForSelector('[data-testid="study-back"]');
+		await page.keyboard.press('3');
+		// The sidebar counts what is due: nothing right after learning, one once its time has come
+		const due = () => page.$eval('aside a[href="/study"]', (a) => a.textContent.replace(/\s+/g, ' ').trim());
+		assert.equal(await due(), 'Study');
+		await page.evaluate(async () => {
+			const base = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/src/lib/db/store.ts'));
+			const db = await import(base);
+			const scheduler = await import(base.replace('/db/store.ts', '/study/scheduler.ts'));
+			let cards; db.studyCards.subscribe((v) => (cards = v))();
+			const card = Object.values(cards)[0];
+			const past = new Date(Date.now() - 3 * 86400000);
+			db.saveStudyReview({ id: card.id, noteId: card.noteId, vaultId: card.vaultId, memory: scheduler.grade(scheduler.newMemory(past), 'good', past), seen: card.seen }, { id: 'x:test', date: '2026-01-01', remembered: true, learned: false, points: 0 });
+		});
+		assert.equal(await settled(due, (text) => text !== 'Study', 12000), 'Study 1');
+		assert.deepEqual(errors, []);
+	},
+
+	async 'assistant reorganises with a plan to approve; Ask uses your own model; history shows what changed'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.evaluate(() => {
+			localStorage.setItem('kurumi-agent-custom', JSON.stringify({ url: 'http://localhost:11434/v1', model: 'qwen3:14b' }));
+			localStorage.setItem('kurumi-agent-model', 'custom');
+			localStorage.setItem('kurumi-local-inference', JSON.stringify({ enabled: false }));
+		});
+		const ids = await db(page, `return ['Falcon plan', 'Falcon budget', 'A', 'B', 'C', 'D', 'E', 'F'].map((t, i) => db.addMemoryObject(t, i === 0 ? 'Falcon ships in March.' : 'Text ' + t).id);`);
+		const folderOf = () => db(page, `let fs; db.folders.subscribe((v) => (fs = v))(); const path = (id) => { const out = []; for (let f = fs.find((x) => x.id === id); f; f = fs.find((x) => x.id === f.parentId)) out.unshift(f.name); return out.join('/'); }; return arg.map((id) => path(db.getMemoryObject(id).folderId));`, ids);
+		const chat = [];
+		const call = (name, args) => [{ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c' + chat.length, function: { name, arguments: JSON.stringify(args) } }] } }] }, { choices: [{ delta: {}, finish_reason: 'tool_calls' }] }];
+		const say = (text) => [{ choices: [{ delta: { content: text } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }];
+		await page.setRequestInterception(true);
+		page.on('request', (req) => {
+			if (req.url() !== 'http://localhost:11434/v1/chat/completions') return req.continue();
+			const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST' };
+			if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+			const sent = JSON.parse(req.postData());
+			const system = sent.messages[0].content;
+			let chunks;
+			if (/^Write a title/.test(system)) chunks = say('Tidying up');
+			else if (/^You answer questions about a user's own notes/.test(system)) chunks = say('It ships in March [1].');
+			else {
+				chat.push(sent);
+				const last = sent.messages.at(-1);
+				if (last.role === 'tool') chunks = say(last.content.includes('waiting') ? 'I proposed moving six notes to Archive.' : 'Moved both to Projects/Falcon.');
+				else if (/Falcon/.test(last.content)) chunks = call('move_notes', { notes: [ids[0], 'Falcon budget'], folder: 'Projects/Falcon', createFolder: true });
+				else chunks = call('move_notes', { notes: ids.slice(2), folder: 'Archive', createFolder: true });
+			}
+			req.respond({ status: 200, contentType: 'text/event-stream', headers: cors, body: chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n' });
+		});
+		await page.goto(`${BASE}/#/`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+
+		// Ask Kurumi answers with the model chosen for the assistant, and cites the note
+		const asked = await page.evaluate(async (id) => {
+			const base = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/src/lib/db/store.ts'));
+			const agent = await import(base.replace('/db/store.ts', '/agent.ts'));
+			return agent.answerFromNotes('When does Falcon ship?', [{ memoryId: id, text: '# Falcon plan\nFalcon ships in March.' }, { memoryId: 'other', text: '# Other\nNothing.' }]);
+		}, ids[0]);
+		assert.deepEqual(asked, { answer: 'It ships in March [1].', citations: [ids[0]], model: 'qwen3:14b' });
+
+		// Two notes: moved at once, into a folder made on the way, with Undo on the card
+		await press(page, MOD, '`');
+		await page.waitForSelector('textarea[aria-label="Message the agent"]');
+		await page.type('textarea[aria-label="Message the agent"]', 'File the Falcon notes');
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('[data-plan="applied"]');
+		assert.deepEqual((await folderOf()).slice(0, 3), ['Projects/Falcon', 'Projects/Falcon', '']);
+		assert.ok(chat[0].tools.some((t) => t.function.name === 'move_notes') && chat[0].tools.some((t) => t.function.name === 'set_properties'));
+		await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant')].some((m) => m.textContent.includes('Moved both')));
+		// Six notes: a plan first. Nothing moves until it is approved; then one Undo takes all of it back
+		await page.type('textarea[aria-label="Message the agent"]', 'Archive the rest');
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('[data-plan="pending"]');
+		assert.match(await page.$eval('[data-plan="pending"]', (e) => e.textContent.replace(/\s+/g, ' ')), /6 notes → Archive/);
+		assert.deepEqual((await folderOf()).slice(2), ['', '', '', '', '', '']);
+		assert.match(chat.at(-1).messages.at(-1).content, /Nothing has moved yet/);
+		await page.click('[data-plan-apply]');
+		assert.deepEqual(await settled(async () => (await folderOf()).slice(2), (f) => f[0] === 'Archive'), Array(6).fill('Archive'));
+		// (the second card's Undo; the first move stays)
+		await page.evaluate(() => [...document.querySelectorAll('[data-plan="applied"] .change-undo')].at(-1).click());
+		assert.deepEqual(await settled(async () => (await folderOf()).slice(2), (f) => f[0] === ''), Array(6).fill(''));
+		await page.click('button[aria-label="Close agent pane"]');
+
+		// History: what has changed since an earlier version
+		await db(page, `db.updateMemoryObject(arg, { bodyMarkdown: 'Falcon ships in April.\\n\\nNew line.' });`, ids[0]);
+		await page.goto(`${BASE}/#/memory/${ids[0]}`, { waitUntil: 'load' });
+		await page.waitForSelector('main .ProseMirror');
+		await page.click('button[aria-label="Version history"]');
+		await page.waitForSelector('[data-show-changes]');
+		await page.click('[data-show-changes]');
+		assert.match(await page.$eval('.preview', (e) => e.innerText), /This is the note as it is now\./);
+		await page.keyboard.press('ArrowDown');
+		await page.waitForSelector('[data-version-changes]');
+		const lines = await page.$$eval('[data-version-changes] span', (els) => els.map((e) => e.className[0] + e.textContent.trim()));
+		assert.ok(lines.includes('r− Falcon ships in March.') && lines.includes('a+ Falcon ships in April.') && lines.includes('a+ New line.'), JSON.stringify(lines));
 		assert.deepEqual(errors, []);
 	},
 

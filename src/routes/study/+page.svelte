@@ -6,13 +6,14 @@
 	 * See $lib/study.
 	 */
 	import { onMount } from 'svelte';
+	import { page } from '$app/stores';
 	import { ChevronRight, EyeOff, Flame, GraduationCap, RotateCcw, Settings2, Target, X } from 'lucide-svelte';
 	import MarkdownRenderer from '$lib/components/MarkdownRenderer.svelte';
 	import { currentVaultId, deleteStudyCards, saveStudyReview, setNoteStudyOff, setStudySettings, updateStudyCard } from '$lib/db';
 	import { t, msg } from '$lib/i18n';
 	import { splitNoteId } from '$lib/stores/workspace';
 	import { choices, deviceId, prepareToggles, studyIndex, studyStanding, today } from '$lib/study';
-	import { buildDecks, deckPath, type Card, type Deck } from '$lib/study/decks';
+	import { buildDecks, deckPath, findDeck, type Card, type Deck } from '$lib/study/decks';
 	import { POINTS, POINTS_NEW } from '$lib/study/game';
 	import { GRADES, grade, isNew, newMemory, preview, type Grade } from '$lib/study/scheduler';
 	import { afterAnswer, buildQueue } from '$lib/study/session';
@@ -58,6 +59,21 @@
 		if (deck.kind === 'folder') closed = set;
 		else opened = set;
 	}
+
+	// Arriving from a note ("Study this note"): start on its cards, or show its deck when nothing is waiting.
+	let wanted = $state($page.url.searchParams.get('deck'));
+	$effect(() => {
+		if (!wanted || session || decks.total === 0 || $studyIndex.withoutId > 0) return;
+		const key = wanted;
+		wanted = null;
+		const deck = findDeck(decks, key);
+		if (!deck) return;
+		if (waitingIn(deck) > 0) start(deck);
+		else opened = new Set([...opened, key]);
+	});
+
+	// A question with a formula, code or emphasis in it is drawn, not spelled out.
+	const hasMarkup = (title: string) => /[$`*_=~\[]/.test(title);
 
 	// ------------------------------------------------------------ a session
 
@@ -225,7 +241,13 @@
 			{:else if current}
 				<p class="path">{[...current.folders.map((f) => f.name), current.noteTitle || $t('Untitled'), ...current.section].join(' › ')}</p>
 				<article class="card">
-					<h1 class="front" data-testid="study-front">{current.title || $t('Untitled')}</h1>
+					<h1 class="front" data-testid="study-front">
+						{#if hasMarkup(current.title)}
+							<MarkdownRenderer content={current.title} noteId={current.noteId} />
+						{:else}
+							{current.title || $t('Untitled')}
+						{/if}
+					</h1>
 					{#if !revealed}
 						{#if $choices.typing}
 							<!-- svelte-ignore a11y_autofocus -->
@@ -737,6 +759,13 @@
 		font-weight: 600;
 		line-height: 1.3;
 		color: var(--color-text);
+	}
+
+	.front :global(.markdown-content),
+	.front :global(.markdown-content p) {
+		margin: 0;
+		font: inherit;
+		color: inherit;
 	}
 
 	.think {

@@ -46,7 +46,8 @@ export const SHORTCUTS: ShortcutDef[] = [
 	{ id: 'newNote', label: msg('New note'), group: 'General', defaults: ['mod+n'], inInputs: true },
 	{ id: 'toggleSidebar', label: msg('Toggle sidebar'), group: 'General', defaults: ['mod+\\'], inInputs: true },
 	{ id: 'focusMode', label: msg('Toggle focus mode'), group: 'General', defaults: ['mod+shift+f'] },
-	{ id: 'agentPane', label: msg('Toggle agent pane'), group: 'General', defaults: ['mod+`'] },
+	// While typing too: select a passage in a note, then open the assistant on it.
+	{ id: 'agentPane', label: msg('Toggle agent pane'), group: 'General', defaults: ['mod+`'], inInputs: true },
 	{ id: 'voice', label: msg('Voice assistant (push to talk)'), group: 'General', defaults: ['mod+shift+v'] },
 	{ id: 'undo', label: msg('Undo last destructive action'), group: 'General', defaults: ['mod+z'] },
 	{ id: 'dailyNote', label: msg("Today's daily note"), group: 'Navigate', defaults: ['mod+d'] },

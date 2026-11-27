@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 import { t, tr, msg } from '$lib/i18n';
+import { watchNoteSelection } from '$lib/stores/note-selection';
 	import { pwaInfo } from 'virtual:pwa-info';
 	import { onMount, tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -421,6 +422,22 @@ import { t, tr, msg } from '$lib/i18n';
 	let openActionCount = $derived($actionItems.filter((i) => i.status === 'open' && !isWaitingFor(i, $myNames)).length);
 	let openQuestionCount = $derived($questions.filter((q) => q.status === 'open').length);
 	let showWork = $state(true);
+	// What is selected in a note, kept for the assistant.
+	$effect(() => watchNoteSelection());
+
+	// Cards due for review. The study code is loaded after start, not with the first paint.
+	let studyDueCount = $state(0);
+	$effect(() => {
+		let stop = () => {};
+		const timer = setTimeout(() => {
+			import('$lib/study').then((study) => (stop = study.studyDue.subscribe((n) => (studyDueCount = n)))).catch(() => {});
+		}, 2500);
+		return () => {
+			clearTimeout(timer);
+			stop();
+		};
+	});
+
 	let pendingProposalCount = $derived($reminderProposals.filter((p) => p.status === 'pending').length);
 
 	const primaryNav: NavItem[] = [
@@ -429,7 +446,7 @@ import { t, tr, msg } from '$lib/i18n';
 		{ href: '/inbox', label: msg('Inbox'), icon: Inbox, hint: msg('Inbox ({key})'), key: `${modKey}⇧I` },
 		{ href: '/calendar', label: msg('Calendar'), icon: Calendar, hint: msg('Calendar ({key})'), key: `${modKey}⇧C` },
 		{ href: '/actions', label: msg('To-dos'), icon: CheckSquare, hint: msg('To-dos ({key})'), key: `${modKey}⇧A`, count: () => openActionCount },
-		{ href: '/study', label: msg('Study'), icon: GraduationCap, hint: msg('Study: the toggles in your notes as cards') },
+		{ href: '/study', label: msg('Study'), icon: GraduationCap, hint: msg('Study: the toggles in your notes as cards'), count: () => studyDueCount },
 		{ href: '/proposals', label: msg('Suggested reminders'), icon: Bell, hint: msg('Reminders suggested from your notes, to approve or skip'), count: () => pendingProposalCount, warn: true },
 		{ href: '/drafts', label: msg('Drafts'), icon: Pencil, hint: msg('Email and calendar drafts from your notes') }
 	];

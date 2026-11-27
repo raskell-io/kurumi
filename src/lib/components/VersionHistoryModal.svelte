@@ -7,7 +7,8 @@
 	 * previews it and offers a Restore (applied as a normal forward edit).
 	 */
 	import { getMemoryHistory, restoreMemoryVersion, type MemoryVersion } from '$lib/db';
-	import { X, RotateCcw, Code } from 'lucide-svelte';
+	import { X, RotateCcw, Code, GitCompare } from 'lucide-svelte';
+	import { diffLines, diffStat } from '$lib/agent/notes';
 	import { formatMoment } from '$lib/dates/format';
 	import MarkdownRenderer from './MarkdownRenderer.svelte';
 	import { onMount } from 'svelte';
@@ -71,6 +72,10 @@
 
 	// The preview reads like Read mode; the Markdown is one click away.
 	let showSource = $state(false);
+	// What has changed in the note since the version being looked at (the newest is first in the list).
+	let showChanges = $state(false);
+	let changes = $derived(showChanges && selected && versions[0] && selected !== versions[0] ? diffLines(selected.bodyMarkdown ?? '', versions[0].bodyMarkdown ?? '', 2) : []);
+	let changeCount = $derived(diffStat(changes));
 
 	function doRestore() {
 		if (!selected) return;
@@ -144,6 +149,16 @@
 							<button
 								type="button"
 								class="k-btn k-btn-ghost source-toggle"
+								aria-pressed={showChanges}
+								onclick={() => (showChanges = !showChanges)}
+								title={$t('Show what has changed since this version')}
+								data-show-changes
+							>
+								<GitCompare class="h-3.5 w-3.5" /> {$t('Changes since')}
+							</button>
+							<button
+								type="button"
+								class="k-btn k-btn-ghost source-toggle"
 								aria-pressed={showSource}
 								onclick={() => (showSource = !showSource)}
 								title={showSource ? $t('Show it as in Read mode') : $t('Show the Markdown')}
@@ -151,7 +166,17 @@
 								<Code class="h-3.5 w-3.5" /> Markdown
 							</button>
 						</div>
-						{#if !selected.bodyMarkdown?.trim()}
+						{#if showChanges}
+							{#if selected === versions[0]}
+								<p class="body-empty">{$t('This is the note as it is now.')}</p>
+							{:else if changes.length === 0}
+								<p class="body-empty">{$t('The text is the same now as it was then.')}</p>
+							{:else}
+								<p class="change-summary">{$t('Since then: {added} lines added, {removed} removed. Restoring takes the note back.', { added: changeCount.added, removed: changeCount.removed })}</p>
+								<pre class="body changes" data-version-changes>{#each changes as line}<span class={line.kind}>{line.kind === 'add' ? '+' : line.kind === 'remove' ? '−' : ' '} {line.text}
+</span>{/each}</pre>
+							{/if}
+						{:else if !selected.bodyMarkdown?.trim()}
 							<p class="body-empty">{$t('Empty')}</p>
 						{:else if showSource}
 							<pre class="body">{selected.bodyMarkdown}</pre>
@@ -339,6 +364,27 @@
 
 	.tag {
 		color: var(--color-ref-tag, var(--color-accent));
+	}
+
+	.change-summary {
+		margin: 0;
+		padding: 0.5rem 1rem 0;
+		font-size: 0.8125rem;
+		color: var(--color-text-muted);
+	}
+
+	.changes span {
+		display: block;
+	}
+
+	.changes .add {
+		background: color-mix(in srgb, #40a02b 12%, transparent);
+		color: #2f8a1f;
+	}
+
+	.changes .remove {
+		background: color-mix(in srgb, #d20f39 10%, transparent);
+		color: #d20f39;
 	}
 
 	.body {

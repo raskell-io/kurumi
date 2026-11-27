@@ -2220,7 +2220,10 @@ function applyExtractedEntities(
 	mergeIntoArray(memory.topics, [...topicNames]);
 	// Organizations don't have a dedicated field on MemoryObject; surface them
 	// as topics for now so they're at least findable. Can be split out later.
-	mergeIntoArray(memory.topics, [...orgNames]);
+	if (orgNames.size > 0) {
+		if (!memory.organizations) memory.organizations = [];
+		mergeIntoArray(memory.organizations, [...orgNames]);
+	}
 }
 
 /**
@@ -2292,7 +2295,7 @@ export function updateMemoryObject(
 			updates.tags.forEach((tag) => memory.tags.push(tag));
 		}
 		// Topics and projects named on the note, set as a whole like tags.
-		for (const field of ['topics', 'projects'] as const) {
+		for (const field of ['topics', 'projects', 'organizations'] as const) {
 			const next = updates[field];
 			if (next === undefined) continue;
 			if (!memory[field]) memory[field] = [];
@@ -2813,6 +2816,7 @@ export interface MemoryFieldSnapshot {
 	participants?: string[];
 	topics?: string[];
 	projects?: string[];
+	organizations?: string[];
 	tags?: string[];
 }
 
@@ -5919,6 +5923,39 @@ export function renameTag(oldTag: string, newTag: string): TagRenameSnapshot | n
 }
 
 /**
+ * Take a tag off every note: the `#` goes and the word stays, so no
+ * sentence loses a word. Undone with `restoreFromTagRenameSnapshot`.
+ */
+export function removeTag(tag: string): TagRenameSnapshot | null {
+	if (!doc) return null;
+	const vaultId = getCurrentVaultId();
+	const from = tag.toLowerCase().replace(/^#/, '');
+	if (!from) return null;
+	const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const pattern = () => new RegExp(`(^|\\s)#(${escaped})(?![a-zA-Z0-9_-])`, 'gi');
+	const snapshot: TagRenameSnapshot = { kind: 'tag', memories: [] };
+	for (const memory of Object.values(memoriesView())) {
+		if (memory.vaultId !== vaultId) continue;
+		const inBody = pattern().test(memory.bodyMarkdown);
+		const inTags = memory.tags.some((t) => t.toLowerCase() === from);
+		if (!inBody && !inTags) continue;
+		snapshot.memories.push({ memoryId: memory.id, bodyMarkdown: inBody ? memory.bodyMarkdown : undefined, tags: inTags ? [...memory.tags] : undefined });
+	}
+	if (snapshot.memories.length === 0) return null;
+	updateDoc((d) => {
+		for (const entry of snapshot.memories) {
+			const memory = d.memoryObjects[entry.memoryId];
+			if (!memory) continue;
+			if (entry.bodyMarkdown !== undefined) setMemoryText(d, memory.id, 'bodyMarkdown', plainText(memory.bodyMarkdown).replace(pattern(), '$1$2'));
+			const at = memory.tags.findIndex((t) => t.toLowerCase() === from);
+			if (at >= 0) memory.tags.splice(at, 1);
+			memory.updatedAt = Date.now();
+		}
+	});
+	return snapshot;
+}
+
+/**
  * Merge one tag into another. Identical to renameTag today — kept as
  * a separate entry point so future work (e.g. keeping the source as
  * an alias) has an obvious hook.
@@ -6089,8 +6126,12 @@ export function getMemoryObjectsByTopic(topic: string): MemoryObject[] {
 	});
 }
 
+/** Names kept as lists on a note. */
+export type NameField = 'topics' | 'projects' | 'organizations';
+const NAME_FIELDS: NameField[] = ['topics', 'projects', 'organizations'];
+
 export interface StringArrayRenameSnapshot {
-	kind: 'topics' | 'projects';
+	kind: NameField;
 	memories: MemoryFieldSnapshot[];
 }
 
@@ -6122,16 +6163,18 @@ export function mergeTopics(
  * snapshot so the caller can undo.
  */
 function renameStringInArrays(
-	field: 'topics' | 'projects',
+	field: NameField,
 	from: string,
-	to: string
+	to: string,
+	/** `to` is ignored and the name is taken off every note. */
+	remove = false
 ): StringArrayRenameSnapshot | null {
 	if (!doc) return null;
 	const vaultId = getCurrentVaultId();
 	const fromLower = from.toLowerCase().trim();
 	const toTrimmed = to.trim();
 	const toLower = toTrimmed.toLowerCase();
-	if (!fromLower || !toLower || fromLower === toLower) return null;
+	if (!fromLower || (!remove && (!toLower || fromLower === toLower))) return null;
 
 	const snapshot: StringArrayRenameSnapshot = { kind: field, memories: [] };
 	// First pass: capture the pre-change arrays of every memory we'll touch.
@@ -6140,10 +6183,7 @@ function renameStringInArrays(
 		const arr = memory[field] as string[] | undefined;
 		if (!Array.isArray(arr)) continue;
 		if (!arr.some((v) => v.toLowerCase() === fromLower)) continue;
-		const entry: MemoryFieldSnapshot = { memoryId: memory.id };
-		if (field === 'topics') entry.topics = [...arr];
-		else entry.projects = [...arr];
-		snapshot.memories.push(entry);
+		snapshot.memories.push({ memoryId: memory.id, [field]: [...arr] });
 	}
 
 	if (snapshot.memories.length === 0) return null;
@@ -6156,9 +6196,9 @@ function renameStringInArrays(
 			const fromIndex = arr.findIndex((v) => v.toLowerCase() === fromLower);
 			if (fromIndex < 0) continue;
 
-			const hasTarget = arr.some((v) => v.toLowerCase() === toLower);
-			if (hasTarget) {
-				// Target already present → just remove the source entry.
+			const hasTarget = !remove && arr.some((v) => v.toLowerCase() === toLower);
+			if (remove || hasTarget) {
+				// Taken off, or the target is already there → drop the source entry.
 				arr.splice(fromIndex, 1);
 			} else {
 				arr[fromIndex] = toTrimmed;
@@ -6168,6 +6208,86 @@ function renameStringInArrays(
 		}
 	});
 	return snapshot;
+}
+
+/** Take a topic, project name or organisation off every note in the vault. */
+export function removeName(field: NameField, name: string): StringArrayRenameSnapshot | null {
+	return renameStringInArrays(field, name, '', true);
+}
+
+export function renameOrganization(from: string, to: string): StringArrayRenameSnapshot | null {
+	return renameStringInArrays('organizations', from, to);
+}
+
+/**
+ * A topic that is really a company: moved to the organisations of every
+ * note that has it. (Recordings used to file both under topics.)
+ */
+export function topicIsOrganization(name: string): StringArrayRenameSnapshot | null {
+	if (!doc) return null;
+	const vaultId = getCurrentVaultId();
+	const lower = name.toLowerCase().trim();
+	const snapshot: StringArrayRenameSnapshot = { kind: 'topics', memories: [] };
+	for (const memory of Object.values(memoriesView())) {
+		if (memory.vaultId !== vaultId || !(memory.topics ?? []).some((v) => v.toLowerCase() === lower)) continue;
+		snapshot.memories.push({ memoryId: memory.id, topics: [...memory.topics], organizations: [...(memory.organizations ?? [])] });
+	}
+	if (snapshot.memories.length === 0) return null;
+	updateDoc((d) => {
+		for (const entry of snapshot.memories) {
+			const memory = d.memoryObjects[entry.memoryId];
+			if (!memory) continue;
+			const at = memory.topics.findIndex((v) => v.toLowerCase() === lower);
+			if (at < 0) continue;
+			const [moved] = memory.topics.splice(at, 1);
+			if (!memory.organizations) memory.organizations = [];
+			mergeIntoArray(memory.organizations, [moved]);
+			memory.updatedAt = Date.now();
+		}
+	});
+	return snapshot;
+}
+
+/** Put a name on a note, or take it off (topics and organisations by hand). */
+export function setMemoryName(memoryId: string, field: NameField, name: string, on: boolean): void {
+	if (refuseLinked(memoryId)) return;
+	const clean = name.trim();
+	if (!clean) return;
+	updateDoc((d) => {
+		const memory = d.memoryObjects[memoryId];
+		if (!memory) return;
+		if (!memory[field]) memory[field] = [];
+		const arr = memory[field]!;
+		const at = arr.findIndex((v) => v.toLowerCase() === clean.toLowerCase());
+		if (on && at < 0) arr.push(clean);
+		else if (!on && at >= 0) arr.splice(at, 1);
+		else return;
+		memory.updatedAt = Date.now();
+	});
+}
+
+export function getAllOrganizations(): { name: string; count: number }[] {
+	if (!doc) return [];
+	const vaultId = getCurrentVaultId();
+	const counts = new Map<string, { name: string; count: number }>();
+	for (const memory of Object.values(memoriesView())) {
+		if (memory.vaultId !== vaultId || memory.deletedAt) continue;
+		for (const name of memory.organizations ?? []) {
+			const known = counts.get(name.toLowerCase());
+			if (known) known.count++;
+			else counts.set(name.toLowerCase(), { name, count: 1 });
+		}
+	}
+	return [...counts.values()].sort((a, b) => b.count - a.count);
+}
+
+export function getMemoryObjectsByOrganization(name: string): MemoryObject[] {
+	if (!doc) return [];
+	const vaultId = getCurrentVaultId();
+	const lower = name.toLowerCase();
+	return Object.values(memoriesView())
+		.filter((m) => m.vaultId === vaultId && !m.deletedAt && (m.organizations ?? []).some((v) => v.toLowerCase() === lower))
+		.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 /**
@@ -6180,13 +6300,15 @@ export function restoreFromStringArrayRenameSnapshot(
 		for (const m of snapshot.memories) {
 			const memory = d.memoryObjects[m.memoryId];
 			if (!memory) continue;
-			const field = snapshot.kind;
-			const source = field === 'topics' ? m.topics : m.projects;
-			if (!source) continue;
-			const arr = memory[field];
-			if (!Array.isArray(arr)) continue;
-			arr.splice(0, arr.length);
-			for (const v of source) arr.push(v);
+			// Whichever lists the change touched go back to what they were.
+			for (const field of NAME_FIELDS) {
+				const source = m[field];
+				if (!source) continue;
+				if (!memory[field]) memory[field] = [];
+				const arr = memory[field]!;
+				arr.splice(0, arr.length);
+				for (const v of source) arr.push(v);
+			}
 			memory.updatedAt = Date.now();
 		}
 	});

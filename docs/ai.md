@@ -116,6 +116,22 @@ which makes long conversations cheaper and faster).
 A local model has to support tool calling to do more than chat, and its
 server has to accept requests from the page (for Ollama: `OLLAMA_ORIGINS`).
 
+**Point at a passage.** Select text in a note, then open the assistant
+(`Cmd/Ctrl+`` ` works from inside the editor): the passage shows above
+the message box and "this" in your message means it. Before you type,
+the pane offers prompts that fit: about the selection, about the open
+note, or general ones.
+
+**It can reorganise.** Ask it to file notes and it moves them, making
+folders on the way. Up to five notes move at once, with Undo on the
+card. A larger batch is shown as a plan first: nothing moves until you
+press *Move them*, and one Undo takes the whole batch back. In a folder
+that is a database it can fill in a note's properties.
+
+**Ask Kurumi uses the same model.** When the model chosen in the pane is
+Claude or your own, the question box on the home page answers with it
+too. Scheduled workflows follow the same choice.
+
 **Talk to it on your phone.** The robot icon in the top bar opens the
 agent with a large microphone button under your thumb. Hold it, speak,
 and let go: what you said is sent, and the answer is read aloud. Slide

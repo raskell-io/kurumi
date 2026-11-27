@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { autofocus } from '$lib/actions/autofocus';
 	import { onMount, tick } from 'svelte';
+	import { get } from 'svelte/store';
 	import { t, msg as mark } from '$lib/i18n';
 	import {
 		createAgentSession,
@@ -14,6 +15,9 @@
 		setCustomModel,
 		changeDiff,
 		undoNoteChange,
+		applyMovePlan,
+		undoMovePlan,
+		type MovePlan,
 		type NoteChange,
 		type AgentSession,
 		type AgentMessage,
@@ -24,6 +28,7 @@
 	import { ensureMemoryNote } from '$lib/agent-memory';
 	import { withoutNative } from '$lib/agent/transcript';
 	import { showNotice } from '$lib/stores/notice';
+	import { noteSelection } from '$lib/stores/note-selection';
 	import GraphFragment from './GraphFragment.svelte';
 	import type { GraphNode, GraphEdge } from '$lib/graph-walk';
 	import { goto } from '$app/navigation';
@@ -34,6 +39,9 @@
 	import {
 		Sparkles,
 		ArrowUp,
+		FolderInput,
+		FolderPlus,
+		ListChecks,
 		Square,
 		Undo2,
 		Eye,
@@ -264,14 +272,53 @@
 		Tags: mark('Tags'),
 		'Recent notes': mark('Recent notes'),
 		'Right now': mark('Right now'),
-		'Open note': mark('Open note')
+		'Open note': mark('Open note'),
+		Selection: mark('Selection')
 	};
 	const partLabel = (label: string) => $t(PART_LABELS[label] ?? label);
+
+	// The passage selected in the note (stores/note-selection.ts), sent with the next message as what "this" means.
+	let selection = $state(get(noteSelection));
+	$effect(() => noteSelection.subscribe((text) => (selection = text)));
+	const dropSelection = () => noteSelection.set('');
+
+	const STARTERS = [
+		mark('Draft a meeting summary'),
+		mark('Brainstorm ideas about...'),
+		mark('Help me outline a plan for...'),
+		mark('Summarize what I know about...')
+	];
+	// What to offer before anything is said: about the open note when there is one.
+	const NOTE_STARTERS = [mark('Summarize this note'), mark('Find notes related to this one'), mark('Make study cards from this note'), mark('Pull the to-dos out of this note')];
+	const SELECTION_STARTERS = [mark('Explain this'), mark('Make this shorter and clearer'), mark('Turn this into a study card'), mark('What else do my notes say about this?')];
+	let onNote = $state(false);
+	$effect(() => {
+		const check = () => (onNote = /^#?\/memory\//.test(location.hash));
+		check();
+		window.addEventListener('hashchange', check);
+		return () => window.removeEventListener('hashchange', check);
+	});
+	let starters = $derived(selection ? SELECTION_STARTERS : onNote ? NOTE_STARTERS : STARTERS);
+	// One about the note or the selection is complete as it is: it is sent. A general one is a start to finish typing.
+	function pickStarter(text: string) {
+		if (!selection && !onNote) return useStarter(text);
+		input = text;
+		void handleSend();
+	}
 
 	// What Kurumi told the model about the vault, and what the conversation has used.
 	let showContext = $state(false);
 	let cachedShare = $derived(session.usage && session.usage.input > 0 ? Math.round((session.usage.cached / session.usage.input) * 100) : 0);
 	const compactNumber = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
+
+	// A plan of moves: applied, skipped or taken back from its card.
+	function decidePlan(plan: MovePlan, decision: 'apply' | 'skip' | 'undo') {
+		if (decision === 'apply') applyMovePlan(plan);
+		else if (decision === 'undo') undoMovePlan(plan);
+		else plan.status = 'skipped';
+		session = { ...session };
+		if (activeConversationId) persistConversation(activeConversationId, session);
+	}
 
 	function undoChange(change: NoteChange) {
 		if (undoNoteChange(change)) session = { ...session };
@@ -834,7 +881,9 @@
 		hasSentMessage = true;
 		sessionStorage?.removeItem(DRAFT_KEY);
 		if (textareaEl) textareaEl.style.height = 'auto';
-		session = await sendAgentMessage(session, trimmed, sendOptions({ images: imagesToSend }));
+		const selected = selection;
+		dropSelection();
+		session = await sendAgentMessage(session, trimmed, sendOptions({ images: imagesToSend, selection: selected || undefined }));
 		playNotificationSound();
 		smartScroll();
 		// The textarea was disabled while thinking; hand focus back (not on
@@ -1319,6 +1368,9 @@
 			case 'add_study_cards': return GraduationCap;
 			case 'log_decision': return Gavel;
 			case 'log_question': return CircleHelp;
+			case 'move_notes': return FolderInput;
+			case 'create_folder': return FolderPlus;
+			case 'set_properties': return ListChecks;
 			default: return Wrench;
 		}
 	}
@@ -1351,6 +1403,9 @@
 			case 'add_study_cards': return $t('Added study cards to "{title}"', { title: noteName(tc) });
 			case 'log_decision': return $t('Logged decision: "{text}"', { text: String(tc.args.text ?? '') });
 			case 'log_question': return $t('Logged question: "{text}"', { text: String(tc.args.text ?? '') });
+			case 'move_notes': return tc.plan?.status === 'pending' ? $t('Proposes to move {n} notes', { n: tc.plan.items.length }) : $t('Moved notes to "{folder}"', { folder: String(tc.args.folder || '/') });
+			case 'create_folder': return $t('Made the folder "{folder}"', { folder: String(tc.args.path ?? '') });
+			case 'set_properties': return $t('Filled in: "{title}"', { title: noteName(tc) });
 			default: return tc.name;
 		}
 	}
@@ -1360,12 +1415,6 @@
 		return tc.change?.title ?? (tc.result as { title?: string } | null)?.title ?? String(tc.args.note ?? '');
 	}
 
-	const STARTERS = [
-		mark('Draft a meeting summary'),
-		mark('Brainstorm ideas about...'),
-		mark('Help me outline a plan for...'),
-		mark('Summarize what I know about...')
-	];
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1670,8 +1719,8 @@
 							{$t('I can search your vault, create notes, add to-dos, and propose reminders.')}
 						</p>
 						<div class="starters">
-							{#each STARTERS as starter}
-								<button type="button" class="starter" onclick={() => useStarter($t(starter))}>
+							{#each starters as starter (starter)}
+								<button type="button" class="starter" onclick={() => pickStarter($t(starter))}>
 									{$t(starter)}
 								</button>
 							{/each}
@@ -1770,6 +1819,28 @@
 													</div>
 												{/if}
 												<pre class="tool-result">{renderToolResult(tc)}</pre>
+											</div>
+										{/if}
+										{#if tc.plan}
+											{@const plan = tc.plan}
+											<div class="change" class:undone={plan.status === 'skipped' || plan.status === 'undone'} data-plan={plan.status}>
+												<div class="change-head">
+													<span class="plan-title">{$t.n(plan.items.length, '{n} note', '{n} notes')} → {plan.folderPath || $t('Top level')}</span>
+													{#if plan.status === 'pending'}
+														<button type="button" class="change-undo primary" onclick={() => decidePlan(plan, 'apply')} data-plan-apply>{$t('Move them')}</button>
+														<button type="button" class="change-undo" onclick={() => decidePlan(plan, 'skip')}>{$t('Skip')}</button>
+													{:else if plan.status === 'applied'}
+														<button type="button" class="change-undo" onclick={() => decidePlan(plan, 'undo')}><Undo2 class="h-3 w-3" />{$t('Undo')}</button>
+													{:else}
+														<span class="change-undone">{plan.status === 'skipped' ? $t('Skipped') : $t('Undone')}</span>
+													{/if}
+												</div>
+												<ul class="plan-items">
+													{#each plan.items.slice(0, 12) as item (item.noteId)}
+														<li><span class="from">{item.fromPath || $t('Top level')}</span> <span class="title">{item.title}</span></li>
+													{/each}
+													{#if plan.items.length > 12}<li class="from">{$t('and {n} more', { n: plan.items.length - 12 })}</li>{/if}
+												</ul>
 											</div>
 										{/if}
 										{#if tc.change}
@@ -1902,6 +1973,13 @@
 						{/each}
 					</div>
 				{/if}
+			{/if}
+
+			{#if selection}
+				<div class="selection-chip" data-selection>
+					<span class="quote">“{selection.length > 90 ? `${selection.slice(0, 90)}…` : selection}”</span>
+					<button type="button" onclick={dropSelection} aria-label={$t('Don’t send the selection')} title={$t('Don’t send the selection')}><X class="h-3 w-3" /></button>
+				</div>
 			{/if}
 
 			<div class="composer" class:disabled={session.thinking || distilling}>
@@ -2705,6 +2783,44 @@
 		background: var(--color-bg-secondary);
 	}
 
+	.plan-title {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		font-weight: 500;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.change-undo.primary {
+		border-color: var(--color-accent);
+		background: var(--color-accent);
+		color: #fff;
+	}
+
+	.plan-items {
+		max-height: 220px;
+		margin: 0;
+		padding: 0.375rem 0.5rem;
+		overflow: auto;
+		list-style: none;
+		font-size: 0.75rem;
+		line-height: 1.6;
+		color: var(--color-text);
+	}
+
+	.plan-items .from {
+		color: var(--color-text-faint);
+	}
+
+	.plan-items .from::after {
+		content: ' /';
+	}
+
+	.plan-items li.from::after {
+		content: '';
+	}
+
 	.change-undone {
 		color: var(--color-text-muted);
 	}
@@ -2734,6 +2850,36 @@
 
 	.change-lines span {
 		display: block;
+	}
+
+	.selection-chip {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		margin: 0 0.75rem 0.375rem;
+		padding: 0.25rem 0.5rem;
+		border-left: 2px solid var(--color-accent);
+		border-radius: var(--radius-sm);
+		background: var(--color-bg-secondary);
+		font-size: 0.75rem;
+		color: var(--color-text-muted);
+	}
+
+	.selection-chip .quote {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.selection-chip button {
+		display: inline-flex;
+		opacity: 0.6;
+	}
+
+	.selection-chip button:hover {
+		opacity: 1;
 	}
 
 	/* What the model was told, and what the conversation used */

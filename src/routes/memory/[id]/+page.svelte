@@ -60,6 +60,9 @@
 	import NoteIcon from '$lib/components/NoteIcon.svelte';
 	import IconPicker from '$lib/components/IconPicker.svelte';
 	import NoteProjects from '$lib/components/NoteProjects.svelte';
+	import NoteTopics from '$lib/components/NoteTopics.svelte';
+	import { relatedByStructure } from '$lib/related';
+	import { extractWikilinks as wikilinkTargets, extractTags, extractPeople } from '$lib/db';
 	import NoteProperties from '$lib/components/NoteProperties.svelte';
 	import LivingNoteBar from '$lib/components/LivingNoteBar.svelte';
 	import { setPendingAnchor, takePendingAnchor, scrollToAnchor, type NoteAnchor } from '$lib/stores/anchor';
@@ -101,6 +104,8 @@
 		Star,
 		Smile,
 		FolderKanban,
+		Hash,
+		GraduationCap,
 		Gavel,
 		ListChecks,
 		AlertTriangle,
@@ -117,7 +122,31 @@
 	let backlinks = $state<ReturnType<typeof findBacklinks>>([]);
 	let unlinkedMentions = $state<ReturnType<typeof findUnlinkedMentions>>([]);
 	let showHistory = $state(false);
-	let relatedNotes = $state<Array<{ memory: MemoryObject; score: number }>>([]);
+	let relatedNotes = $state<Array<{ memory: MemoryObject; score: number; shared?: string[] }>>([]);
+	// Related by what notes share (people, projects, topics, tags, links): there at once, with no model.
+	// Notes that link here are left out: they are listed just above.
+	// #tags and @people are written in the text; read once per version of a note.
+	const facetCache = new WeakMap<MemoryObject, MemoryObject>();
+	function withWrittenRefs(note: MemoryObject): MemoryObject {
+		let known = facetCache.get(note);
+		if (!known) {
+			const body = note.bodyMarkdown ?? '';
+			known = { ...note, tags: [...new Set([...(note.tags ?? []), ...extractTags(body)])], participants: [...new Set([...(note.participants ?? []), ...extractPeople(body)])] };
+			facetCache.set(note, known);
+		}
+		return known;
+	}
+	function relatedBySharing(id: string) {
+		const all = get(memoryObjects).map(withWrittenRefs);
+		const note = all.find((m) => m.id === id);
+		return note ? relatedByStructure(note, all, wikilinkTargets, { limit: 5, exclude: new Set(findBacklinks(id).map((m) => m.id)) }) : [];
+	}
+	// Notes found by meaning come first; the rest keep their place after them.
+	function withSemantic(found: Array<{ memory: MemoryObject; score: number }>, id: string) {
+		const shared = relatedBySharing(id);
+		const hint = new Map(shared.map((r) => [r.memory.id, r.shared]));
+		return [...found.map((r) => ({ ...r, shared: hint.get(r.memory.id) })), ...shared.filter((r) => !found.some((f) => f.memory.id === r.memory.id))].slice(0, 6);
+	}
 	let loadingRelated = $state(false);
 
 	// "Looks like a duplicate of …": a related note that's nearly the same
@@ -154,7 +183,7 @@
 		relatedTimer = setTimeout(() => {
 			findSemanticBacklinks(id, 5)
 				.then((results) => {
-					if (memory?.id === id) relatedNotes = results;
+					if (memory?.id === id) relatedNotes = withSemantic(results, id);
 				})
 				.catch(() => {});
 		}, 6000);
@@ -167,6 +196,7 @@
 	let moreMenuButton: HTMLButtonElement | undefined = $state();
 	let iconPickerAnchor = $state<{ left: number; top: number; bottom: number } | null>(null);
 	let projectPicker = $state<DOMRect | null>(null);
+	let addingTopic = $state(false);
 	let recordKind = $state<RecordKind | null>(null);
 
 	function openIconPicker(e: MouseEvent) {
@@ -622,11 +652,11 @@
 				showConflict = false;
 				backlinks = findBacklinks(id);
 				unlinkedMentions = findUnlinkedMentions(id);
-				relatedNotes = [];
+				relatedNotes = relatedBySharing(id);
 				loadingRelated = true;
 				loadDismissedDuplicates(id);
 				findSemanticBacklinks(id, 5).then((results) => {
-					relatedNotes = results;
+					if (results.length > 0) relatedNotes = withSemantic(results, id);
 					loadingRelated = false;
 				}).catch(() => { loadingRelated = false; });
 				initializedForId = id;
@@ -1246,6 +1276,14 @@
 						<button onclick={(e) => (projectPicker = (e.currentTarget as HTMLElement).getBoundingClientRect())} class="insert-btn" title={$t('Add to a project')}>
 							<FolderKanban class="h-3.5 w-3.5" /> {$t('Project')}
 						</button>
+						<button onclick={() => (addingTopic = true)} class="insert-btn" title={$t('Add a topic')} data-add-topic>
+							<Hash class="h-3.5 w-3.5" /> {$t('Topic')}
+						</button>
+						{#if /<details/i.test(content)}
+							<a href="/study?deck=n:{memory.id}" class="insert-btn no-underline" title={$t('Study the toggles in this note as cards')} data-study-note>
+								<GraduationCap class="h-3.5 w-3.5" /> {$t('Study')}
+							</a>
+						{/if}
 						<button onclick={handleImageUpload} class="insert-btn" title={$t('Insert image')}>
 							<ImagePlus class="h-3.5 w-3.5" /> {$t('Image')}
 						</button>
@@ -1295,6 +1333,12 @@
 						{/if}
 					{:else}
 						<NoteProjects {memory} bind:picker={projectPicker} />
+						<!-- Topics and organisations: found in recordings, or added by hand; on every kind of note -->
+						{#if (memory.topics?.length ?? 0) > 0 || (memory.organizations?.length ?? 0) > 0 || addingTopic}
+							<div class="mb-3 flex flex-wrap items-center gap-1.5">
+								<NoteTopics {memory} bind:adding={addingTopic} editable={!linked} />
+							</div>
+						{/if}
 						<NoteProperties {memory} />
 					{/if}
 				</div>
@@ -1370,7 +1414,7 @@
 					{/if}
 
 					<!-- People + Topics (extracted entities, applies to voice memos AND meetings) -->
-					{#if memory.participants.length > 0 || memory.topics.length > 0}
+					{#if memory.participants.length > 0}
 						<div class="mb-4 flex flex-wrap items-center gap-2 md:mb-6">
 							{#each memory.participants as person}
 								<a
@@ -1378,14 +1422,6 @@
 									class="inline-flex items-center gap-1 rounded-full bg-[var(--color-bg-secondary)] px-3 py-1 text-xs text-[var(--color-text)] hover:bg-[var(--color-hover)]"
 								>
 									<span class="text-[var(--color-text-muted)]">@</span>{person}
-								</a>
-							{/each}
-							{#each memory.topics as topic}
-								<a
-									href="/read/topic/{encodeURIComponent(topic)}"
-									class="inline-flex items-center gap-1 rounded-full bg-[var(--color-bg-secondary)] px-3 py-1 text-xs text-[var(--color-text-muted)] hover:bg-[var(--color-hover)] hover:text-[var(--color-text)]"
-								>
-									{topic}
 								</a>
 							{/each}
 						</div>
@@ -1618,11 +1654,11 @@
 									<span class="count">{relatedNotes.length}</span>
 								</summary>
 								<div class="pb-2">
-									{#each relatedNotes as { memory: related } (related.id)}
-										<a href="/memory/{related.id}" class="link-row">
+									{#each relatedNotes as { memory: related, shared } (related.id)}
+										<a href="/memory/{related.id}" class="link-row" data-related={related.title} title={shared?.length ? $t('In common: {what}', { what: shared.join(', ') }) : undefined}>
 											<Sparkles class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
 											<span class="shrink-0 font-medium text-[var(--color-text)]">{related.title || $t('Untitled')}</span>
-											<span class="min-w-0 flex-1 truncate text-[var(--color-text-faint)]">{notePreview(related, 120)}</span>
+											<span class="min-w-0 flex-1 truncate text-[var(--color-text-faint)]">{shared?.length ? shared.join(' · ') : notePreview(related, 120)}</span>
 										</a>
 									{/each}
 								</div>

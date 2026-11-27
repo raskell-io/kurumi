@@ -11,7 +11,7 @@ import { currentVaultId, folders, giveTogglesIds, memoryObjects, studyCards, stu
 import type { Folder, MemoryObject, StudyCardRecord } from '$lib/db/types';
 import type { Card } from './decks';
 import { DEFAULT_DAILY_GOAL, standing, type Standing, type StudyDay } from './game';
-import { DEFAULT_RETENTION, type Memory } from './scheduler';
+import { DEFAULT_RETENTION, isDue, type Memory } from './scheduler';
 import { DEFAULT_NEW_PER_DAY } from './session';
 import { CHANGED_BELOW, assignToggleIds, likeness, parseToggles, signature, type ToggleCard } from './toggles';
 
@@ -103,6 +103,12 @@ export function indexToggles(notes: MemoryObject[], allFolders: Folder[], record
 export const studyIndex: Readable<StudyIndex> = derived([memoryObjects, folders, studyCards, currentVaultId], ([$notes, $folders, $records, $vaultId]) =>
 	indexToggles($notes, $folders, $records, $vaultId)
 );
+
+/** How many cards are due for review right now (what the sidebar shows beside Study). */
+export const studyDue: Readable<number> = derived(studyIndex, ($index) => {
+	const now = new Date();
+	return $index.cards.filter((c) => c.memory && isDue(c.memory, now)).length;
+});
 
 /** Give ids to toggles that have none (see `giveTogglesIds`). `skip`: notes open in an editor. */
 export function prepareToggles(skip: string[] = []): number {

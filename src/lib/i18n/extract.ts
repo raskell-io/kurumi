@@ -64,7 +64,7 @@ function afterFirstArgument(source: string, open: number): number {
 	return -1;
 }
 
-const CALL = /(?<![\w$.])(\$t|tr|msg)(\.n|\.html)?\(/g;
+const CALL = /(?<![\w$.])(\$t|tr|msg|mark)(\.n|\.html)?\(/g;
 
 /** Add the texts found in one file's source to the catalog. */
 export function collect(source: string, file: string, catalog: Catalog): void {
