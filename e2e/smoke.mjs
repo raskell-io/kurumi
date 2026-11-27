@@ -4758,8 +4758,13 @@ const scenarios = {
 		// Select a passage, open the assistant: it offers what fits a selection, and "this" is the passage
 		// (a triple click selects the paragraph, as a person would)
 		const passage = await page.evaluateHandle(() => [...document.querySelectorAll('main .ProseMirror p')].find((e) => e.textContent.includes('penalty')));
-		await passage.click({ clickCount: 3 });
-		await page.waitForFunction(() => getSelection().toString().includes('penalty'));
+		// Tried again if the note was still settling under the first click
+		const selected = () => page.evaluate(() => getSelection().toString().includes('penalty'));
+		for (let tries = 0; tries < 10 && !(await selected()); tries++) {
+			await passage.click({ clickCount: 3 });
+			await settled(selected, (yes) => yes, 1500);
+		}
+		assert.equal(await selected(), true, 'the passage is selected');
 		await press(page, MOD, '`');
 		await page.waitForSelector('[data-selection]');
 		assert.match(await page.$eval('[data-selection]', (e) => e.textContent), /The penalty shrinks the weights towards zero\./);
@@ -5596,7 +5601,8 @@ try {
 			failed++;
 			console.log(`  ✗ ${name}\n      ${err.message.split('\n').join('\n      ')}`);
 			const server = serverLines.slice(serverMark);
-			console.log(`      started ${started}, failed ${new Date().toISOString().slice(11, 23)}`);
+			const at = /smoke\.mjs:(\d+)/.exec(err.stack ?? '')?.[1];
+			console.log(`      started ${started}, failed ${new Date().toISOString().slice(11, 23)}${at ? `, at line ${at}` : ''}`);
 			if (pageEvents.length) console.log(`      page events:\n        ${pageEvents.join('\n        ')}`);
 			if (server.length) console.log(`      dev server meanwhile:\n        ${server.slice(-30).join('\n        ')}`);
 		} finally {
