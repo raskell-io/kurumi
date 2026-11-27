@@ -9,6 +9,10 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
+Node 22.18 or newer (`engines` in `package.json`; the pipelines install
+with 22). A unit test checks that no dependency needs a newer Node than
+that, which a newer Node on your machine would hide.
+
 `npm run build` makes a static site in `build/`; `npm run preview`
 serves it. The service worker (offline app, share target) only exists
 in built versions, not in `npm run dev`.

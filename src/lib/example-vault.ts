@@ -95,6 +95,28 @@ export function createExampleVault(): string {
 		);
 		setMemoryInProject(interviews.id, falcon.name, true);
 
+		// Toggles are cards: Study has something to ask from the first visit
+		const card = (question: string, ...answer: string[]) => ['<details>', `<summary>${question}</summary>`, '', ...answer, '', '</details>', ''];
+		addMemoryObject(
+			'Launch review prep',
+			[
+				'What to have at hand in the launch review. Every toggle here is a card: **Study** in the sidebar asks you about them.',
+				'',
+				'## Numbers',
+				'',
+				...card('How long does onboarding take today, on average?', '**23 minutes.** The goal is under five.'),
+				...card('How many fields does the signup form drop to?', 'Three, down from 12.'),
+				...card('What share of signups is left after 9 extra fields that each lose 4%?', '$0.96^9 \\approx 0.69$, so almost a third is lost.'),
+				'## Customers',
+				'',
+				...card('What did four of five customers say in the interviews?', '"I didn\'t know what to do after signing up." See [[Customer interviews]].'),
+				...card('From what team size is single sign-on a must?', 'Over 50 seats.'),
+				...card('What helped people more than the tour video?', 'Sample data in the setup.'),
+				'#falcon'
+			].join('\n'),
+			projects.id
+		);
+
 		// Recurring meeting with a running agenda, and its last meeting note
 		const weekly = addMeetingSeries({ name: 'Falcon weekly', people: ['Ana Ruiz', 'Sam Okafor'], cadence: 'weekly', projectId: falcon.id });
 		addAgendaItem(weekly.id, 'SSO vendor shortlist');
@@ -155,6 +177,7 @@ export function createExampleVault(): string {
 				'- **@Ana Ruiz**: click the name for her page: what you\'re waiting for from her, questions, shared meetings.',
 				'- **Links**: [[Falcon launch brief]] links to [[Customer interviews]]; each shows its backlinks at the bottom.',
 				'- **Ask Kurumi** (home page): ask "what did we decide about signup?"',
+				'- **Study** in the sidebar: the toggles in [[Launch review prep]] are cards. Press *Study* and answer a few.',
 				'',
 				'## Try',
 				'',

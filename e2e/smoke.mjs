@@ -2420,7 +2420,7 @@ const scenarios = {
 			let qs; db.questions.subscribe((x) => (qs = x))();
 			return { vault: v.find((x) => x.id === cur).name, notes: ms.length, todos: ai.length, waiting: ai.filter((a) => a.assignee).length, projects: ps.map((p) => p.name), series: ss.map((s) => s.name), decisions: ds.length, questions: qs.length };
 		`);
-		assert.deepEqual(counts, { vault: 'Example', notes: 4, todos: 5, waiting: 2, projects: ['Falcon launch'], series: ['Falcon weekly'], decisions: 2, questions: 2 });
+		assert.deepEqual(counts, { vault: 'Example', notes: 5, todos: 5, waiting: 2, projects: ['Falcon launch'], series: ['Falcon weekly'], decisions: 2, questions: 2 });
 		// The project page pulls it together
 		await page.goto(`${BASE}/projects`, { waitUntil: 'load' });
 		await page.waitForFunction(() => [...document.querySelectorAll('main a')].some((a) => a.textContent.includes('Falcon launch')), { timeout: 10_000 });
@@ -4754,17 +4754,15 @@ const scenarios = {
 		await page.waitForSelector('[data-related="Kickoff"]');
 		assert.deepEqual(await page.$$eval('[data-related]', (els) => els.map((e) => e.dataset.related)), ['Kickoff']);
 		assert.match(await page.$eval('[data-related="Kickoff"]', (e) => e.textContent), /@ana lopez · #falcon/);
+		// Sharing a lot is not being a copy: only notes alike in meaning are offered as duplicates
+		assert.equal(await page.$('.duplicate-hint'), null);
 
 		// Select a passage, open the assistant: it offers what fits a selection, and "this" is the passage
 		// (a triple click selects the paragraph, as a person would)
 		const passage = await page.evaluateHandle(() => [...document.querySelectorAll('main .ProseMirror p')].find((e) => e.textContent.includes('penalty')));
-		// Tried again if the note was still settling under the first click
-		const selected = () => page.evaluate(() => getSelection().toString().includes('penalty'));
-		for (let tries = 0; tries < 10 && !(await selected()); tries++) {
-			await passage.click({ clickCount: 3 });
-			await settled(selected, (yes) => yes, 1500);
-		}
-		assert.equal(await selected(), true, 'the passage is selected');
+		// On its first words: the middle of the line is past the end of the text where the font runs narrow
+		await passage.click({ clickCount: 3, offset: { x: 30, y: 10 } });
+		await page.waitForFunction(() => getSelection().toString().includes('penalty'));
 		await press(page, MOD, '`');
 		await page.waitForSelector('[data-selection]');
 		assert.match(await page.$eval('[data-selection]', (e) => e.textContent), /The penalty shrinks the weights towards zero\./);

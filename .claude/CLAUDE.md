@@ -625,8 +625,8 @@ OpenAI to MMS when the API key is missing.
   Kurumi databases with typed properties, values matched to pages by title
 - Example vault (`src/lib/example-vault.ts`): welcome screen "explore an
   example" or ⌘K "Explore example vault"; a separate vault named
-  `Example` with a project, meeting series, to-dos, decisions, questions
-  and people, dated relative to today
+  `Example` with a project, meeting series, to-dos, decisions, questions,
+  people and a note of toggles for Study, dated relative to today
 - Single-memory download from memory detail page
 - All-vaults ZIP export (one top-level folder per vault, named by
   `vaultDirNames` in `markdown-export.ts`, shared with the folder mirror)
@@ -937,6 +937,10 @@ the note shot to `static/about/` for Settings → About (`AboutKurumi.svelte`,
 a landing page: keep it to the pitch, the feature tour lives in docs/). Images are
 embedded with `<picture>` (light + dark). `static/llms.txt` links the
 main guides.
+
+Node: `engines` in package.json is the oldest Node supported and what the
+pipelines install (`engine-strict`); `engines.test.ts` fails when a locked
+dependency needs a newer one, whatever Node runs the test.
 
 CI (`.github/workflows/ci.yml`) runs svelte-check, unit tests and the
 build, plus a `browser` job with both browser suites: Chrome with

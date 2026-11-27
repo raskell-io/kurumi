@@ -25,8 +25,10 @@
 		"@sveltejs/kit": "^2.49.1",
 		"@sveltejs/vite-plugin-svelte": "^6.2.1",
 		"@tailwindcss/vite": "^4.1.18",
+		"@types/semver": "^7.8.0",
 		"@vite-pwa/sveltekit": "^1.1.0",
 		"puppeteer": "^24.34.0",
+		"semver": "^7.8.6",
 		"svelte": "^5.45.6",
 		"svelte-check": "^4.3.4",
 		"tailwindcss": "^4.1.18",
@@ -78,5 +80,8 @@
 		"uuid": "^13.0.0",
 		"vite-plugin-top-level-await": "^1.6.0",
 		"vite-plugin-wasm": "^3.5.0"
+	},
+	"engines": {
+		"node": ">=22.18"
 	}
 }

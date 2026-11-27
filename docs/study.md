@@ -4,6 +4,15 @@ Kurumi turns the toggles in your notes into cards and asks you about them
 at the moment you are about to forget. There is nothing to set up, no deck
 to build, and no AI involved: it is arithmetic on your device.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/study-dark.webp">
+  <img src="images/study.webp" alt="The Study page: streak, today's goal and level, a Study button, and the cards sorted by folder, note and heading with what is new and how much is remembered">
+</picture>
+
+To try it before writing a card of your own, open the
+[example vault](getting-started.md#look-around-first): its note *Launch
+review prep* has six.
+
 ## A toggle is a card
 
 In a note, type `/toggle`. The title is the **question**; whatever you put
@@ -38,6 +47,11 @@ folder, note or section. Move a note to another folder and its cards move
 with it.
 
 ## Studying
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/study-card-dark.webp">
+  <img src="images/study-card.webp" alt="A card with its answer shown, a formula in it, and the four buttons Again, Hard, Good and Easy with the time until each asks again">
+</picture>
 
 1. The question appears. Say the answer to yourself (or type it, if you
    turned that on in the options).

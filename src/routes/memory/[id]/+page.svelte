@@ -122,7 +122,9 @@
 	let backlinks = $state<ReturnType<typeof findBacklinks>>([]);
 	let unlinkedMentions = $state<ReturnType<typeof findUnlinkedMentions>>([]);
 	let showHistory = $state(false);
-	let relatedNotes = $state<Array<{ memory: MemoryObject; score: number; shared?: string[] }>>([]);
+	// `alike`: how close in meaning (0 to 1), only for notes the embeddings found. `score` of the others is a
+	// count of what they share, on no fixed scale.
+	let relatedNotes = $state<Array<{ memory: MemoryObject; score: number; shared?: string[]; alike?: number }>>([]);
 	// Related by what notes share (people, projects, topics, tags, links): there at once, with no model.
 	// Notes that link here are left out: they are listed just above.
 	// #tags and @people are written in the text; read once per version of a note.
@@ -145,7 +147,7 @@
 	function withSemantic(found: Array<{ memory: MemoryObject; score: number }>, id: string) {
 		const shared = relatedBySharing(id);
 		const hint = new Map(shared.map((r) => [r.memory.id, r.shared]));
-		return [...found.map((r) => ({ ...r, shared: hint.get(r.memory.id) })), ...shared.filter((r) => !found.some((f) => f.memory.id === r.memory.id))].slice(0, 6);
+		return [...found.map((r) => ({ ...r, alike: r.score, shared: hint.get(r.memory.id) })), ...shared.filter((r) => !found.some((f) => f.memory.id === r.memory.id))].slice(0, 6);
 	}
 	let loadingRelated = $state(false);
 
@@ -173,7 +175,7 @@
 	}
 	let possibleDuplicate = $derived(
 		linkSuggestionsEnabled() && content.trim().length >= 80
-			? (relatedNotes.find((r) => r.score >= DUPLICATE_SIMILARITY && !r.memory.deletedAt && !dismissedDuplicates.includes(r.memory.id)) ?? null)
+			? (relatedNotes.find((r) => (r.alike ?? 0) >= DUPLICATE_SIMILARITY && !r.memory.deletedAt && !dismissedDuplicates.includes(r.memory.id)) ?? null)
 			: null
 	);
 	// Re-check while writing, once the embedding model is loaded (never starts a download).
@@ -1544,7 +1546,7 @@
 						<span class="min-w-0 flex-1">
 							{$t('This looks a lot like')}
 							<a href="/memory/{other.id}" class="font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">“{other.title || $t('Untitled')}”</a>
-							<span class="text-[var(--color-text-faint)]">{$t('({percent}% similar)', { percent: Math.round(possibleDuplicate.score * 100) })}</span>
+							<span class="text-[var(--color-text-faint)]">{$t('({percent}% similar)', { percent: Math.round((possibleDuplicate.alike ?? 0) * 100) })}</span>
 						</span>
 						<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => openInSplit(other.id)}>{$t('Compare')}</button>
 						<button

@@ -290,9 +290,28 @@ async function docsSet(page) {
 	await clickText(page, 'main button', 'Dates');
 	await shot(page, 'references-dates');
 
+	// Study: a card with its answer shown, then the decks after a few answers
+	await go(page, '/study');
+	await page.waitForSelector('[data-testid="study-start"]:not([disabled])', { timeout: 10_000 });
+	await page.click('[data-testid="study-start"]');
+	for (let i = 0; i < 3; i++) {
+		await page.waitForSelector('[data-testid="study-front"]');
+		await sleep(300);
+		await page.keyboard.press('Space');
+		await page.waitForSelector('[data-testid="study-back"]');
+		if (i === 2) await shot(page, 'study-card');
+		await page.keyboard.press('3');
+		await sleep(300);
+	}
+	await go(page, '/');
+	await go(page, '/study');
+	await page.waitForSelector('[data-deck="Launch review prep"]');
+	await page.click('[data-deck="Launch review prep"] button.name');
+	await shot(page, 'study');
+
 	await go(page, '/graph');
 	await sleep(2500);
-	// Four notes fill the screen at the default zoom.
+	// The notes fill the screen at the default zoom.
 	for (let i = 0; i < 3; i++) {
 		await page.click('button[aria-label="Zoom out"]').catch(() => {});
 		await sleep(300);

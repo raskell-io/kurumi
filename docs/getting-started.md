@@ -33,7 +33,8 @@ What each platform supports is in [Offline & storage](offline.md#what-each-platf
 On the welcome screen choose **explore an example**, or press `Cmd/Ctrl+K`
 and run *Explore example vault*. Kurumi creates a separate vault called
 `Example` with a project, a recurring meeting, to-dos, decisions, open
-questions and people, all dated relative to today. Your own notes stay in
+questions, people and a note of [Study](study.md) cards, all dated
+relative to today. Your own notes stay in
 their vault; switch between vaults in the sidebar, and delete `Example`
 when you're done.
 
