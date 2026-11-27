@@ -4758,10 +4758,13 @@ const scenarios = {
 		assert.equal(await page.$('.duplicate-hint'), null);
 
 		// Select a passage, open the assistant: it offers what fits a selection, and "this" is the passage
-		// (a triple click selects the paragraph, as a person would)
-		const passage = await page.evaluateHandle(() => [...document.querySelectorAll('main .ProseMirror p')].find((e) => e.textContent.includes('penalty')));
-		// On its first words: the middle of the line is past the end of the text where the font runs narrow
-		await passage.click({ clickCount: 3, offset: { x: 30, y: 10 } });
+		// (by keyboard, from the end of the sentence back to its start: a triple click selects nothing in the
+		// pipeline's Chrome on Linux)
+		const sentence = 'The penalty shrinks the weights towards zero.';
+		await caretAfter(page, sentence);
+		await page.keyboard.down('Shift');
+		for (let i = 0; i < sentence.length; i++) await page.keyboard.press('ArrowLeft');
+		await page.keyboard.up('Shift');
 		await page.waitForFunction(() => getSelection().toString().includes('penalty'));
 		await press(page, MOD, '`');
 		await page.waitForSelector('[data-selection]');
