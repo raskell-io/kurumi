@@ -7,6 +7,26 @@
 		getAllDatesWithEvents,
 		getMemoryObjectsByTag,
 		getMemoryObjectsByLink,
+		getAllExtractedTopics,
+		getAllExtractedProjects,
+		getMemoryObjectsByTopic,
+		getMemoryObjectsByProject,
+		renameTag,
+		mergeTags,
+		restoreFromTagRenameSnapshot,
+		renameTopic,
+		mergeTopics,
+		renameProject,
+		mergeProjects,
+		restoreFromStringArrayRenameSnapshot,
+		mergePeople,
+		restoreFromPeopleMergeSnapshot,
+		addPerson,
+		deletePerson,
+		addEvent,
+		deleteEvent,
+		todayIso,
+		currentVaultCaps,
 		people as peopleStore,
 		events as eventsStore,
 		actionItems,
@@ -18,11 +38,13 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { t, msg } from '$lib/i18n';
-	import { Tag, User, Calendar, Link, ChevronRight, ExternalLink, Globe } from 'lucide-svelte';
+	import { Tag, User, Calendar, Link, ChevronRight, ExternalLink, Globe, Hash, FolderKanban, Pencil, GitMerge, Plus, Check, X } from 'lucide-svelte';
+	import { pushUndo } from '$lib/stores/undo';
+	import { autofocus } from '$lib/actions/autofocus';
 	import AgendaView from '$lib/components/AgendaView.svelte';
 	import ExportMenu from '$lib/components/ExportMenu.svelte';
 
-	type TabType = 'tags' | 'people' | 'dates' | 'links';
+	type TabType = 'tags' | 'people' | 'topics' | 'projects' | 'dates' | 'links';
 
 	// Get initial values from URL params
 	let initialTab = ($page.url.searchParams.get('tab') as TabType) || 'tags';
@@ -31,6 +53,8 @@
 	const tabs: { id: TabType; label: string; icon: typeof Tag }[] = [
 		{ id: 'tags', label: msg('Tags'), icon: Tag },
 		{ id: 'people', label: msg('People'), icon: User },
+		{ id: 'topics', label: msg('Topics'), icon: Hash },
+		{ id: 'projects', label: msg('Projects'), icon: FolderKanban },
 		{ id: 'dates', label: msg('Dates'), icon: Calendar },
 		{ id: 'links', label: msg('Links'), icon: Link }
 	];
@@ -56,7 +80,19 @@
 	});
 
 	// Get all data with metadata - depends on store subscriptions for reactivity
-	let allTags = $derived(getAllTags());
+	let allTags = $derived.by(() => {
+		void $memoryObjects;
+		return getAllTags();
+	});
+	// Topics and projects named on notes (typed as chips, or found when a recording was processed)
+	let allTopics = $derived.by(() => {
+		void $memoryObjects;
+		return getAllExtractedTopics();
+	});
+	let allProjects = $derived.by(() => {
+		void $memoryObjects;
+		return getAllExtractedProjects();
+	});
 	let allPeople = $derived.by(() => {
 		void peopleData; // Dependency trigger
 		return getAllPeopleWithMetadata();
@@ -108,6 +144,10 @@
 		switch (activeTab) {
 			case 'tags':
 				return getMemoryObjectsByTag(expandedItem);
+			case 'topics':
+				return getMemoryObjectsByTopic(expandedItem);
+			case 'projects':
+				return getMemoryObjectsByProject(expandedItem);
 			case 'links':
 				return getMemoryObjectsByLink(expandedItem);
 			default:
@@ -121,6 +161,10 @@
 				return allTags.length;
 			case 'people':
 				return allPeople.length;
+			case 'topics':
+				return allTopics.length;
+			case 'projects':
+				return allProjects.length;
 			case 'dates':
 				return allDates.length;
 			case 'links':
@@ -141,6 +185,100 @@
 		goto(`/memory/${memoryId}`);
 	}
 
+	// ------------------------------------------------------------ tidying up, in place
+	//
+	// Rename one, or merge it into another: every note that uses it follows, and
+	// one Undo (⌘Z) takes it back. Not in a read-only vault.
+
+	type Named = 'tags' | 'topics' | 'projects';
+	let canCurate = $derived($currentVaultCaps.records && $currentVaultCaps.editNotes);
+	let edit = $state<{ kind: Named | 'people'; name: string; mode: 'rename' | 'merge'; value: string } | null>(null);
+
+	const sigil = (kind: Named | 'people') => (kind === 'tags' ? '#' : kind === 'people' ? '@' : '');
+	const namesOf = (kind: Named | 'people'): string[] =>
+		kind === 'tags' ? allTags.map((x) => x.tag) : kind === 'topics' ? allTopics.map((x) => x.name) : kind === 'projects' ? allProjects.map((x) => x.name) : allPeople.map((x) => x.name);
+
+	function startEdit(kind: Named | 'people', name: string, mode: 'rename' | 'merge') {
+		edit = edit?.kind === kind && edit.name === name && edit.mode === mode ? null : { kind, name, mode, value: mode === 'rename' ? name : '' };
+	}
+
+	/** What a merge could go into: the others of its kind, those matching what was typed first. */
+	let mergeTargets = $derived.by(() => {
+		if (!edit || edit.mode !== 'merge') return [];
+		const typed = edit.value.trim().toLowerCase();
+		const current = edit;
+		return namesOf(current.kind)
+			.filter((name) => name.toLowerCase() !== current.name.toLowerCase() && (!typed || name.toLowerCase().includes(typed)))
+			.slice(0, 8);
+	});
+
+	function renameOrMerge(kind: Named, from: string, to: string, merged: boolean) {
+		const label = merged ? $t('Merged {source} → {target}', { source: sigil(kind) + from, target: sigil(kind) + to }) : $t('Renamed {from} → {to}', { from: sigil(kind) + from, to: sigil(kind) + to });
+		if (kind === 'tags') {
+			const snapshot = merged ? mergeTags(from, to) : renameTag(from, to);
+			if (snapshot) pushUndo({ label, undo: () => restoreFromTagRenameSnapshot(snapshot) });
+		} else {
+			const snapshot = kind === 'topics' ? (merged ? mergeTopics(from, to) : renameTopic(from, to)) : merged ? mergeProjects(from, to) : renameProject(from, to);
+			if (snapshot) pushUndo({ label, undo: () => restoreFromStringArrayRenameSnapshot(snapshot) });
+		}
+		if (expandedItem === from) expandedItem = to;
+	}
+
+	function saveRename() {
+		if (!edit || edit.mode !== 'rename' || edit.kind === 'people') return;
+		const { kind, name } = edit;
+		// A tag is one word: what can't be in one is dropped, as when typing it in a note.
+		const to = kind === 'tags' ? edit.value.trim().replace(/^#/, '').toLowerCase().replace(/[^\p{L}\p{N}_/-]/gu, '') : edit.value.trim();
+		edit = null;
+		if (!to || to === name) return;
+		// Renaming onto one that exists is a merge, and says so.
+		const exists = namesOf(kind).some((n) => n.toLowerCase() === to.toLowerCase());
+		renameOrMerge(kind, name, to, exists);
+	}
+
+	function mergeInto(target: string) {
+		if (!edit || edit.mode !== 'merge') return;
+		const { kind, name } = edit;
+		edit = null;
+		if (kind !== 'people') return renameOrMerge(kind, name, target, true);
+		// People merge as contacts: one mentioned but never saved becomes one first.
+		const person = (n: string) => allPeople.find((p) => p.name === n)?.person ?? addPerson(n);
+		const snapshot = mergePeople(person(name).id, person(target).id);
+		if (snapshot) pushUndo({ label: $t('Merged {source} → {target}', { source: `@${name}`, target: `@${target}` }), undo: () => restoreFromPeopleMergeSnapshot(snapshot) });
+	}
+
+	function editKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape') {
+			e.stopPropagation();
+			edit = null;
+		} else if (e.key === 'Enter') {
+			e.preventDefault();
+			if (edit?.mode === 'rename') saveRename();
+			else if (mergeTargets.length > 0) mergeInto(mergeTargets[0]);
+		}
+	}
+
+	// Adding what no note mentions yet: a person, an event.
+	let adding = $state<'person' | 'event' | null>(null);
+	let newName = $state('');
+	let newDate = $state(todayIso());
+
+	function addNew() {
+		const name = newName.trim().replace(/^@/, '');
+		if (!name) return;
+		if (adding === 'person') {
+			if (!allPeople.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+				const person = addPerson(name);
+				pushUndo({ label: $t('Added {name}', { name: `@${name}` }), undo: () => deletePerson(person.id) });
+			}
+		} else if (adding === 'event' && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+			const event = addEvent(newDate, { title: name });
+			pushUndo({ label: $t('Added {name}', { name }), undo: () => deleteEvent(event.id) });
+		}
+		newName = '';
+		adding = null;
+	}
+
 </script>
 
 <svelte:head>
@@ -151,7 +289,7 @@
 	<header class="k-page-header">
 		<div class="min-w-0">
 			<h1 class="k-page-title">{$t('References')}</h1>
-			<p class="k-page-subtitle">{$t('Browse tags, people, dates, and links across your notes')}</p>
+			<p class="k-page-subtitle">{$t('What your notes refer to: browse it, and rename or merge it in place')}</p>
 		</div>
 	</header>
 
@@ -172,9 +310,17 @@
 				<a href="/tags" class="k-btn k-btn-ghost k-btn-sm">{$t('Manage')}</a>
 				<ExportMenu type="tags" tags={allTags} />
 			{:else if activeTab === 'people'}
+				{#if canCurate}
+					<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => ((adding = adding === 'person' ? null : 'person'), (newName = ''))} aria-expanded={adding === 'person'} data-add="person"><Plus class="h-3.5 w-3.5" />{$t('Add person')}</button>
+				{/if}
 				<a href="/people" class="k-btn k-btn-ghost k-btn-sm">{$t('Manage')}</a>
 				<ExportMenu type="people" people={allPeople} />
+			{:else if activeTab === 'topics' || activeTab === 'projects'}
+				<a href="/topics" class="k-btn k-btn-ghost k-btn-sm">{$t('Manage')}</a>
 			{:else if activeTab === 'dates'}
+				{#if canCurate}
+					<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => ((adding = adding === 'event' ? null : 'event'), (newName = ''))} aria-expanded={adding === 'event'} data-add="event"><Plus class="h-3.5 w-3.5" />{$t('Add event')}</button>
+				{/if}
 				<ExportMenu type="dates" dates={noteDates} />
 			{:else if activeTab === 'links'}
 				<ExportMenu type="links" links={allLinks} />
@@ -183,24 +329,77 @@
 	</div>
 
 	<div class="content">
-		<!-- Tags Tab -->
-		{#if activeTab === 'tags'}
-			{#if allTags.length === 0}
+		{#if adding && ((adding === 'person' && activeTab === 'people') || (adding === 'event' && activeTab === 'dates'))}
+			<form class="add-form" onsubmit={(e) => { e.preventDefault(); addNew(); }}>
+				{#if adding === 'event'}
+					<input type="date" class="k-input date" bind:value={newDate} aria-label={$t('Date')} />
+				{/if}
+				<input
+					class="k-input"
+					bind:value={newName}
+					use:autofocus
+					placeholder={adding === 'person' ? $t('Full name') : $t('What is happening')}
+					aria-label={adding === 'person' ? $t('Full name') : $t('What is happening')}
+					onkeydown={(e) => e.key === 'Escape' && (adding = null)}
+				/>
+				<button type="submit" class="k-btn k-btn-primary k-btn-sm" disabled={!newName.trim()}>{$t('Add')}</button>
+				<button type="button" class="k-btn k-btn-ghost k-btn-sm" onclick={() => (adding = null)}>{$t('Cancel')}</button>
+			</form>
+		{/if}
+
+		<!-- Tags, topics and projects: names on notes, tidied the same way -->
+		{#if activeTab === 'tags' || activeTab === 'topics' || activeTab === 'projects'}
+			{@const kind = activeTab}
+			{@const items = kind === 'tags' ? allTags.map((x) => ({ name: x.tag, count: x.count })) : kind === 'topics' ? allTopics : allProjects}
+			{#if items.length === 0}
 				<div class="k-empty">
-					<Tag />
-					<p class="k-empty-title">{$t('No tags yet')}</p>
-					<p>{$t('Use #tag in your notes to create tags.')}</p>
+					{#if kind === 'tags'}
+						<Tag />
+						<p class="k-empty-title">{$t('No tags yet')}</p>
+						<p>{$t('Use #tag in your notes to create tags.')}</p>
+					{:else if kind === 'topics'}
+						<Hash />
+						<p class="k-empty-title">{$t('No topics yet')}</p>
+						<p>{$t('Topics are found when a recording or meeting is processed.')}</p>
+					{:else}
+						<FolderKanban />
+						<p class="k-empty-title">{$t('No projects yet')}</p>
+						<p>{$t('Add a project to a note with the chips under its title.')}</p>
+					{/if}
 				</div>
 			{:else}
 				<ul class="items-list">
-					{#each allTags as tag (tag.tag)}
-						{@const isOpen = expandedItem === tag.tag}
-						<li>
-							<button class="k-row item-header" class:open={isOpen} onclick={() => toggleExpand(tag.tag)} aria-expanded={isOpen}>
-								<ChevronRight class="chevron h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)] {isOpen ? 'expanded' : ''}" />
-								<span class="item-name"><span class="tag-hash">#</span>{tag.tag}</span>
-								<span class="item-count">{$t.n(tag.count, '{n} note', '{n} notes')}</span>
-							</button>
+					{#each items as item (item.name)}
+						{@const isOpen = expandedItem === item.name}
+						{@const editing = edit?.kind === kind && edit.name === item.name ? edit : null}
+						<li data-ref={item.name}>
+							<div class="k-row ref-row" class:open={isOpen}>
+								{#if editing?.mode === 'rename'}
+									<span class="rename">
+										{#if kind === 'tags'}<span class="tag-hash">#</span>{/if}
+										<input class="k-input" bind:value={editing.value} use:autofocus={{ select: true }} onkeydown={editKeydown} aria-label={$t('New name')} />
+										<button class="k-icon-btn" onclick={saveRename} aria-label={$t('Save')} title={$t('Save')}><Check class="h-3.5 w-3.5" /></button>
+										<button class="k-icon-btn" onclick={() => (edit = null)} aria-label={$t('Cancel')} title={$t('Cancel')}><X class="h-3.5 w-3.5" /></button>
+									</span>
+								{:else}
+									<button class="ref-toggle" onclick={() => toggleExpand(item.name)} aria-expanded={isOpen}>
+										<ChevronRight class="chevron h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)] {isOpen ? 'expanded' : ''}" />
+										<span class="item-name">{#if kind === 'tags'}<span class="tag-hash">#</span>{/if}{item.name}</span>
+										<span class="item-count">{$t.n(item.count, '{n} note', '{n} notes')}</span>
+									</button>
+									{#if canCurate}
+										<span class="row-actions">
+											<button class="k-icon-btn" onclick={() => startEdit(kind, item.name, 'rename')} aria-label={$t('Rename')} title={$t('Rename')} data-action="rename"><Pencil class="h-3.5 w-3.5" /></button>
+											{#if items.length > 1}
+												<button class="k-icon-btn" onclick={() => startEdit(kind, item.name, 'merge')} aria-pressed={editing?.mode === 'merge'} aria-label={$t('Merge into another')} title={$t('Merge into another')} data-action="merge"><GitMerge class="h-3.5 w-3.5" /></button>
+											{/if}
+										</span>
+									{/if}
+								{/if}
+							</div>
+							{#if editing?.mode === 'merge'}
+								{@render mergePicker(sigil(kind))}
+							{/if}
 							{#if isOpen}
 								<ul class="notes-list">
 									{#each expandedMemories as memory (memory.id)}
@@ -229,13 +428,24 @@
 			{:else}
 				<ul class="items-list">
 					{#each allPeople as person (person.name)}
-						<li>
-							<a class="k-row item-header" href="/people/{encodeURIComponent(person.name)}">
-								<User class="h-4 w-4 shrink-0 text-[var(--color-ref-person)]" />
-								<span class="item-name">@{person.name}</span>
-								<span class="quick-info">{person.person?.company ?? person.person?.email ?? ''}</span>
-								<span class="item-count">{$t.n(person.count, '{n} note', '{n} notes')}</span>
-							</a>
+						{@const merging = edit?.kind === 'people' && edit.name === person.name}
+						<li data-ref={person.name}>
+							<div class="k-row ref-row">
+								<a class="ref-toggle" href="/people/{encodeURIComponent(person.name)}">
+									<User class="h-4 w-4 shrink-0 text-[var(--color-ref-person)]" />
+									<span class="item-name">@{person.name}</span>
+									<span class="quick-info">{person.person?.company ?? person.person?.email ?? ''}</span>
+									<span class="item-count">{$t.n(person.count, '{n} note', '{n} notes')}</span>
+								</a>
+								{#if canCurate && allPeople.length > 1}
+									<span class="row-actions">
+										<button class="k-icon-btn" onclick={() => startEdit('people', person.name, 'merge')} aria-pressed={merging} aria-label={$t('Merge into another')} title={$t('Merge into another')} data-action="merge"><GitMerge class="h-3.5 w-3.5" /></button>
+									</span>
+								{/if}
+							</div>
+							{#if merging}
+								{@render mergePicker('@')}
+							{/if}
 						</li>
 					{/each}
 				</ul>
@@ -311,6 +521,25 @@
 	</div>
 </div>
 
+{#snippet mergePicker(mark: string)}
+	{#if edit}
+		<div class="merge">
+			<label>
+				<span>{$t('Merge {name} into', { name: mark + edit.name })}</span>
+				<input class="k-input" bind:value={edit.value} use:autofocus onkeydown={editKeydown} placeholder={$t('Type to find')} aria-label={$t('Merge into')} />
+			</label>
+			<div class="merge-targets">
+				{#each mergeTargets as target (target)}
+					<button class="k-chip" onclick={() => mergeInto(target)} data-merge-target={target}>{mark}{target}</button>
+				{:else}
+					<span class="none">{$t('Nothing matches.')}</span>
+				{/each}
+			</div>
+			<p>{$t('Every note that uses it follows. Undo takes it back.')}</p>
+		</div>
+	{/if}
+{/snippet}
+
 <style>
 	.toolbar {
 		display: flex;
@@ -373,6 +602,117 @@
 		text-align: left;
 	}
 
+	/* A row with its actions beside it: the name opens it, the buttons tidy it */
+	.ref-row {
+		gap: 0.25rem;
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+
+	.ref-toggle {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
+		min-height: 2rem;
+		color: inherit;
+		text-align: left;
+		text-decoration: none;
+	}
+
+	.row-actions {
+		display: flex;
+		flex-shrink: 0;
+		opacity: 0;
+	}
+
+	.ref-row:hover .row-actions,
+	.ref-row:focus-within .row-actions,
+	.row-actions:has([aria-pressed='true']) {
+		opacity: 1;
+	}
+
+	@media (hover: none) {
+		.row-actions {
+			opacity: 1;
+		}
+	}
+
+	.rename {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.125rem 0 0.125rem 1.375rem;
+	}
+
+	.rename .k-input,
+	.merge .k-input,
+	.add-form .k-input {
+		height: 1.875rem;
+		font-size: 0.875rem;
+	}
+
+	.rename .k-input {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.merge {
+		display: grid;
+		gap: 0.375rem;
+		margin: 0.125rem 0 0.5rem 1.375rem;
+		padding: 0.5rem 0.625rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		font-size: 0.8125rem;
+		color: var(--color-text-muted);
+	}
+
+	.merge label {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		color: var(--color-text);
+	}
+
+	.merge label .k-input {
+		flex: 1;
+		min-width: 8rem;
+	}
+
+	.merge-targets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+	}
+
+	.merge p {
+		margin: 0;
+		font-size: 0.75rem;
+	}
+
+	.add-form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.375rem;
+		margin-bottom: 0.75rem;
+	}
+
+	.add-form .k-input {
+		flex: 1;
+		min-width: 10rem;
+	}
+
+	.add-form .k-input.date {
+		flex: 0 0 auto;
+		min-width: 0;
+	}
+
+	.ref-row.open,
 	.item-header.open,
 	.link-row.open {
 		background: var(--color-hover);

@@ -4604,6 +4604,203 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'references: rename and merge in place, topics and projects, add a person and an event'(browser) {
+		const { page, errors } = await freshPage(browser);
+		const ids = await db(page, `
+			const a = db.addMemoryObject('Kickoff', 'Met @Ana Lopez and @Anna Lopez about #falcon and #Falcon-project.');
+			const b = db.addMemoryObject('Budget', 'Numbers for #falcon-project, ask @Ana Lopez. #finance');
+			db.updateMemoryObject(a.id, { topics: ['Hiring', 'Recruiting'], projects: ['Falcon'] });
+			db.updateMemoryObject(b.id, { topics: ['Recruiting'], projects: ['Project Falcon'] });
+			return [a.id, b.id];
+		`);
+		const bodies = () => db(page, `return arg.map((id) => db.getMemoryObject(id)).map((m) => ({ body: m.bodyMarkdown, topics: m.topics, projects: m.projects }));`, ids);
+		const rows = () => page.$$eval('[data-ref]', (els) => els.map((e) => `${e.dataset.ref}:${e.querySelector('.item-count').textContent.trim()}`));
+		// Fields take the focus a frame after they appear
+		const focused = (selector) => page.waitForFunction((sel) => document.activeElement?.matches(sel), {}, selector);
+		const act = async (name, action) => {
+			await page.hover(`[data-ref="${name}"] .ref-row`);
+			await page.click(`[data-ref="${name}"] [data-action="${action}"]`);
+		};
+		await page.goto(`${BASE}/#/references`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-ref="falcon"]');
+		assert.deepEqual(await page.$$eval('.tabs button', (b) => b.map((x) => x.textContent.replace(/\s+/g, ' ').trim())), ['Tags 3', 'People 2', 'Topics 2', 'Projects 2', 'Dates 0', 'Links 0']);
+
+		// Rename a tag where it is listed: the notes follow
+		await act('finance', 'rename');
+		await focused('.rename input');
+		await page.keyboard.type('Money!');
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('[data-ref="money"]');
+		assert.match((await bodies())[1].body, /#money$/);
+		// Merge one tag into another, picked from the others
+		await act('falcon-project', 'merge');
+		await focused('.merge input');
+		assert.deepEqual(await page.$$eval('[data-merge-target]', (b) => b.map((x) => x.dataset.mergeTarget)), ['falcon', 'money']);
+		await page.keyboard.type('fal');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => !document.querySelector('[data-ref="falcon-project"]'));
+		assert.deepEqual(await rows(), ['falcon:2 notes', 'money:1 note']);
+		assert.deepEqual((await bodies()).map((b) => b.body), ['Met @Ana Lopez and @Anna Lopez about #falcon and #falcon.', 'Numbers for #falcon, ask @Ana Lopez. #money']);
+		// One undo takes the merge back
+		await press(page, MOD, 'z');
+		await page.waitForSelector('[data-ref="falcon-project"]');
+		assert.match((await bodies())[1].body, /#falcon-project/);
+
+		// Topics and projects are listed and tidied the same way
+		await clickText(page, '.tabs button', 'Topics');
+		await page.waitForSelector('[data-ref="Recruiting"]');
+		assert.deepEqual((await rows()).sort(), ['Hiring:1 note', 'Recruiting:2 notes']);
+		await act('Hiring', 'merge');
+		await page.click('[data-merge-target="Recruiting"]');
+		await page.waitForFunction(() => !document.querySelector('[data-ref="Hiring"]'));
+		assert.deepEqual((await bodies()).map((b) => b.topics), [['Recruiting'], ['Recruiting']]);
+		await clickText(page, '.tabs button', 'Projects');
+		await page.waitForSelector('[data-ref="Project Falcon"]');
+		// Renaming onto a name that exists merges the two
+		await act('Project Falcon', 'rename');
+		await focused('.rename input');
+		await page.keyboard.type('Falcon');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => !document.querySelector('[data-ref="Project Falcon"]'));
+		assert.deepEqual(await rows(), ['Falcon:2 notes']);
+
+		// People: a duplicate merged, mentions rewritten; and someone no note mentions yet
+		await clickText(page, '.tabs button', 'People');
+		await page.waitForSelector('[data-ref="Anna Lopez"]');
+		await act('Anna Lopez', 'merge');
+		await page.click('[data-merge-target="Ana Lopez"]');
+		await page.waitForFunction(() => !document.querySelector('[data-ref="Anna Lopez"]'));
+		assert.match((await bodies())[0].body, /^Met @Ana Lopez and @Ana Lopez about/);
+		await page.click('[data-add="person"]');
+		await focused('.add-form input');
+		await page.keyboard.type('Ben Okri');
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('[data-ref="Ben Okri"]');
+		// An event, added on its day
+		await clickText(page, '.tabs button', 'Dates');
+		await page.click('[data-add="event"]');
+		await page.waitForSelector('.add-form input[type="date"]');
+		await page.$eval('.add-form input[type="date"]', (e) => { e.value = '2027-01-15'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+		await page.type('.add-form input:not([type="date"])', 'Falcon launch');
+		await page.keyboard.press('Enter');
+		await page.waitForFunction(() => document.querySelector('.content').innerText.includes('Falcon launch'));
+		const events = await db(page, `let ev; db.events.subscribe((v) => (ev = v))(); return ev.map((e) => e.date + ' ' + e.title);`);
+		assert.deepEqual(events, ['2027-01-15 Falcon launch']);
+		assert.deepEqual(errors, []);
+	},
+
+	async 'agent on a phone: hold to talk, let go to send, hear the answer'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true });
+		// Speech is turned into text by the remote provider here (the on-device model would be a download).
+		await page.evaluate(() => {
+			localStorage.setItem('kurumi-openai-key', 'sk-test');
+			localStorage.setItem('kurumi-local-inference', JSON.stringify({ enabled: false }));
+		});
+		// A microphone that hums, and a player that counts what it is asked to play.
+		await page.evaluateOnNewDocument(() => {
+			navigator.mediaDevices.getUserMedia = async () => {
+				const audio = new AudioContext();
+				const out = audio.createMediaStreamDestination();
+				const tone = audio.createOscillator();
+				tone.connect(out);
+				tone.start();
+				return out.stream;
+			};
+			window.__played = [];
+			HTMLMediaElement.prototype.play = function () {
+				window.__played.push(this.src.startsWith('data:') ? 'silence' : 'speech');
+				if (!this.src.startsWith('data:')) setTimeout(() => this.onended?.(new Event('ended')), 600);
+				return Promise.resolve();
+			};
+		});
+		const heard = ['What is due today', '', 'And tomorrow'];
+		const calls = { transcribe: 0, chat: [], speech: [] };
+		await page.setRequestInterception(true);
+		page.on('request', (req) => {
+			const url = req.url();
+			if (!url.startsWith('https://api.openai.com/v1/')) return req.continue();
+			const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST' };
+			if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+			if (url.includes('/audio/transcriptions')) return req.respond({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ text: heard[calls.transcribe++] ?? '' }) });
+			if (url.includes('/audio/speech')) {
+				calls.speech.push(JSON.parse(req.postData()).input);
+				return req.respond({ status: 200, contentType: 'audio/mpeg', headers: cors, body: Buffer.from([0xff, 0xfb, 0x90, 0x00]) });
+			}
+			const sent = JSON.parse(req.postData());
+			const titling = /^Write a title/.test(sent.messages[0].content);
+			if (!titling) calls.chat.push(sent.messages.at(-1).content);
+			const text = titling ? 'Due today' : calls.chat.length === 1 ? '## Today\n\nOne thing: **send the draft** to [[Ana]].' : 'Nothing tomorrow.';
+			const chunks = [{ choices: [{ delta: { content: text } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }];
+			req.respond({ status: 200, contentType: 'text/event-stream', headers: cors, body: chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n' });
+		});
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="home-page"]');
+		// One tap from the top bar
+		await page.click('[data-open-agent]');
+		await page.waitForSelector('[data-talk-button]');
+		const state = () => page.$eval('[data-talk]', (e) => e.dataset.talk);
+		const hint = () => page.$eval('.talk-hint', (e) => e.textContent.replace(/\s+/g, ' ').trim());
+		const point = async () => {
+			const box = await (await page.$('[data-talk-button]')).boundingBox();
+			return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+		};
+		assert.equal(await hint(), 'Hold to talk, or tap');
+		// It is a thumb-sized target
+		assert.ok((await (await page.$('[data-talk-button]')).boundingBox()).width >= 64);
+
+		// Hold, speak, let go: what was said is sent, and the answer is read aloud as words
+		let at = await point();
+		await page.mouse.move(at.x, at.y);
+		await page.mouse.down();
+		await page.waitForFunction(() => document.querySelector('[data-talk]').dataset.talk === 'recording');
+		assert.match(await hint(), /0:0\d · let go to send, slide away to cancel/);
+		await sleep(700);
+		await page.mouse.up();
+		await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant')].some((m) => m.textContent.includes('send the draft')));
+		assert.match(calls.chat[0], /What is due today$/);
+		await settled(() => calls.speech.length, (n) => n === 1);
+		assert.deepEqual(calls.speech, ['Today. One thing: send the draft to Ana.']);
+		// The player was started inside the press (phones allow sound only then), and then played the answer
+		assert.deepEqual(await settled(() => page.evaluate(() => window.__played), (p) => p.includes('speech')), ['silence', 'speech']);
+		await page.waitForFunction(() => document.querySelector('.talk-hint').textContent.includes('Hold to talk'));
+
+		// Slide away and let go: nothing is sent
+		at = await point();
+		await page.mouse.move(at.x, at.y);
+		await page.mouse.down();
+		await page.waitForFunction(() => document.querySelector('[data-talk]').dataset.talk === 'recording');
+		await sleep(500);
+		await page.mouse.move(at.x, at.y - 200, { steps: 4 });
+		await page.mouse.up();
+		assert.equal(await settled(state, (s) => s === 'idle'), 'idle');
+		assert.equal(calls.transcribe, 1);
+
+		// Nothing made out: said so, nothing sent
+		at = await point();
+		await page.mouse.move(at.x, at.y);
+		await page.mouse.down();
+		await page.waitForFunction(() => document.querySelector('[data-talk]').dataset.talk === 'recording');
+		await sleep(600);
+		await page.mouse.up();
+		await page.waitForFunction(() => document.querySelector('.notice-toast')?.textContent.includes('didn’t catch that'));
+		assert.equal(calls.chat.length, 1);
+
+		// A tap keeps listening hands-free; the next tap sends. With answers read aloud switched off, it stays quiet
+		await page.click('[data-speak-toggle]');
+		assert.equal(await page.$eval('[data-speak-toggle]', (e) => e.getAttribute('aria-pressed')), 'false');
+		at = await point();
+		await page.mouse.click(at.x, at.y);
+		await page.waitForFunction(() => document.querySelector('.talk-hint').textContent.includes('tap to send'));
+		await sleep(600);
+		await page.mouse.click(at.x, at.y);
+		await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant')].some((m) => m.textContent.includes('Nothing tomorrow.')));
+		assert.match(calls.chat[1], /And tomorrow$/);
+		await sleep(400);
+		assert.equal(calls.speech.length, 1);
+		assert.deepEqual(errors, []);
+	},
+
 	async 'agent with Claude: cached instructions, tool input checked, its reasoning replayed as it came'(browser) {
 		const { page, errors } = await freshPage(browser);
 		await page.evaluate(() => {

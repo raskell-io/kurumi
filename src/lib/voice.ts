@@ -81,10 +81,32 @@ export async function startPushToTalk(): Promise<RecorderHandle> {
 let currentAudio: HTMLAudioElement | null = null;
 let currentUrl: string | null = null;
 
+// Phones only let a page play sound that a tap started. A spoken reply
+// comes seconds after the tap (record, transcribe, think), so the player
+// is made and started, silently, inside the tap: after that it may play
+// again whenever the reply is ready.
+let primed: HTMLAudioElement | null = null;
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+
+/** Call from a tap or click that will lead to speech, so the reply is allowed to sound. */
+export function primeSpeech(): void {
+	if (typeof Audio === 'undefined') return;
+	try {
+		primed ??= new Audio();
+		if (currentAudio === primed) return;
+		primed.src = SILENCE;
+		void primed.play().catch(() => {});
+	} catch {
+		// Then speech starts only where the browser allows it anyway.
+	}
+}
+
 export function stopSpeaking(): void {
 	if (currentAudio) {
 		currentAudio.pause();
-		currentAudio.currentTime = 0;
+		currentAudio.onended = null;
+		currentAudio.onerror = null;
+		if (currentAudio !== primed) currentAudio.currentTime = 0;
 		currentAudio = null;
 	}
 	if (currentUrl) {
@@ -125,7 +147,9 @@ export async function speak(text: string, voice?: string): Promise<void> {
 	const url = URL.createObjectURL(blob);
 	currentUrl = url;
 
-	const audio = new Audio(url);
+	// The player a tap unlocked, when there is one.
+	const audio = primed ?? new Audio();
+	audio.src = url;
 	currentAudio = audio;
 
 	return new Promise((resolve, reject) => {

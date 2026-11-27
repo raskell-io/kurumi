@@ -27,7 +27,8 @@
 	import GraphFragment from './GraphFragment.svelte';
 	import type { GraphNode, GraphEdge } from '$lib/graph-walk';
 	import { goto } from '$app/navigation';
-	import { startPushToTalk, type RecorderHandle } from '$lib/voice';
+	import { startPushToTalk, speak, stopSpeaking, primeSpeech, type RecorderHandle } from '$lib/voice';
+	import { forSpeech, pressEnd, MIN_SPEECH_MS } from '$lib/agent/speech';
 	import { inferenceRouter } from '$lib/inference';
 	import MarkdownRenderer from './MarkdownRenderer.svelte';
 	import {
@@ -1015,6 +1016,139 @@
 		} catch { /* mic unavailable */ }
 	}
 
+	/** What was said in a recording, or '' when nothing could be made out. */
+	async function transcribe(blob: Blob): Promise<string> {
+		const provider = inferenceRouter.findProvider((c: { supportsTranscribe?: boolean }) => !!c.supportsTranscribe);
+		if (!provider) throw new Error('No transcription provider');
+		const result = await provider.transcribe({ audio: blob, mimeType: blob.type || 'audio/webm' });
+		return result.ok && result.value ? result.value.text.trim() : '';
+	}
+
+	// --- Talking: hold (or tap) the big button, let go to send, hear the reply ---
+
+	const SPEAK_KEY = 'kurumi-agent-speak';
+	let talk = $state<'idle' | 'starting' | 'recording' | 'transcribing'>('idle');
+	/** Started with a tap: recording goes on until the next tap. */
+	let handsFree = $state(false);
+	let talkSeconds = $state(0);
+	let speaking = $state(false);
+	let speakReplies = $state(typeof localStorage === 'undefined' ? true : localStorage.getItem(SPEAK_KEY) !== '0');
+	let talkRecorder: RecorderHandle | null = null;
+	let pressAt = 0;
+	let pressFrom = { x: 0, y: 0 };
+	let recordingSince = 0;
+	let liftedEarly = false;
+
+	$effect(() => {
+		if (talk !== 'recording') return;
+		const timer = setInterval(() => (talkSeconds = Math.floor((Date.now() - recordingSince) / 1000)), 250);
+		return () => clearInterval(timer);
+	});
+	// Leaving the pane ends whatever is sounding or listening.
+	$effect(() => () => {
+		stopSpeaking();
+		void talkRecorder?.stop();
+	});
+
+	const buzz = (ms: number) => {
+		try {
+			navigator.vibrate?.(ms);
+		} catch {
+			// No haptics here.
+		}
+	};
+
+	function toggleSpeakReplies() {
+		speakReplies = !speakReplies;
+		localStorage?.setItem(SPEAK_KEY, speakReplies ? '1' : '0');
+		if (!speakReplies) {
+			stopSpeaking();
+			speaking = false;
+		}
+	}
+
+	async function talkDown(e: PointerEvent) {
+		if (e.button > 0 || talk === 'transcribing' || talk === 'starting' || distilling) return;
+		e.preventDefault();
+		pressAt = Date.now();
+		pressFrom = { x: e.clientX, y: e.clientY };
+		// A press while Kurumi is speaking or answering stops that first: you can always cut in.
+		if (speaking) {
+			stopSpeaking();
+			speaking = false;
+		}
+		if (session.thinking) return stopReply();
+		if (talk === 'recording') return; // the second tap of hands-free; letting go sends
+		(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+		primeSpeech();
+		liftedEarly = false;
+		handsFree = false;
+		talk = 'starting';
+		try {
+			talkRecorder = await startPushToTalk();
+		} catch {
+			talk = 'idle';
+			showNotice($t('Kurumi can’t hear you: allow the microphone for this app in your browser’s settings.'));
+			return;
+		}
+		recordingSince = Date.now();
+		talkSeconds = 0;
+		talk = 'recording';
+		buzz(12);
+		// Let go before the microphone was ready (a tap, or the permission question): go on hands-free.
+		if (liftedEarly) handsFree = true;
+	}
+
+	function talkUp(e: PointerEvent) {
+		if (talk === 'starting') {
+			liftedEarly = true;
+			return;
+		}
+		if (talk !== 'recording') return;
+		const end = pressEnd({ heldMs: Date.now() - pressAt, movedPx: Math.hypot(e.clientX - pressFrom.x, e.clientY - pressFrom.y), handsFree });
+		if (end === 'keep-recording') handsFree = true;
+		else void finishTalk(end === 'send');
+	}
+
+	async function finishTalk(send: boolean) {
+		const recorder = talkRecorder;
+		talkRecorder = null;
+		if (!recorder) return;
+		const spoke = Date.now() - recordingSince;
+		handsFree = false;
+		buzz(send ? 12 : 30);
+		if (!send) {
+			talk = 'idle';
+			void recorder.stop();
+			return;
+		}
+		talk = 'transcribing';
+		try {
+			const blob = await recorder.stop();
+			if (spoke < MIN_SPEECH_MS) return showNotice($t('Hold the button while you speak, or tap it once and tap again when you are done.'));
+			const text = await transcribe(blob);
+			if (!text) return showNotice($t('Kurumi didn’t catch that. Try again, a little closer to the microphone.'));
+			talk = 'idle';
+			input = input.trim() ? `${input.trim()} ${text}` : text;
+			const before = session.messages.length;
+			await handleSend();
+			if (speakReplies && !session.error) {
+				const reply = session.messages.slice(before).filter((m) => m.role === 'assistant' && m.content).pop();
+				const words = reply ? forSpeech(reply.content) : '';
+				if (words) {
+					speaking = true;
+					speak(words)
+						.catch(() => {})
+						.finally(() => (speaking = false));
+				}
+			}
+		} catch {
+			showNotice($t('That recording couldn’t be turned into text. Check your connection, or the speech model in Settings → Local AI.'));
+		} finally {
+			talk = 'idle';
+		}
+	}
+
 	async function handleVoiceStop() {
 		if (!recorderHandle || !voiceRecording) return;
 		voiceRecording = false;
@@ -1022,14 +1156,8 @@
 		try {
 			const blob = await recorderHandle.stop();
 			recorderHandle = null;
-			const provider = inferenceRouter.findProvider((c: { supportsTranscribe?: boolean }) => !!c.supportsTranscribe);
-			if (!provider) throw new Error('No transcription provider');
-			const result = await provider.transcribe({
-				audio: blob,
-				mimeType: blob.type || 'audio/webm'
-			});
-			if (result.ok && result.value) {
-				const text = result.value.text.trim();
+			{
+				const text = await transcribe(blob);
 				if (text) {
 					input = input ? input + ' ' + text : text;
 					textareaEl?.focus();
@@ -1808,6 +1936,7 @@
 					<button
 						type="button"
 						class="k-icon-btn voice-btn"
+						class:hidden={isMobile}
 						class:recording={voiceRecording}
 						disabled={session.thinking || distilling || voiceTranscribing}
 						onpointerdown={handleVoiceStart}
@@ -1849,6 +1978,60 @@
 					{/if}
 				</div>
 			</div>
+			{#if isMobile}
+				<!-- Talking, on a phone: hold (or tap) to speak, let go to send, and hear the answer. -->
+				<div class="talk" class:recording={talk === 'recording'} data-talk={talk}>
+					<span class="talk-side"></span>
+					<div class="talk-middle">
+						<button
+							type="button"
+							class="talk-btn"
+							class:recording={talk === 'recording'}
+							class:busy={talk === 'transcribing' || talk === 'starting' || session.thinking}
+							onpointerdown={talkDown}
+							onpointerup={talkUp}
+							onpointercancel={() => talk === 'recording' && !handsFree && finishTalk(false)}
+							oncontextmenu={(e) => e.preventDefault()}
+							disabled={distilling}
+							aria-label={talk === 'recording' ? $t('Send what you said') : speaking ? $t('Stop speaking') : session.thinking ? $t('Stop the reply') : $t('Talk to Kurumi')}
+							data-talk-button
+						>
+							{#if talk === 'transcribing' || talk === 'starting'}
+								<Loader2 class="h-6 w-6 animate-spin" />
+							{:else if talk === 'recording'}
+								<ArrowUp class="h-7 w-7" />
+							{:else if speaking || session.thinking}
+								<Square class="h-5 w-5" fill="currentColor" />
+							{:else}
+								<Mic class="h-7 w-7" />
+							{/if}
+						</button>
+						<span class="talk-hint" aria-live="polite">
+							{#if talk === 'recording'}
+								<span class="tabular-nums">{Math.floor(talkSeconds / 60)}:{String(talkSeconds % 60).padStart(2, '0')}</span> ·
+								{handsFree ? $t('tap to send') : $t('let go to send, slide away to cancel')}
+							{:else if talk === 'transcribing'}
+								{$t('Listening to what you said…')}
+							{:else if session.thinking}
+								{session.thinkingStatus ?? $t('Thinking...')}
+							{:else if speaking}
+								{$t('Tap to stop')}
+							{:else}
+								{$t('Hold to talk, or tap')}
+							{/if}
+						</span>
+					</div>
+					<span class="talk-side">
+						<button type="button" class="k-icon-btn" onclick={toggleSpeakReplies} aria-pressed={speakReplies} aria-label={$t('Read answers aloud')} title={$t('Read answers aloud')} data-speak-toggle>
+							{#if speakReplies}
+								<Volume2 class="h-4 w-4" />
+							{:else}
+								<VolumeX class="h-4 w-4" />
+							{/if}
+						</button>
+					</span>
+				</div>
+			{/if}
 		</div>
 	</aside>
 </div>
@@ -2769,6 +2952,99 @@
 
 	.voice-btn {
 		touch-action: none;
+	}
+
+	/* Talking, on a phone */
+	.talk {
+		display: grid;
+		grid-template-columns: 2.5rem 1fr 2.5rem;
+		align-items: center;
+		padding: 0.75rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+	}
+
+	.talk-middle {
+		display: grid;
+		justify-items: center;
+		gap: 0.375rem;
+	}
+
+	.talk-side {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.talk-btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 4.5rem;
+		height: 4.5rem;
+		border-radius: 999px;
+		background: var(--color-accent);
+		color: #fff;
+		box-shadow: var(--shadow-md);
+		/* A long press must record, not select text or open a menu. */
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			transform 120ms var(--ease-out),
+			background 120ms var(--ease-out);
+	}
+
+	/* The dark theme's accent is light: a dark icon on it, like the send button. */
+	:global(:root.dark) .talk-btn:not(.recording):not(.busy) {
+		color: #1e1e2e;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not(.light)) .talk-btn:not(.recording):not(.busy) {
+			color: #1e1e2e;
+		}
+	}
+
+	.talk-btn:active,
+	.talk-btn.recording {
+		transform: scale(1.12);
+	}
+
+	.talk-btn.recording {
+		background: var(--color-danger);
+		color: #fff;
+		box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--color-danger) 22%, transparent);
+		animation: talk-ring 1.4s var(--ease-out) infinite;
+	}
+
+	.talk-btn.busy {
+		background: var(--color-bg-secondary);
+		color: var(--color-text);
+		box-shadow: none;
+	}
+
+	.talk-btn:disabled {
+		opacity: 0.5;
+	}
+
+	@keyframes talk-ring {
+		0% { box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--color-danger) 35%, transparent); }
+		100% { box-shadow: 0 0 0 1.125rem color-mix(in srgb, var(--color-danger) 0%, transparent); }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.talk-btn,
+		.talk-btn.recording {
+			transition: none;
+			animation: none;
+		}
+	}
+
+	.talk-hint {
+		min-height: 1rem;
+		font-size: 0.75rem;
+		color: var(--color-text-muted);
+		text-align: center;
 	}
 
 	.voice-btn.recording {

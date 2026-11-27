@@ -233,3 +233,29 @@ describe('the transcript', () => {
 		expect(openNoteIdFrom('')).toBeNull();
 	});
 });
+
+import { forSpeech, pressEnd } from '../agent/speech';
+
+describe('talking to the agent', () => {
+	it('reads a reply as words, not markup', () => {
+		const reply = ['## Falcon', '', 'It ships in **March**, see [[Falcon plan|the plan]] and [the budget](https://x.test/b) [1].', '', '- first `thing`', '- [ ] second thing', '', '```js', 'const hidden = 1;', '```', '', '| a | b |', '| - | - |', '', 'More at https://example.com/long/path'].join('\n');
+		expect(forSpeech(reply)).toBe('Falcon. It ships in March, see the plan and the budget. first thing. second thing. More at');
+	});
+
+	it('keeps plain sentences as they are, and stops a long reply at a sentence', () => {
+		expect(forSpeech('Yes. It is done.')).toBe('Yes. It is done.');
+		expect(forSpeech('See [[Budget]] and [[Plan#Goals]].')).toBe('See Budget and Plan.');
+		const long = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} is here.`).join(' ');
+		const spoken = forSpeech(long, 300);
+		expect(spoken.length).toBeLessThanOrEqual(300);
+		expect(spoken.endsWith('here.')).toBe(true);
+		expect(forSpeech('')).toBe('');
+	});
+
+	it('knows what letting go of the talk button means', () => {
+		expect(pressEnd({ heldMs: 1500, movedPx: 4, handsFree: false })).toBe('send');
+		expect(pressEnd({ heldMs: 120, movedPx: 2, handsFree: false })).toBe('keep-recording');
+		expect(pressEnd({ heldMs: 100, movedPx: 0, handsFree: true })).toBe('send');
+		expect(pressEnd({ heldMs: 2000, movedPx: 140, handsFree: false })).toBe('cancel');
+	});
+});

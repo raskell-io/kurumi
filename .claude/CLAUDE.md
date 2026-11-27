@@ -319,7 +319,11 @@ OpenAI to MMS when the API key is missing.
 - Person page (`/people/{name}`) — contact profile (edit, vCard),
   waiting-for, open questions, recurring meetings and mentioning notes.
   @mentions, References → People and the People list all open it
-- References (`/references`) — tags, people, links, and a dates agenda
+- References (`/references`) — tidied in place: rename and merge on each
+  tag / topic / project row, merge on people, *Add person*, *Add event*
+  (each one undo; gated on `currentVaultCaps`). Renaming onto an existing
+  name is a merge. `renameTag` matches any capitalisation. Tags, people,
+  topics, projects, links, and a dates agenda
   of `//dates`, events, open to-dos by due date and the next expected
   date of each recurring meeting
 - Read mode (`/read`) — blog-style browsing with folder / tag / date
@@ -542,6 +546,13 @@ OpenAI to MMS when the API key is missing.
 - A new tool: a spec in `TOOLS`, a case in `executeTool`, a status label,
   an icon and past-tense label in the pane, and `WRITE_TOOLS` if it writes.
   Workflows get `WORKFLOW_TOOLS` (reading and proposing only)
+- Talking on a phone (`isMobile` in the pane, `agent/speech.ts`): one large
+  button; `pressEnd` decides send / cancel / hands-free from how long and how
+  far the press went. `primeSpeech()` (voice.ts) must be called inside the
+  press: phones only let a page play sound a tap started, and the reply
+  comes seconds later, so the one shared player is started silently then.
+  `forSpeech` turns a reply into words. The phone top bar has the button
+  that opens the pane (`data-open-agent`)
 - Browser tests stand in for both APIs by request interception, the real SDK
   running in the page ("agent: knows the vault…", "agent with Claude…")
 

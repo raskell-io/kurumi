@@ -116,6 +116,17 @@ which makes long conversations cheaper and faster).
 A local model has to support tool calling to do more than chat, and its
 server has to accept requests from the page (for Ollama: `OLLAMA_ORIGINS`).
 
+**Talk to it on your phone.** The robot icon in the top bar opens the
+agent with a large microphone button under your thumb. Hold it, speak,
+and let go: what you said is sent, and the answer is read aloud. Slide
+your finger away before letting go to cancel. For a longer thought, tap
+once instead of holding and tap again when you are done. A press while
+Kurumi is answering or speaking stops it, so you can cut in. The speaker
+icon beside the button turns reading aloud off and on (remembered on
+that device). Speech is turned into text on the device when the local
+speech model is downloaded (Settings → Local AI), otherwise by OpenAI;
+the same goes for the voice that reads the answer.
+
 **Study cards from a note.** "Make study cards from this note" appends
 toggles to it (question as the title, answer inside), which are then on
 the [Study](study.md) page.

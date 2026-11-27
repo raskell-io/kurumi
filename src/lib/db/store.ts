@@ -2291,6 +2291,14 @@ export function updateMemoryObject(
 			while (memory.tags.length > 0) memory.tags.pop();
 			updates.tags.forEach((tag) => memory.tags.push(tag));
 		}
+		// Topics and projects named on the note, set as a whole like tags.
+		for (const field of ['topics', 'projects'] as const) {
+			const next = updates[field];
+			if (next === undefined) continue;
+			if (!memory[field]) memory[field] = [];
+			memory[field].splice(0, memory[field].length);
+			for (const name of next) memory[field].push(name);
+		}
 		if (updates.folderId !== undefined) memory.folderId = updates.folderId;
 		if (updates.processingState !== undefined) memory.processingState = updates.processingState;
 		if (updates.processingError !== undefined) memory.processingError = updates.processingError;
@@ -5864,9 +5872,10 @@ export function renameTag(oldTag: string, newTag: string): TagRenameSnapshot | n
 	if (from === to || !from || !to) return null;
 
 	// Require word-boundary after the tag so #proj doesn't match inside
-	// #projects. Tags allow letters/digits/underscore/hyphen.
+	// #projects. Tags allow letters/digits/underscore/hyphen. Whatever its
+	// capitals (#Falcon and #falcon are one tag everywhere else), it is found.
 	const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	const scanRegex = new RegExp(`(^|\\s)#${escaped}(?![a-zA-Z0-9_-])`, 'g');
+	const scanRegex = new RegExp(`(^|\\s)#${escaped}(?![a-zA-Z0-9_-])`, 'gi');
 
 	// First pass: snapshot touched memories BEFORE mutating.
 	const snapshot: TagRenameSnapshot = { kind: 'tag', memories: [] };
@@ -5885,11 +5894,11 @@ export function renameTag(oldTag: string, newTag: string): TagRenameSnapshot | n
 
 	if (snapshot.memories.length === 0) return null;
 
-	const regex = new RegExp(`(^|\\s)#${escaped}(?![a-zA-Z0-9_-])`, 'g');
+	const regex = new RegExp(`(^|\\s)#${escaped}(?![a-zA-Z0-9_-])`, 'gi');
 	updateDoc((d) => {
 		for (const memory of Object.values(d.memoryObjects)) {
 			if (memory.vaultId !== vaultId) continue;
-			if (!regex.test(memory.bodyMarkdown)) {
+			if (!regex.test(plainText(memory.bodyMarkdown))) {
 				regex.lastIndex = 0;
 				// Could still have the tag in the legacy array without the
 				// markdown body — handle that below.

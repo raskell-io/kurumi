@@ -169,9 +169,27 @@ assistant); until one is set up, the home page offers both. See
 ## References
 
 `/references` (`Cmd/Ctrl+R`) gathers what your notes point at: **tags**,
-**people**, **links** to the web, and **dates**: every `//date`, event,
-open to-do by due date and the next date of each recurring meeting,
-grouped into overdue, today, next week and later.
+**people**, **topics**, **projects**, **links** to the web, and
+**dates**: every `//date`, event, open to-do by due date and the next
+date of each recurring meeting, grouped into overdue, today, next week
+and later.
+
+**Tidy it where you see it.** Point at a tag, topic or project (on a
+phone the buttons are always there):
+
+- **Rename** (pencil): type the new name and press Enter. Every note
+  that uses it follows. Renaming onto a name that already exists merges
+  the two.
+- **Merge into another** (branch icon): pick the one to keep from the
+  list, or type to narrow it. People merge the same way, and their
+  `@mentions` are rewritten.
+- **Add person** and **Add event** put in someone or something no note
+  mentions yet.
+
+Each change is one **Undo** (`Cmd/Ctrl+Z`). A tag is found whatever its
+capitals: `#Falcon` and `#falcon` are one tag. *Manage* still opens the
+pages that suggest likely duplicates. In a read-only linked folder you
+can browse but not change.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/references-dates-dark.webp">

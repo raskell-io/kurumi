@@ -1655,6 +1655,18 @@ import { t, tr, msg } from '$lib/i18n';
 						</div>
 					{/if}
 				</div>
+				<!-- On a phone the assistant is one tap away: its pane opens with the talk button under the thumb. -->
+				<button
+					type="button"
+					onclick={() => (showAgentPane = !showAgentPane)}
+					class="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-hover)]"
+					aria-label={$t('Kurumi Agent')}
+					aria-pressed={showAgentPane}
+					title={$t('Kurumi Agent')}
+					data-open-agent
+				>
+					<Bot class="h-5 w-5" />
+				</button>
 				<button
 					type="button"
 					onclick={openSearch}
