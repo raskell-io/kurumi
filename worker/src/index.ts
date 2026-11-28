@@ -202,7 +202,8 @@ async function devices(request: Request, env: Env, who: string): Promise<Respons
 function setupPage(claimed: boolean, needsCode = false): Response {
 	const body = claimed
 		? `<p>This sync server is connected to Kurumi.</p>
-		   <p class="muted">To add another device, open Kurumi on a device that already syncs and go to <b>Settings → Sync → Add a device</b>.</p>`
+		   <p class="muted">To add another device, open Kurumi on a device that already syncs and go to <b>Settings → Sync → Add a device</b>.</p>
+		   <p class="muted">No device left that syncs? Your notes are still here. <a href="https://github.com/raskell-io/kurumi/blob/main/docs/sync-server.md#no-device-left-that-syncs">How to get back in</a>.</p>`
 		: `<p>Your own sync server is running. Connect it to Kurumi:</p>
 		   <button id="connect">Connect Kurumi</button>
 		   <p class="muted">Opens Kurumi and sets up sync on this device. This works once: whoever connects first owns the server, so do it now.</p>

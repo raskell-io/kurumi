@@ -55,6 +55,34 @@ connect them again with *Add a device*. The last device that can sync
 can't be removed. A server deployed before 0.11 has no such list until
 it is updated (redeploy it from the same button; your data stays).
 
+## No device left that syncs
+
+A reset laptop, a lost phone: if no device can show *Add a device* any
+more, nothing in Kurumi can let you back in, by design. The key was only
+ever on your devices; the server keeps a fingerprint of it and can't show
+it. Your notes are still on the server, and you own the server, so you
+give it a new key in your Cloudflare account:
+
+1. Check first that really no device is left: a phone that still syncs
+   can add the laptop with *Add a device*.
+2. In the [Cloudflare dashboard](https://dash.cloudflare.com) open
+   **Workers & Pages**, then your sync server (`kurumi-sync` unless you
+   named it otherwise) → **Settings** → **Variables and Secrets** → **Add**.
+   Type *Secret*, name `SYNC_TOKEN`, and as its value a long random
+   password you make up (a password manager's generator is ideal). Deploy.
+3. In Kurumi: Settings → Sync → Kurumi server → *Enter a server address
+   and token by hand*. The address is your server's, ending in `/sync`
+   (`https://kurumi-sync.<you>.workers.dev/sync`); the token is the
+   password from step 2. Sync: your notes come back.
+4. Add your other devices from this one with *Add a device*.
+
+If you had [encryption](encryption.md) on, the device also asks for your
+passphrase. That one can't be replaced: without it the copy on the server
+can't be read.
+
+Running the [self-hosted server](self-hosting.md) instead? Set
+`SYNC_TOKEN` in its environment and restart it; steps 3 and 4 are the same.
+
 ## Already set up the old way?
 
 Servers deployed with a `SYNC_TOKEN` secret keep working. In Kurumi:
