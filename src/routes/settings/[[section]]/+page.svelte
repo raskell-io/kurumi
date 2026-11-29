@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { syncAddress, syncToken as cleanSyncToken } from '$lib/sync/server-address';
 	import { t, msg } from '$lib/i18n';
 	import { dialog } from '$lib/actions/overlay';
 	import { switchInstantly } from '$lib/motion';
@@ -785,6 +786,9 @@
 	let r2Configured = $state(isR2SyncConfigured());
 
 	function saveSyncSettings() {
+		// As pasted: stray spaces go, and an address without /sync gets it.
+		syncUrl = syncAddress(syncUrl);
+		syncToken = cleanSyncToken(syncToken);
 		localStorage.setItem('kurumi-sync-token', syncToken);
 		localStorage.setItem('kurumi-sync-url', syncUrl);
 		r2Configured = isR2SyncConfigured();
@@ -1183,7 +1187,7 @@
 		{:else}
 			<p class="flex items-start gap-1.5 text-xs text-[var(--color-danger)]" role="alert">
 				<AlertTriangle class="mt-px h-3.5 w-3.5 shrink-0" />
-				<span>{result.error || $t('Connection failed')}</span>
+				<span>{result.error ? $t(result.error) : $t('Connection failed')}</span>
 			</p>
 		{/if}
 	{/if}

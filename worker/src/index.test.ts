@@ -60,6 +60,36 @@ describe('sync worker', () => {
 		expect([...bucket.objects.keys()][0]).toMatch(/^kurumi-blobs\//);
 	});
 
+	it('lets its owner back in from its own page when no device is left', async () => {
+		const bucket = fakeBucket();
+		const env = { KURUMI_BUCKET: bucket } as unknown as Env;
+		const { link } = (await (await call(env, '/claim', { method: 'POST' })).json()) as { link: string };
+		const lost = JSON.parse(atob(link.split('pair=')[1].replace(/-/g, '+').replace(/_/g, '/'))).token as string;
+		await call(env, '/sync', { method: 'PUT', headers: { Authorization: `Bearer ${lost}` }, body: new Uint8Array([7]) });
+
+		// Without a key of the owner's making the page says where to set one, and shows no field
+		const before = await (await call(env, '/')).text();
+		expect(before).toContain('No device left that syncs?');
+		expect(before).toContain('Variables and Secrets');
+		expect(before).not.toContain('id="key"');
+		expect((await call(env, '/connect', { method: 'POST', headers: { Authorization: 'Bearer guess' } })).status).toBe(403);
+		expect((await call(env, '/connect', { method: 'POST' })).status).toBe(401);
+
+		// With one, the page takes it and hands out a pairing link with a key of the new device's own
+		const withKey = { ...env, SYNC_TOKEN: 'made-up-by-the-owner' } as unknown as Env;
+		expect(await (await call(withKey, '/')).text()).toContain('id="key"');
+		expect((await call(withKey, '/connect', { method: 'POST', headers: { Authorization: 'Bearer made-up-by-the-ownr' } })).status).toBe(403);
+		expect((await call(withKey, '/connect', { headers: { Authorization: 'Bearer made-up-by-the-owner' } })).status).toBe(405);
+		const back = (await (await call(withKey, '/connect', { method: 'POST', headers: { Authorization: 'Bearer made-up-by-the-owner' } })).json()) as { link: string };
+		const pairing = JSON.parse(atob(back.link.split('pair=')[1].replace(/-/g, '+').replace(/_/g, '/')));
+		expect(pairing.url).toMatch(/\/sync$/);
+		expect(pairing.token).not.toBe('made-up-by-the-owner');
+		// The new key reads what the lost device wrote, also once the owner's key is taken away again
+		expect(new Uint8Array(await (await call(env, '/sync', { headers: { Authorization: `Bearer ${pairing.token}` } })).arrayBuffer())).toEqual(new Uint8Array([7]));
+		// A self-hosted server says where its own setting is
+		expect(await (await call({ ...env, SETUP_CODE: 'x' } as unknown as Env, '/')).text()).toContain('compose.yml');
+	});
+
 	it('with a setup code, only the setup link can claim', async () => {
 		const bucket = fakeBucket();
 		const env = { KURUMI_BUCKET: bucket, SETUP_CODE: 'from-the-log' } as unknown as Env;

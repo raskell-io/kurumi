@@ -17,7 +17,9 @@ import { openFromSync, sealForSync, encryptingTransport, SyncLockedError, WrongP
 
 /** Encryption and version problems read as themselves, not as a failed transfer. */
 function lockMessage(err: unknown): string | null {
-	return err instanceof SyncLockedError || err instanceof WrongPassphraseError || err instanceof NewerVaultError ? err.message : null;
+	if (err instanceof SyncLockedError || err instanceof WrongPassphraseError || err instanceof NewerVaultError) return err.message;
+	// Whole sentences for the person, shown (and translated) as they are.
+	return err instanceof Error && (err.message === KEY_REFUSED || err.message === NOT_A_SYNC_SERVER) ? err.message : null;
 }
 import { get, derived, type Readable } from 'svelte/store';
 // isomorphic-git is loaded on first use (`gitService`), not with the app.
@@ -227,6 +229,10 @@ export async function testAzureBlobConnection(): Promise<{ success: boolean; err
 	return azureBlobTest(config);
 }
 
+const NOT_A_SYNC_SERVER = msg('This address is a web page, not a sync server. A Kurumi server address ends in /sync.');
+/** The server knows no such key: this device was removed, or the key was mistyped. */
+export const KEY_REFUSED = msg('The server does not accept this device\'s key. It was removed from the devices that sync, or the key was mistyped. Connect this device again.');
+
 export async function testConnection(): Promise<{ success: boolean; error?: string }> {
 	const config = getSyncConfig();
 	if (!config) {
@@ -241,13 +247,18 @@ export async function testConnection(): Promise<{ success: boolean; error?: stri
 			}
 		});
 
+		// A web page answers anyone: the server's own page, or some other site.
+		if (response.ok && (response.headers.get('Content-Type') ?? '').includes('text/html')) {
+			return { success: false, error: NOT_A_SYNC_SERVER };
+		}
+
 		if (response.ok || response.status === 404) {
 			// 404 is OK - means no remote doc yet
 			return { success: true };
 		}
 
 		if (response.status === 401 || response.status === 403) {
-			return { success: false, error: msg('Invalid authentication token') };
+			return { success: false, error: msg('The server does not accept this token. Check it for a typo, and that it is the one saved on the server.') };
 		}
 
 		return { success: false, error: `Server returned ${response.status}` };
@@ -270,9 +281,12 @@ async function pullRemote(config: SyncConfig): Promise<Uint8Array | null> {
 		return null;
 	}
 
+	if (response.status === 401 || response.status === 403) throw new Error(KEY_REFUSED);
 	if (!response.ok) {
 		throw new Error(`Pull failed: ${response.status}`);
 	}
+	// The server's own page (an address saved without /sync), not the notes.
+	if ((response.headers.get('Content-Type') ?? '').includes('text/html')) throw new Error(NOT_A_SYNC_SERVER);
 
 	const arrayBuffer = await response.arrayBuffer();
 	return new Uint8Array(arrayBuffer);
@@ -292,6 +306,7 @@ async function pushToRemote(config: SyncConfig, binary: Uint8Array): Promise<voi
 		body: buffer
 	});
 
+	if (response.status === 401 || response.status === 403) throw new Error(KEY_REFUSED);
 	if (!response.ok) {
 		throw new Error(`Push failed: ${response.status}`);
 	}

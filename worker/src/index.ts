@@ -11,6 +11,7 @@
  *   POST   /devices        a token of its own for one more device
  *   PUT    /devices        the calling device names itself ("iPhone · Safari")
  *   DELETE /devices?id=…   a device may no longer sync
+ *   POST   /connect        a pairing link for the device asking (the server's page, when no device is left)
  *
  * Tokens: the SYNC_TOKEN secret (manual setup, still supported) or the one
  * created by claiming, stored as a SHA-256 hash in R2 under kurumi-config/
@@ -152,6 +153,20 @@ async function claim(request: Request, env: Env): Promise<Response> {
 	return Response.json({ link: pairingLink(env.KURUMI_APP_URL || DEFAULT_APP_URL, `${origin}/sync`, token) });
 }
 
+/**
+ * A pairing link for whoever holds a valid key: the way back in from the
+ * server's own page when no device is left that could add one. The new
+ * device gets a key of its own, like any other.
+ */
+async function connect(request: Request, env: Env): Promise<Response> {
+	const tokens = await readTokens(env);
+	const token = newToken();
+	const device: Device = { id: newId(), name: 'New device', hash: await sha256(token), addedAt: new Date().toISOString() };
+	await writeTokens(env, { ...tokens, devices: [...tokens.devices, device] });
+	const origin = new URL(request.url).origin;
+	return Response.json({ link: pairingLink(env.KURUMI_APP_URL || DEFAULT_APP_URL, `${origin}/sync`, token) });
+}
+
 /** The devices that may sync, and adding or removing one. Any device that may sync may do this: they are all the same person's. */
 async function devices(request: Request, env: Env, who: string): Promise<Response> {
 	const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS_HEADERS });
@@ -199,11 +214,40 @@ async function devices(request: Request, env: Env, who: string): Promise<Respons
 	return new Response('Method Not Allowed', { status: 405, headers: CORS_HEADERS });
 }
 
-function setupPage(claimed: boolean, needsCode = false): Response {
+/** The claimed server's page, for someone with no device left: where to set a key, or the field to enter it. */
+function wayBackIn(hasSecret: boolean, selfHosted: boolean): string {
+	const where = selfHosted
+		? `Set <code>SYNC_TOKEN</code> to a long password you make up, in the server's environment (<code>compose.yml</code>, or the command that starts it). Restart the server and reload this page.`
+		: `In your Cloudflare dashboard open <b>Workers &amp; Pages</b>, this Worker, then <b>Settings → Variables and Secrets → Add</b>. Type <b>Secret</b>, name exactly <code>SYNC_TOKEN</code>, value a long password you make up. Press <b>Deploy</b> and reload this page.`;
+	const steps = hasSecret
+		? `<p>This server has a key of its own (<code>SYNC_TOKEN</code>). Enter it to connect this device:</p>
+		   <form id="back"><input id="key" type="password" autocomplete="off" placeholder="Your SYNC_TOKEN" aria-label="Your SYNC_TOKEN" required>
+		   <button>Connect Kurumi</button></form>
+		   <p id="error" class="error" role="alert"></p>
+		   <p class="muted">Keep that key in a password manager: it lets you back in whenever no device is left.</p>
+		   <script>
+		   document.getElementById('back').onsubmit = async (e) => {
+		     e.preventDefault();
+		     const error = document.getElementById('error');
+		     error.textContent = '';
+		     const res = await fetch('/connect', { method: 'POST', headers: { Authorization: 'Bearer ' + document.getElementById('key').value.trim() } }).catch(() => null);
+		     if (res && res.ok) location.href = (await res.json()).link;
+		     else error.textContent = res && res.status === 403
+		       ? 'That is not the key saved on this server. Check it for a typo. If you changed it just now, the server has to be deployed or restarted first.'
+		       : 'The server did not answer. Try again.';
+		   };
+		   </script>`
+		: `<p>Give this server a key of your own, then come back here:</p><p>${where}</p>`;
+	return `<details${hasSecret ? ' open' : ''}><summary>No device left that syncs?</summary>
+		   <p>Your notes are still here. A reset or lost device took its key with it, and the server can't show a key: it only keeps a fingerprint of each.</p>
+		   ${steps}</details>`;
+}
+
+function setupPage(claimed: boolean, needsCode = false, hasSecret = false): Response {
 	const body = claimed
 		? `<p>This sync server is connected to Kurumi.</p>
 		   <p class="muted">To add another device, open Kurumi on a device that already syncs and go to <b>Settings → Sync → Add a device</b>.</p>
-		   <p class="muted">No device left that syncs? Your notes are still here. <a href="https://github.com/raskell-io/kurumi/blob/main/docs/sync-server.md#no-device-left-that-syncs">How to get back in</a>.</p>`
+		   ${wayBackIn(hasSecret, needsCode)}`
 		: `<p>Your own sync server is running. Connect it to Kurumi:</p>
 		   <button id="connect">Connect Kurumi</button>
 		   <p class="muted">Opens Kurumi and sets up sync on this device. This works once: whoever connects first owns the server, so do it now.</p>
@@ -235,6 +279,8 @@ function setupPage(claimed: boolean, needsCode = false): Response {
 		  h1 { font-size: 1.4rem; } .muted { opacity: .7; font-size: .9rem; } .error { color: #d20f39; }
 		  button { font: inherit; padding: .6rem 1.1rem; border: 0; border-radius: .5rem; background: #7287fd; color: #fff; cursor: pointer; }
 		  button:disabled { opacity: .6; }
+		  details { margin-top: 1.5rem; font-size: .9rem; } summary { cursor: pointer; } code { font-size: .9em; }
+		  input { font: inherit; padding: .55rem .7rem; border: 1px solid #9ca0b0; border-radius: .5rem; background: transparent; color: inherit; width: 16rem; max-width: 100%; margin-right: .4rem; }
 		</style></head><body><h1>🌰 Kurumi sync server</h1>${body}</body></html>`,
 		{ headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
 	);
@@ -248,9 +294,9 @@ export default {
 		}
 
 		const url = new URL(request.url);
-		if (url.pathname === '/' && request.method === 'GET') return setupPage(await isClaimed(env), !!env.SETUP_CODE);
+		if (url.pathname === '/' && request.method === 'GET') return setupPage(await isClaimed(env), !!env.SETUP_CODE, !!env.SYNC_TOKEN);
 		if (url.pathname === '/claim' && request.method === 'POST') return claim(request, env);
-		if (url.pathname !== '/sync' && url.pathname !== '/devices') {
+		if (url.pathname !== '/sync' && url.pathname !== '/devices' && url.pathname !== '/connect') {
 			return new Response('Not Found', { status: 404, headers: CORS_HEADERS });
 		}
 
@@ -264,6 +310,7 @@ export default {
 			return new Response('Forbidden', { status: 403, headers: CORS_HEADERS });
 		}
 		if (url.pathname === '/devices') return devices(request, env, who);
+		if (url.pathname === '/connect') return request.method === 'POST' ? connect(request, env) : new Response('Method Not Allowed', { status: 405, headers: CORS_HEADERS });
 
 		const objectKey = resolveKey(url);
 

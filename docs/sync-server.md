@@ -55,33 +55,56 @@ connect them again with *Add a device*. The last device that can sync
 can't be removed. A server deployed before 0.11 has no such list until
 it is updated (redeploy it from the same button; your data stays).
 
+## Keep a way back in
+
+The keys to your server are on your devices and nowhere else. With one
+device only, losing or resetting it leaves your notes on the server and
+nothing that can reach them. Settings → Sync says so under **A way back
+in**, and offers the remedy:
+
+- **Make a recovery link** and keep it in a password manager. It is a
+  key of its own, listed with your devices as *Recovery link*; remove it
+  there if it ever leaks, and make a new one. It is shown once.
+- A second device that syncs (your phone) does the same job: it can add
+  the next one with *Add a device*.
+
+With [encryption](encryption.md) on, a new device also needs your
+passphrase. It is in no link, and nothing can replace it.
+
 ## No device left that syncs
 
-A reset laptop, a lost phone: if no device can show *Add a device* any
-more, nothing in Kurumi can let you back in, by design. The key was only
-ever on your devices; the server keeps a fingerprint of it and can't show
-it. Your notes are still on the server, and you own the server, so you
-give it a new key in your Cloudflare account:
+A reset laptop, a lost phone. Your notes are still on the server. Try
+these in order:
 
-1. Check first that really no device is left: a phone that still syncs
-   can add the laptop with *Add a device*.
-2. In the [Cloudflare dashboard](https://dash.cloudflare.com) open
-   **Workers & Pages**, then your sync server (`kurumi-sync` unless you
-   named it otherwise) → **Settings** → **Variables and Secrets** → **Add**.
-   Type *Secret*, name `SYNC_TOKEN`, and as its value a long random
-   password you make up (a password manager's generator is ideal). Deploy.
-3. In Kurumi: Settings → Sync → Kurumi server → *Enter a server address
-   and token by hand*. The address is your server's, ending in `/sync`
-   (`https://kurumi-sync.<you>.workers.dev/sync`); the token is the
-   password from step 2. Sync: your notes come back.
-4. Add your other devices from this one with *Add a device*.
+1. **A device that still syncs.** A phone, another browser: *Add a
+   device* there adds the new one.
+2. **Your recovery link.** In Kurumi on the new device: **Connect to
+   another device** (welcome screen, Settings → Sync, or ⌘K) and paste it.
+3. **Neither?** You own the server, so you give it a new key:
+   - In the [Cloudflare dashboard](https://dash.cloudflare.com) open
+     **Workers & Pages**, then your sync server (`kurumi-sync` unless you
+     named it otherwise) → **Settings** → **Variables and Secrets** →
+     **Add**. Type *Secret*, name exactly `SYNC_TOKEN` (capitals, an
+     underscore, no space), and as its value a long random password you
+     make up. Press **Deploy**: until then the server doesn't know it.
+   - Open your server's address in the browser
+     (`https://kurumi-sync.<you>.workers.dev`), open *No device left
+     that syncs?*, enter that password and press **Connect Kurumi**.
+     Kurumi opens, connected, and your notes come back.
+   - Add your other devices from this one, and make a recovery link.
 
-If you had [encryption](encryption.md) on, the device also asks for your
-passphrase. That one can't be replaced: without it the copy on the server
-can't be read.
+The server's page has that field from Kurumi 0.14.2 on. On an older
+server (the page only says it is connected), either redeploy it from the
+same button (your data stays), or enter the key in Kurumi instead:
+Settings → Sync → Kurumi server → *Enter a server address and token by
+hand*, with your server's address and the password. **Test connection**
+says whether the server takes it.
+
+Keep that `SYNC_TOKEN` password in a password manager too: it lets you
+back in any time. To withdraw it, delete the secret and deploy.
 
 Running the [self-hosted server](self-hosting.md) instead? Set
-`SYNC_TOKEN` in its environment and restart it; steps 3 and 4 are the same.
+`SYNC_TOKEN` in its environment and restart it; the rest is the same.
 
 ## Already set up the old way?
 

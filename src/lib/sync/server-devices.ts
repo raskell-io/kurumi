@@ -21,6 +21,8 @@ export interface ServerDevices {
 	legacy: boolean;
 	/** This device is one of those. */
 	currentIsLegacy: boolean;
+	/** The server has a key of its owner's making (a SYNC_TOKEN secret): a way back in that no device holds. */
+	secret: boolean;
 }
 
 /** Where the server's device list is, and the token to ask with; null unless this device syncs with a Kurumi server. */
@@ -54,7 +56,7 @@ export async function listServerDevices(): Promise<ServerDevices | null> {
 	if (!response?.ok) return null;
 	const body = await response.json().catch(() => null);
 	if (!body || !Array.isArray(body.devices)) return null;
-	return { devices: body.devices, legacy: !!body.legacy, currentIsLegacy: !!body.currentIsLegacy };
+	return { devices: body.devices, legacy: !!body.legacy, currentIsLegacy: !!body.currentIsLegacy, secret: !!body.secret };
 }
 
 /** A token of its own for one more device; null when the server can't make one. */

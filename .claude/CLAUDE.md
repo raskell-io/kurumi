@@ -594,6 +594,15 @@ OpenAI to MMS when the API key is missing.
   `sync/server-devices.ts`, `DeviceList.svelte`): each added device gets
   its own token; one can be removed. Older servers answer 404 and the
   app falls back to sharing this device's token
+- No device left (docs/sync-server.md): the server keeps only hashes, so
+  a lost key can't be shown. Ahead of time: a recovery link
+  (`recoveryLink` in `sync/devices.ts`, a device token named
+  `RECOVERY_NAME`; `DeviceList.svelte` warns while one device is the only
+  way in). Afterwards: the owner sets a `SYNC_TOKEN` secret, and the
+  server's page takes it (`POST /connect` → a pairing link with a token of
+  the new device's own). The by-hand form completes the address
+  (`sync/server-address.ts`: the server's page at `/` answers anyone, so
+  without `/sync` a test looked connected)
 
 ### First-time guidance
 - `$lib/guide.ts` (plain data, unit tested): the six **First steps** and

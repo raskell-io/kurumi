@@ -642,7 +642,7 @@ async function startSyncServer(port, appUrl) {
 		res.end(Buffer.from(await response.arrayBuffer()));
 	});
 	await new Promise((r) => server.listen(port, r));
-	return { bucket, close: () => new Promise((r) => server.close(r)) };
+	return { bucket, env, close: () => new Promise((r) => server.close(r)) };
 }
 
 /** The pairing dialog (DeviceDialog.svelte), once it shows `text`. */
@@ -2670,6 +2670,88 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'sync server: no device left: a saved recovery link, the server\'s own page, or a key typed by hand'(browser) {
+		const SERVER = `http://localhost:${PORT + 13}`;
+		const server = await startSyncServer(PORT + 13, BASE);
+		const titles = (page) => db(page, `let ms; db.memoryObjects.subscribe((v) => (ms = v))(); return ms.map((m) => m.title);`);
+		const back = async (page) => assert.ok((await settled(() => titles(page), (t) => t.includes('Kept safe'), 20_000)).includes('Kept safe'), 'the note is back');
+		try {
+			// The only device connects, writes a note and syncs it
+			const a = await freshPage(browser);
+			await a.page.goto(`${SERVER}/`, { waitUntil: 'load' });
+			await a.page.click('#connect');
+			await waitDeviceDialog(a.page, 'This device now syncs with localhost');
+			await closeDeviceDialog(a.page);
+			await db(a.page, `db.addMemoryObject('Kept safe', 'Still on the server.');`);
+			await clickText(a.page, 'main button', 'Sync now');
+			const onServer = () => Buffer.from(server.bucket.objects.get('kurumi-doc.automerge')?.body ?? []).includes('Kept safe');
+			assert.ok(await settled(onServer, (yes) => yes, 20_000), 'the note reached the server');
+
+			// Settings says that this one device is the only way in, and makes a link to keep
+			await a.page.waitForSelector('[data-testid="way-back-in"].exposed');
+			assert.match(await a.page.$eval('[data-testid="way-back-in"]', (e) => e.innerText), /Only this device can let another one in/);
+			await a.page.click('[data-create-recovery]');
+			await a.page.waitForSelector('[data-recovery-link]');
+			const recovery = await a.page.$eval('[data-recovery-link]', (i) => i.value);
+			assert.match(recovery, /#\/settings\/sync\?pair=/);
+			// It is listed (and removable) like a device, and the warning is gone
+			await a.page.waitForFunction(() => document.querySelector('[data-testid="device-list"] ul').innerText.includes('Recovery link'));
+			assert.equal(await a.page.$('[data-testid="way-back-in"].exposed'), null);
+			await a.page.browserContext().close();
+
+			// 1. That device is gone. A new one, with the saved link
+			const b = await freshPage(browser);
+			await b.page.goto(`${BASE}/`, { waitUntil: 'load' });
+			await b.page.waitForSelector('[data-testid="home-page"]');
+			await clickText(b.page, 'main button', 'Connect this device');
+			await waitDeviceDialog(b.page, 'No device left that syncs?');
+			await b.page.type('#pairing-paste', recovery);
+			await clickText(b.page, '.device-dialog button', 'Connect');
+			await waitDeviceDialog(b.page, 'This device now syncs with localhost');
+			await back(b.page);
+			assert.deepEqual(b.errors, []);
+			await b.page.browserContext().close();
+
+			// 2. No link saved either: the server's page says where to set a key, then takes it
+			const c = await freshPage(browser);
+			await c.page.goto(`${SERVER}/`, { waitUntil: 'load' });
+			assert.match(await c.page.$eval('details', (e) => e.textContent), /Variables and Secrets/);
+			assert.equal(await c.page.$('#key'), null);
+			server.env.SYNC_TOKEN = 'a-key-i-made-up';
+			await c.page.reload({ waitUntil: 'load' });
+			await c.page.type('#key', 'a-key-i-made-ip');
+			await clickText(c.page, 'button', 'Connect Kurumi');
+			await c.page.waitForFunction(() => document.getElementById('error').textContent.includes('That is not the key saved on this server'));
+			await c.page.$eval('#key', (i) => (i.value = ''));
+			await c.page.type('#key', ' a-key-i-made-up');
+			await clickText(c.page, 'button', 'Connect Kurumi');
+			await waitDeviceDialog(c.page, 'This device now syncs with localhost');
+			await back(c.page);
+			await c.page.browserContext().close();
+
+			// 3. Or by hand in Kurumi: the address as people type it (no /sync, a stray space), first with a typo in the key
+			const d = await freshPage(browser);
+			await d.page.goto(`${BASE}/#/settings/sync`, { waitUntil: 'load' });
+			await clickText(d.page, 'main summary', 'Enter a server address and token by hand');
+			await d.page.type('#syncUrl', `${SERVER}/ `);
+			await d.page.type('#syncToken', 'a-key-i-made-ip');
+			await clickText(d.page, 'main button', 'Test connection');
+			await d.page.waitForFunction(() => document.querySelector('main').innerText.includes('The server does not accept this token'));
+			assert.equal(await d.page.$eval('#syncUrl', (i) => i.value), `${SERVER}/sync`);
+			await d.page.click('#syncToken', { clickCount: 3 });
+			await d.page.type('#syncToken', ' a-key-i-made-up ');
+			await clickText(d.page, 'main button', 'Test connection');
+			await d.page.waitForFunction(() => [...document.querySelectorAll('main .k-badge-success')].some((e) => e.textContent.includes('Connected')));
+			await clickText(d.page, 'main button', 'Sync now');
+			await back(d.page);
+			// With the owner's key on the server the page no longer warns: that key is a way back in
+			await d.page.waitForSelector('[data-testid="way-back-in"]');
+			assert.equal(await d.page.$('[data-testid="way-back-in"].exposed'), null);
+		} finally {
+			await server.close();
+		}
+	},
+
 	async 'self-hosted server: the setup link connects, notes land in its folder, a second device joins'(browser) {
 		const { startServer } = await import('../server/kurumi-server.mjs');
 		const dataDir = mkdtempSync(join(tmpdir(), 'kurumi-e2e-server-'));
@@ -2782,7 +2864,7 @@ const scenarios = {
 			await laptop.page.waitForFunction(() => document.querySelectorAll('[data-testid="device-list"] li').length === 1);
 			const refused = await syncOnPhone();
 			assert.equal(refused.success, false);
-			assert.match(refused.error, /403/);
+			assert.equal(refused.error, "The server does not accept this device's key. It was removed from the devices that sync, or the key was mistyped. Connect this device again.");
 			// …and the laptop still syncs; the phone keeps the notes it has
 			assert.deepEqual(await laptop.page.evaluate(async () => (await import('/src/lib/sync/index.ts')).sync()), { success: true });
 			assert.equal((await titles(phone.page)).length, 3);

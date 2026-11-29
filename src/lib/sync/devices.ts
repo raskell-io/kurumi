@@ -123,6 +123,22 @@ export async function connectDevice(pairing: Pairing): Promise<ConnectResult> {
 
 // A token made for a device that hasn't joined yet: shown again instead of
 // making another each time the dialog opens.
+/** The name the server lists a recovery link under. */
+export const RECOVERY_NAME = 'Recovery link';
+
+/**
+ * A link to keep somewhere safe: it connects a device when no other one
+ * is left to add it. A key of its own on the server, so it can be removed
+ * like a device. Null unless this device syncs with a Kurumi server that
+ * gives each device its own key.
+ */
+export async function recoveryLink(): Promise<string | null> {
+	const own = pairingForThisDevice();
+	if (own?.method !== 'r2') return null;
+	const added = await addServerDevice(RECOVERY_NAME);
+	return added ? pairingLink({ method: 'r2', url: own.url, token: added.token }, appOrigin()) : null;
+}
+
 let unclaimed: { id: string; token: string; url: string } | null = null;
 
 /**
