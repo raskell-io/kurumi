@@ -4859,7 +4859,10 @@ const scenarios = {
 		await page.click('button[aria-label="Close agent pane"]');
 
 		// Study this note: straight into its card, and the formula in the question is drawn
-		await page.click('[data-study-note]');
+		// (once the pane has gone: while it closes, the note widens and the button moves from under the pointer)
+		await page.waitForFunction(() => !document.querySelector('button[aria-label="Close agent pane"]'));
+		await page.$eval('[data-study-note]', (b) => b.click());
+		await page.waitForFunction(() => location.hash.startsWith('#/study'));
 		await page.waitForSelector('[data-testid="study-front"] .katex');
 		assert.match(await page.$eval('[data-testid="study-front"]', (e) => e.textContent), /What is/);
 		await page.keyboard.press('Space');
