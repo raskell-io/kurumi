@@ -1,0 +1,10 @@
+// Cloudflare Worker that serves the built site (static assets only).
+// CI deploys it with `wrangler deploy` after the build; see .github/workflows.
+{
+  "name": "kurumi-raskell-io",
+  "compatibility_date": "2026-11-27",
+  "assets": { "directory": "./build", "not_found_handling": "404-page" },
+  "routes": [
+    { "pattern": "kurumi.raskell.io", "custom_domain": true }
+  ]
+}
