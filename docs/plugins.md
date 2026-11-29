@@ -6,6 +6,11 @@ installs [Note tools](../static/plugins/note-tools.js) (note statistics and
 a table of contents). Before anything runs, Kurumi shows what the plugin
 asks to do, and you approve it. Plugins are installed per device.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/settings-plugins-dark.webp">
+  <img src="images/settings-plugins.webp" alt="Settings, Plugins: install a plugin from a link or a file">
+</picture>
+
 ## What a plugin can and can't do
 
 Each plugin runs in its own sandbox (an `<iframe sandbox="allow-scripts">`

@@ -36,6 +36,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Website (/welcome, /manual)
+        run: npm run site
+
       # The site is served by the Cloudflare Worker in wrangler.jsonc. Runs once the repository has the
       # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets.
       - name: Deploy to Cloudflare

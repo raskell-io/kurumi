@@ -28,7 +28,8 @@
   <a href="#what-it-does">Features</a> •
   <a href="#get-started">Get started</a> •
   <a href="#sync">Sync</a> •
-  <a href="docs/README.md">Documentation</a>
+  <a href="https://kurumi.raskell.io/welcome">Overview</a> •
+  <a href="https://kurumi.raskell.io/manual/">Manual</a>
 </p>
 
 <hr />

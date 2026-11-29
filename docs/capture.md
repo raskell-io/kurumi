@@ -10,6 +10,11 @@ in search, Ask Kurumi, the graph and the calendar.
 button. A new note you never type into is discarded when you leave it.
 The [editor](editor.md) page covers the syntax.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/editor-dark.webp">
+  <img src="images/editor.webp" alt="A note with headings, a list, people, a date, links to other notes and tags">
+</picture>
+
 **Templates** (`/templates`): Markdown with placeholders, filled in when
 you use them. Kurumi starts you off with *Meeting Notes*, *Daily Journal*
 and *Project Brief*. Placeholders:
@@ -30,6 +35,11 @@ and *Project Brief*. Placeholders:
 template the first time. `/daily/2026-10-30` opens any other day. On the
 first start each day Kurumi can also write a short digest of yesterday,
 but only if something happened.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/daily-dark.webp">
+  <img src="images/daily.webp" alt="Today's daily note, started from the Daily Journal template with its prompts">
+</picture>
 
 ## Voice memos
 

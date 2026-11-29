@@ -12,7 +12,14 @@ import { msg } from '$lib/i18n';
 import type { MemoryObject } from '$lib/db/types';
 import { wikilinksToText } from '$lib/wikilinks';
 
-export const DOCS_URL = 'https://github.com/raskell-io/kurumi/blob/main/docs';
+/** The website: what Kurumi is, and the manual (the guides in docs/ as pages; scripts/site.mjs). */
+export const SITE_URL = 'https://kurumi.raskell.io';
+
+/** A guide in the manual, from its file in docs/: `manualUrl('sync.md#pick-a-method')`. */
+export function manualUrl(doc: string): string {
+	const [file, anchor] = doc.split('#');
+	return `${SITE_URL}/manual/${file.replace(/\.md$/, '')}${anchor ? `#${anchor}` : ''}`;
+}
 
 /** What a step or guide's button does; the components map these to the app. */
 export type GuideAction = 'new-note' | 'voice' | 'meeting' | 'search' | 'daily' | 'add-device' | 'connect-device' | 'export' | 'ai' | 'study';

@@ -45,6 +45,11 @@ Any folder can be a database: right-click it → *Open as database*, or
 ⌘K → *New database*. Its notes are the rows, and you add properties:
 text, number, select, multi-select, date, checkbox, URL, person, and:
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/database-dark.webp">
+  <img src="images/database.webp" alt="A folder opened as a database: its notes as rows of a table, with filter, sort and properties">
+</picture>
+
 - **Relation:** links to rows of another database (or any note). Pick them
   from a list; typing a new name adds a row there.
 - **Rollup:** sums up a relation: count, sum, average, min, max, earliest or
@@ -110,6 +115,11 @@ back.
 - **Topics and projects** found in recordings can be deduplicated the
   same way in `/topics`.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/people-dark.webp">
+  <img src="images/people.webp" alt="The People list with two people, their role and company">
+</picture>
+
 ### People
 
 Each person has a page (click any `@mention`): contact details (with a
@@ -174,6 +184,11 @@ the web, **files**, and **dates**: every `//date`, event, open to-do by
 due date and the next date of each recurring meeting, grouped into
 overdue, today, next week and later.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/references-dark.webp">
+  <img src="images/references.webp" alt="References on the Tags tab, with the tabs for people, topics, projects, organizations, dates, links, files and unwritten links">
+</picture>
+
 - **Files** lists every PDF, attachment, recording and image your notes
   hold, with the notes each is in. A PDF or attachment opens from there.
 - **Unwritten** lists every `[[link]]` to a note that doesn't exist yet,
@@ -218,6 +233,11 @@ line beside each title says what they have in common. It needs no AI and
 no download. When the on-device search model is loaded, notes that are
 close in meaning are listed first.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/note-links-dark.webp">
+  <img src="images/note-links.webp" alt="The foot of a note: the notes that link to it, and related notes with what they share">
+</picture>
+
 ## Note history
 
 The clock button at the top of a note opens its earlier versions.
@@ -256,3 +276,8 @@ dot to preview the note, `/` to search, scroll to zoom.
   it or writes it for the week shown; ⌘K *Write weekly review* and the
   agent chat can write it too. Writing it again replaces it.
 - **Trash:** deleted notes wait here until you restore or empty them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/calendar-dark.webp">
+  <img src="images/calendar.webp" alt="The calendar for the month, with notes and due to-dos on their days">
+</picture>

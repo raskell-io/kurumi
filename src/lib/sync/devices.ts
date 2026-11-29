@@ -14,6 +14,7 @@ import { isLockMessage } from './crypto';
 import { getSyncMethod, setSyncMethod, isSyncConfigured, sync } from './service';
 import { PUBLIC_APP_URL, pairingLink, samePairing, type Pairing } from './pairing';
 import { addServerDevice, describeThisDevice, listServerDevices, nameThisDevice } from './server-devices';
+import { storedSyncServer } from './server-address';
 
 /** Which dialog is open (DeviceDialog.svelte, mounted by the layout). */
 export const deviceDialog = writable<null | 'add' | 'connect'>(null);
@@ -29,9 +30,8 @@ export function pairingForThisDevice(): Pairing | null {
 	if (!isSyncConfigured()) return null;
 	switch (getSyncMethod()) {
 		case 'r2': {
-			const url = localStorage.getItem('kurumi-sync-url');
-			const token = localStorage.getItem('kurumi-sync-token');
-			return url && token ? { method: 'r2', url, token } : null;
+			const server = storedSyncServer();
+			return server ? { method: 'r2', ...server } : null;
 		}
 		case 'git': {
 			const config = getGitSyncConfig();

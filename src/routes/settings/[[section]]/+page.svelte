@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { syncAddress, syncToken as cleanSyncToken } from '$lib/sync/server-address';
+	import { storedSyncServer, syncAddress, syncToken as cleanSyncToken } from '$lib/sync/server-address';
 	import { t, msg } from '$lib/i18n';
 	import { dialog } from '$lib/actions/overlay';
 	import { switchInstantly } from '$lib/motion';
@@ -157,8 +157,9 @@
 		unregisterPeriodicSync
 	} from '$lib/notifications';
 
-	let syncToken = $state(typeof localStorage !== 'undefined' ? localStorage.getItem('kurumi-sync-token') || '' : '');
-	let syncUrl = $state(typeof localStorage !== 'undefined' ? localStorage.getItem('kurumi-sync-url') || '' : '');
+	// An address saved without https:// or /sync is put right as it is read.
+	let syncToken = $state(storedSyncServer()?.token ?? '');
+	let syncUrl = $state(storedSyncServer()?.url ?? '');
 
 	// One name per sync method, everywhere on this page (the choice and the
 	// "also copy to" list).
@@ -839,8 +840,8 @@
 		if ($pairingApplied === 0) return;
 		untrack(() => {
 			syncMethod = getSyncMethod();
-			syncUrl = localStorage.getItem('kurumi-sync-url') || '';
-			syncToken = localStorage.getItem('kurumi-sync-token') || '';
+			syncUrl = storedSyncServer()?.url ?? '';
+			syncToken = storedSyncServer()?.token ?? '';
 			r2Configured = isR2SyncConfigured();
 			loadWebDAVConfig();
 			loadAzureBlobConfig();
@@ -1550,7 +1551,7 @@
 											</a>
 											<a
 												class="k-btn k-btn-ghost"
-												href="https://github.com/raskell-io/kurumi/blob/main/docs/self-hosting.md"
+												href="https://kurumi.raskell.io/manual/self-hosting"
 												target="_blank"
 												rel="noopener noreferrer"
 											>
@@ -1567,7 +1568,7 @@
 										<div class="grid gap-3 pb-3">
 											<div>
 												<label for="syncUrl" class="k-label">{$t('Worker URL')}</label>
-												<input id="syncUrl" type="url" bind:value={syncUrl} placeholder="https://kurumi-sync.your-domain.workers.dev/sync" class="k-input" />
+												<input id="syncUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" bind:value={syncUrl} placeholder="https://kurumi-sync.your-domain.workers.dev/sync" class="k-input" />
 											</div>
 											<div>
 												<label for="syncToken" class="k-label">{$t('Sync token')}</label>

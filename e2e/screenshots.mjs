@@ -160,6 +160,175 @@ try {
 	rmSync(profile, { recursive: true, force: true });
 }
 
+/** The quick switcher: open a note of the example vault by its title. */
+async function openNote(page, title) {
+	await page.keyboard.down(MOD);
+	await page.keyboard.press('o');
+	await page.keyboard.up(MOD);
+	await sleep(400);
+	await page.keyboard.type(title);
+	await sleep(700);
+	await page.keyboard.press('Enter');
+	await page.waitForFunction((t) => document.querySelector('[aria-label="Note title"]')?.value === t, { timeout: 10_000 }, title);
+	await sleep(900);
+}
+
+/**
+ * The screens the manual walks through (docs/tour.md and the guides), one
+ * picture each. A screen that can't be reached is reported and skipped, so
+ * the others are still taken.
+ */
+async function manualSet(page) {
+	const failed = [];
+	const take = async (name, reach) => {
+		try {
+			await reach();
+			await shot(page, name);
+		} catch (err) {
+			failed.push(name);
+			console.log(`  ✗ ${name}: ${err.message.split('\n')[0]}`);
+		}
+	};
+	const screen = (name, path, text, wait = 600) =>
+		take(name, async () => {
+			await go(page, path);
+			if (text) await mainIncludes(page, text);
+			await sleep(wait);
+		});
+
+	// Notes and the editor
+	await take('editor', async () => {
+		await go(page, '/');
+		await openNote(page, 'Falcon launch brief');
+	});
+	await take('note-links', async () => {
+		// The foot of a note: what links here and what is related
+		await page.evaluate(() => {
+			const foot = [...document.querySelectorAll('main h2, main h3, main summary, main button')].find((e) => /Linked from|Backlinks|Related/.test(e.textContent));
+			foot?.scrollIntoView({ block: 'start' });
+		});
+		await sleep(600);
+	});
+	await take('toggles', async () => {
+		await openNote(page, 'Launch review prep');
+		await page.evaluate(() => document.querySelector('main .kurumi-toggle-caret')?.click());
+		await sleep(400);
+	});
+	await take('split', async () => {
+		await openNote(page, 'Falcon launch brief');
+		// Alt+click a note in the tree: it opens beside this one
+		await page.evaluate(() => {
+			const row = [...document.querySelectorAll('.note-row')].find((r) => r.textContent.includes('Customer interviews'));
+			row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, altKey: true }));
+		});
+		await page.waitForSelector('.split-pane .ProseMirror', { timeout: 10_000 });
+		await sleep(800);
+	});
+	await page.click('button[aria-label="Close split view"]').catch(() => {});
+	await take('quick-switcher', async () => {
+		await page.keyboard.down(MOD);
+		await page.keyboard.press('o');
+		await page.keyboard.up(MOD);
+		await sleep(600);
+	});
+	await page.keyboard.press('Escape');
+	await take('slash-menu', async () => {
+		await openNote(page, 'Customer interviews');
+		await page.click('main .ProseMirror p:last-of-type');
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('/');
+		await sleep(700);
+	});
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Backspace');
+	await page.keyboard.press('Backspace');
+	await sleep(1500);
+
+	// The sidebar, top to bottom
+	await screen('inbox', '/inbox', null, 900);
+	await take('daily', async () => {
+		await go(page, '/daily');
+		await page.waitForSelector('main .ProseMirror', { timeout: 15_000 });
+		await sleep(1200);
+	});
+	await screen('calendar', '/calendar', null, 900);
+	await take('todos-waiting', async () => {
+		await go(page, '/actions');
+		await sleep(600);
+		await clickText(page, 'main button', 'Waiting for');
+		await sleep(700);
+	});
+	await take('todos-board', async () => {
+		await clickText(page, 'main button', 'Active');
+		await clickText(page, 'main button', 'Board');
+		await sleep(700);
+	});
+	// Back to the list: the choice is remembered
+	await clickText(page, 'main button', 'List').catch(() => {});
+	await screen('projects', '/projects', 'Falcon launch');
+	await screen('meetings', '/meetings', 'Falcon weekly');
+	await screen('decisions', '/decisions', 'Signup form drops to three fields');
+	await screen('questions', '/questions', 'Which SSO vendor fits our budget?');
+	await screen('people', '/people', 'Ana Ruiz');
+	await take('references', async () => {
+		await go(page, '/references');
+		await sleep(700);
+	});
+	await screen('read', '/read', null, 1200);
+	await take('templates', async () => {
+		await go(page, '/templates');
+		await sleep(600);
+		// The example vault starts without any: add the starter set
+		await clickText(page, 'main button', 'Add starter templates').catch(() => {});
+		await sleep(900);
+	});
+	await screen('review', '/review', null, 1200);
+	await screen('help', '/help', 'First steps', 800);
+	await take('database', async () => {
+		await go(page, '/');
+		const projects = await page.evaluateHandle(() => [...document.querySelectorAll('.folder-row')].find((r) => r.textContent.includes('Projects')));
+		await projects.click({ button: 'right' });
+		await sleep(400);
+		await clickText(page, 'button, [role="menuitem"]', 'Open as database');
+		await page.waitForFunction(() => location.hash.includes('/database/') || location.pathname.includes('/database/'), { timeout: 10_000 });
+		await sleep(1500);
+	});
+
+	// The assistant, before a key is set: what it asks for
+	await take('assistant', async () => {
+		await go(page, '/');
+		await openNote(page, 'Falcon launch brief');
+		await page.keyboard.down(MOD);
+		await page.keyboard.press('Backquote');
+		await page.keyboard.up(MOD);
+		await page.waitForSelector('button[aria-label="Close agent pane"]', { timeout: 10_000 });
+		await sleep(900);
+	});
+	await page.click('button[aria-label="Close agent pane"]').catch(() => {});
+
+	// Settings
+	for (const section of ['appearance', 'local-ai', 'ai', 'shortcuts', 'data', 'plugins', 'labs', 'about']) {
+		await screen(`settings-${section}`, `/settings/${section}`, null, 900);
+	}
+
+	// A phone
+	await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+	await take('home-phone', async () => {
+		await go(page, '/');
+		await mainIncludes(page, 'Ask Kurumi');
+	});
+	await take('note-phone', async () => {
+		const noteId = await page.evaluate(() => JSON.parse(localStorage.getItem('kurumi-recent-notes') ?? '[]')[0]);
+		await go(page, `/memory/${noteId}`);
+		await page.waitForSelector('main .ProseMirror', { timeout: 15_000 });
+		await sleep(1200);
+	});
+	await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 });
+	await page.reload({ waitUntil: 'load' });
+	if (failed.length) console.log(`  not taken: ${failed.join(', ')}`);
+}
+
 /** The app shell, for a design review: the same screens in every run. */
 async function designSet(page) {
 	const notesOnly = !!FONT;
@@ -339,4 +508,6 @@ async function docsSet(page) {
 	await go(page, '/settings/offline');
 	await mainIncludes(page, 'Offline');
 	await shot(page, 'settings-offline');
+
+	await manualSet(page);
 }

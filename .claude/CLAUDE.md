@@ -938,6 +938,20 @@ npm run screenshots  # production build + docs/images/*.webp from the example
                      # vault (e2e/screenshots.mjs; THEME=dark for *-dark.webp)
 ```
 
+**Website** (`site/`, `scripts/site.mjs`, `scripts/site-lib.ts`; `npm run
+site` after a build, run by the deploy): plain HTML and one stylesheet, no
+script, written into `build/`. `/welcome` is the marketing page
+(`site/welcome.html`: every claim is something the app does, and it says
+what Kurumi is not; change it with the app). `/manual/` is the guides in
+`docs/` as pages: `docs/README.md` is the contents (a guide not listed
+there fails the build), links between guides and heading anchors work in
+both places, `docs/tour.md` shows every screen. `site.test.ts` builds it
+and fails on a dead link, a missing picture or a screenshot without its
+dark twin. The service worker leaves `/welcome` and `/manual` to the
+network. The app links there through `manualUrl()` / `SITE_URL`
+(`$lib/guide.ts`). `manualSet` in `e2e/screenshots.mjs` takes the manual's
+screens; a new screen in the tour gets a shot there.
+
 **Docs:** README.md is the short overview; user and developer guides
 live in `docs/` (index: `docs/README.md`). A user-visible change updates
 the guide that covers it; a changed screen means re-running

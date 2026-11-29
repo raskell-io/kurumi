@@ -11,7 +11,7 @@
 	 * Scanning inside the app matters on iPhone and iPad: the Home Screen app
 	 * keeps its own data, so a link opened in Safari sets up Safari, not it.
 	 */
-	import { DOCS_URL } from '$lib/guide';
+	import { manualUrl } from '$lib/guide';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { Camera, Check, Copy, Loader2, Share2, Smartphone, X } from 'lucide-svelte';
@@ -326,7 +326,7 @@
 				{#if pasteError}<p class="text-xs text-[var(--color-danger)]" role="alert">{pasteError}</p>{/if}
 			</form>
 			<p class="text-xs text-[var(--color-text-muted)]">
-				{@html $t.html('No device left that syncs? A recovery link works here too. Without one: <a href="{url}" target="_blank" rel="noopener noreferrer">how to get back in</a>.', { url: `${DOCS_URL}/sync-server.md#no-device-left-that-syncs` })}
+				{@html $t.html('No device left that syncs? A recovery link works here too. Without one: <a href="{url}" target="_blank" rel="noopener noreferrer">how to get back in</a>.', { url: manualUrl('sync-server.md#no-device-left-that-syncs') })}
 			</p>
 		{:else if step === 'confirm'}
 			<p class="text-sm text-[var(--color-text)]">{@html $t.html('Sync this device with <strong class="break-all">{target}</strong>?', { target })}</p>

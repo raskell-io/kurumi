@@ -7,6 +7,8 @@
  * falls back to sharing this device's own token, as before.
  */
 
+import { storedSyncServer } from './server-address';
+
 export interface ServerDevice {
 	id: string;
 	name: string;
@@ -27,9 +29,9 @@ export interface ServerDevices {
 
 /** Where the server's device list is, and the token to ask with; null unless this device syncs with a Kurumi server. */
 function endpoint(): { url: string; token: string } | null {
-	const sync = localStorage.getItem('kurumi-sync-url');
-	const token = localStorage.getItem('kurumi-sync-token');
-	if (!sync || !token) return null;
+	const server = storedSyncServer();
+	if (!server) return null;
+	const { url: sync, token } = server;
 	try {
 		const url = new URL(sync);
 		url.pathname = url.pathname.replace(/\/sync\/?$/, '') + '/devices';

@@ -10,7 +10,7 @@
 	import FirstSteps from '$lib/components/FirstSteps.svelte';
 	import { vaults, setCurrentVault } from '$lib/db';
 	import { createExampleVault, EXAMPLE_VAULT_NAME } from '$lib/example-vault';
-	import { DOCS_URL, GUIDES } from '$lib/guide';
+	import { GUIDES, manualUrl } from '$lib/guide';
 	import { t } from '$lib/i18n';
 	import { reportDialog } from '$lib/diagnostics';
 	import { runGuideAction } from '$lib/guide-actions';
@@ -61,7 +61,7 @@
 						{#each guide.actions as item, i (item.action)}
 							<button class="k-btn k-btn-sm {i === 0 ? 'k-btn-primary' : ''}" onclick={() => runGuideAction(item.action)}>{$t(item.label)}</button>
 						{/each}
-						<a class="k-btn k-btn-ghost k-btn-sm no-underline" href="{DOCS_URL}/{guide.doc}" target="_blank" rel="noopener noreferrer">
+						<a class="k-btn k-btn-ghost k-btn-sm no-underline" href={manualUrl(guide.doc)} target="_blank" rel="noopener noreferrer">
 							{$t('Full guide (in English)')} <ArrowUpRight class="h-3.5 w-3.5" />
 						</a>
 					</div>
@@ -74,7 +74,7 @@
 		<button class="k-btn" onclick={exploreExample}><Compass class="h-4 w-4" />{$t('Explore the example vault')}</button>
 		<a class="k-btn k-btn-ghost no-underline" href="/settings/shortcuts">{$t('Keyboard shortcuts')}</a>
 		<button class="k-btn k-btn-ghost" onclick={() => reportDialog.set(true)}>{$t('Report a problem')}</button>
-		<a class="k-btn k-btn-ghost no-underline" href="{DOCS_URL}/troubleshooting.md" target="_blank" rel="noopener noreferrer">
+		<a class="k-btn k-btn-ghost no-underline" href={manualUrl('troubleshooting.md')} target="_blank" rel="noopener noreferrer">
 			{$t('Troubleshooting (in English)')} <ArrowUpRight class="h-3.5 w-3.5" />
 		</a>
 	</div>

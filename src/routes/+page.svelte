@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SITE_URL } from '$lib/guide';
 	import { importShared } from '$lib/incoming';
 import { t, msg } from '$lib/i18n';
 	import { takeAll, type SharedPayload } from '$lib/pwa';
@@ -533,6 +534,9 @@ import { t, msg } from '$lib/i18n';
 			<a href="/help" class="k-btn k-btn-ghost mt-1 no-underline">
 				<LifeBuoy class="h-4 w-4" />
 				{$t('New here? The two-minute guide')}
+			</a>
+			<a href="{SITE_URL}/welcome" target="_blank" rel="noopener" class="mt-3 text-sm text-[var(--color-text-faint)] hover:text-[var(--color-text)]">
+				{$t('What is Kurumi?')}
 			</a>
 
 			<ul class="mx-auto mt-12 w-full max-w-sm divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] text-left">

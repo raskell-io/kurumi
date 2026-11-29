@@ -106,8 +106,8 @@ import {
 } from './blobs';
 import type { MemoryObject, Folder, Person, Event, ActionItem } from '$lib/db/types';
 
-const SYNC_URL_KEY = 'kurumi-sync-url';
-const SYNC_TOKEN_KEY = 'kurumi-sync-token';
+import { storedSyncServer } from './server-address';
+
 const SYNC_METHOD_KEY = 'kurumi-sync-method';
 const MIRROR_METHODS_KEY = 'kurumi-sync-mirrors';
 const MIN_SYNC_INTERVAL_MS = 10000;
@@ -174,13 +174,7 @@ export function setSyncMethod(method: SyncMethod): void {
 }
 
 function getSyncConfig(): SyncConfig | null {
-	if (typeof localStorage === 'undefined') return null;
-
-	const url = localStorage.getItem(SYNC_URL_KEY);
-	const token = localStorage.getItem(SYNC_TOKEN_KEY);
-
-	if (!url || !token) return null;
-	return { url, token };
+	return storedSyncServer();
 }
 
 export function isR2SyncConfigured(): boolean {
@@ -307,6 +301,8 @@ async function pushToRemote(config: SyncConfig, binary: Uint8Array): Promise<voi
 	});
 
 	if (response.status === 401 || response.status === 403) throw new Error(KEY_REFUSED);
+	// Something answered that takes no notes: another site, or the server's address without /sync.
+	if (response.status === 404 || response.status === 405) throw new Error(NOT_A_SYNC_SERVER);
 	if (!response.ok) {
 		throw new Error(`Push failed: ${response.status}`);
 	}
@@ -399,9 +395,9 @@ async function syncR2(): Promise<{ success: boolean; error?: string }> {
 			const localBinary = binaryToPush();
 			await pushToRemote(config, await sealForSync(localBinary));
 		} catch (pushErr) {
-			const message = pushErr instanceof Error ? pushErr.message : msg('Failed to push');
-			setSyncError(`Push failed: ${message}`);
-			return { success: false, error: `Push failed: ${message}` };
+			const message = lockMessage(pushErr) ?? `Push failed: ${pushErr instanceof Error ? pushErr.message : 'Failed to push'}`;
+			setSyncError(message);
+			return { success: false, error: message };
 		}
 
 		// Step 4: round-trip referenced blobs (images/audio).

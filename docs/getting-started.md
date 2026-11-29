@@ -71,6 +71,11 @@ exports, or a JSON backup from another Kurumi. See
   notes live, AI. Each ends in a button that does the thing and a link to
   the full guide here.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/help-dark.webp">
+  <img src="images/help.webp" alt="The Guide: the first steps, ticked off as you do them, and how-tos">
+</picture>
+
 ## Use it on more than one device
 
 Data stays on each device until you set up [sync](sync.md). The easiest

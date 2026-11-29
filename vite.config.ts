@@ -127,7 +127,8 @@ export default defineConfig({
 				importScripts: ['sw-notify.js'],
 				// Discovery files must reach the network as real text files, never
 				// the app shell the navigation fallback would answer with.
-				navigateFallbackDenylist: [/^\/(robots\.txt|sitemap\.xml|llms\.txt)$/],
+				// The website (scripts/site.mjs) is pages of its own, not the app.
+				navigateFallbackDenylist: [/^\/(robots\.txt|sitemap\.xml|llms\.txt)$/, /^\/(welcome|manual)(\/|\.html|$)/],
 				runtimeCaching: [
 					{
 						// The chosen editor face (see globIgnores above). The page

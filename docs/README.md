@@ -2,12 +2,14 @@
 
 Kurumi is a local-first second brain that runs in your browser. These
 pages explain how to use it, how to sync it, and how it works inside.
-The [project README](../README.md) is the short overview.
+The [project README](../README.md) is the short overview; the same guides
+read as a website at [kurumi.raskell.io/manual](https://kurumi.raskell.io/manual/).
 
 ## Using Kurumi
 
 | Guide | What's in it |
 |-------|--------------|
+| [Tour](tour.md) | Kurumi screen by screen: what every part of the sidebar and of a note is for, with a picture of each |
 | [Getting started](getting-started.md) | Install the app, find your way around, try the example vault, bring in your notes |
 | [Capture](capture.md) | Notes, voice memos, meetings, files, photos, sharing from other apps, daily notes |
 | [Editor](editor.md) | Markdown syntax, links to headings and blocks, embeds and synced blocks, columns, math, live queries, themes and CSS, vim mode |

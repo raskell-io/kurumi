@@ -7,16 +7,18 @@ Kurumi (クルミ, "walnut" in Japanese) is a personal knowledge and memory app 
 ## Links
 
 - [Kurumi](https://kurumi.raskell.io/): the app
+- [What Kurumi is](https://kurumi.raskell.io/welcome): overview of what it does, what it is not, and where it runs
+- [Manual](https://kurumi.raskell.io/manual/): every guide, starting with a [tour](https://kurumi.raskell.io/manual/tour) of each screen
 - [Source code](https://github.com/raskell-io/kurumi): GitHub repository
 - [Apps by raskell.io](https://raskell.io/apps/): the Kurumi entry among the author's apps
 - [Raffael Schneider](https://raskell.io/about/): the author
 
 ## Optional
 
-- [Documentation](https://github.com/raskell-io/kurumi/blob/main/docs/README.md): all guides
-- [Getting started](https://github.com/raskell-io/kurumi/blob/main/docs/getting-started.md): install, example vault, importing notes
-- [Sync](https://github.com/raskell-io/kurumi/blob/main/docs/sync.md): every sync method and how merging works
-- [Your own sync server](https://github.com/raskell-io/kurumi/blob/main/docs/sync-server.md): one-click setup on Cloudflare
-- [Self-hosting](https://github.com/raskell-io/kurumi/blob/main/docs/self-hosting.md): the sync server on your own machine (Docker or Node), storage you already run, hosting the app
-- [AI](https://github.com/raskell-io/kurumi/blob/main/docs/ai.md): on-device models, remote providers, what leaves the device
-- [Architecture](https://github.com/raskell-io/kurumi/blob/main/docs/architecture.md): how storage, merging and sync work
+- [Documentation](https://kurumi.raskell.io/manual/): all guides
+- [Getting started](https://kurumi.raskell.io/manual/getting-started): install, example vault, importing notes
+- [Sync](https://kurumi.raskell.io/manual/sync): every sync method and how merging works
+- [Your own sync server](https://kurumi.raskell.io/manual/sync-server): one-click setup on Cloudflare
+- [Self-hosting](https://kurumi.raskell.io/manual/self-hosting): the sync server on your own machine (Docker or Node), storage you already run, hosting the app
+- [AI](https://kurumi.raskell.io/manual/ai): on-device models, remote providers, what leaves the device
+- [Architecture](https://kurumi.raskell.io/manual/architecture): how storage, merging and sync work

@@ -28,6 +28,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Website (/welcome, /manual)
+        run: npm run site
+
   browser:
     # Headless Chrome against `vite dev` (e2e/smoke.mjs), then against a
     # production build with the service worker (e2e/pwa.mjs).

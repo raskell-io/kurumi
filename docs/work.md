@@ -36,6 +36,11 @@ assignee. Add one with `@Name` in the text to assign it.
 - **Keyboard:** `j`/`k` to move, `Space` to select several, `x` done,
   `e` edit, `d` delete, `Enter` opens the source note.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/todos-board-dark.webp">
+  <img src="images/todos-board.webp" alt="To-dos as a board with the columns Open, In progress and Done">
+</picture>
+
 **Checkboxes in notes are to-dos.** Every `- [ ]` line in any note shows
 here, linked to its note, and the two stay in step: tick the box in the
 note or mark the to-do done, and the other follows. Write the due date
@@ -65,6 +70,11 @@ difference. The *Waiting for* tab groups them by person, and each
 [person page](organize-and-recall.md#people) shows what's waiting on
 them.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/todos-waiting-dark.webp">
+  <img src="images/todos-waiting.webp" alt="The Waiting for tab: to-dos grouped by the person they are assigned to">
+</picture>
+
 ## Meetings
 
 `/meetings` (recurring meetings): a 1:1 or weekly sync with its people, rhythm, project and a
@@ -88,11 +98,21 @@ Past meetings are listed below.
 Meeting summaries add their decisions here by themselves; from any note,
 ⋯ → *Log a decision*.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/decisions-dark.webp">
+  <img src="images/decisions.webp" alt="The decision log, each decision with its reason, date and the meeting it came from">
+</picture>
+
 ## Questions
 
 `/questions`: questions stay open until answered or dropped. Meetings
 add their unresolved questions by themselves; from any note, ⋯ → *Add an
 open question*.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/questions-dark.webp">
+  <img src="images/questions.webp" alt="Open questions, one of them assigned to a person in a project">
+</picture>
 
 ## Suggested reminders
 
@@ -117,6 +137,11 @@ and due to-dos, suggested reminders and drafts to review. Housekeeping
 under *Tidy up* and isn't counted. Tags does the same with its clean-up
 suggestions (possible duplicates, tags used once). On list pages the
 keyboard keys are behind the keyboard button beside the title (or `?`).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/inbox-dark.webp">
+  <img src="images/inbox.webp" alt="The inbox: an overdue to-do and one due today">
+</picture>
 
 ## Notifications
 

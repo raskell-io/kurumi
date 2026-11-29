@@ -76,6 +76,11 @@ Markdown shortcuts work as you type: `#` + space for a heading, `-` for
 a list, `1.` for a numbered list, `>` for a quote, ```` ``` ```` for code.
 Selected text takes `Cmd/Ctrl+B` / `I`.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/toggles-dark.webp">
+  <img src="images/toggles.webp" alt="A note with toggles: one is open and shows its answer, the others show only their title">
+</picture>
+
 | Syntax | Result |
 |--------|--------|
 | `[] ` or `/checkbox` | A to-do checkbox you can click |
@@ -106,6 +111,11 @@ Type `/` for blocks: headings, lists, checkbox, quote, divider, code
 block, table, two or three columns, callouts, highlight, toggle, image,
 *Take photo*, embed another note, math, a date, a person, a tag, a link, a
 **database** (a new one, shown in the note) and a **live query**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/slash-menu-dark.webp">
+  <img src="images/slash-menu.webp" alt="The slash menu open in a note, listing headings, lists, checkbox and quote">
+</picture>
 
 **Toggle headings:** hover a heading for the caret in the margin; it folds the
 section below it. Folds are kept per note on this device and don't change the
@@ -188,6 +198,11 @@ Alt+click a note in the tree or a `[[link]]` to open it in a split pane.
 Both panes reload when the note changes elsewhere, unless you're typing
 in it.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/split-dark.webp">
+  <img src="images/split.webp" alt="Two notes open side by side, the second in a pane on the right">
+</picture>
+
 ## History
 
 Every note keeps its earlier versions: the clock icon in the note header
@@ -197,3 +212,8 @@ lists them, and you can restore any of them.
 
 A formatting bar sits above the on-screen keyboard: headings, lists,
 checkboxes, bold, links and more.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/note-phone-dark.webp">
+  <img src="images/note-phone.webp" alt="A note on a phone, with the row of buttons for icon, project, topic, image, photo, voice and meeting">
+</picture>

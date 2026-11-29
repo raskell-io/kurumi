@@ -17,6 +17,7 @@
 		"test:pwa": "vite build && node e2e/pwa.mjs",
 		"test:live": "node e2e/live-openai.mjs",
 		"screenshots": "vite build && node e2e/screenshots.mjs",
+		"site": "node scripts/site.mjs",
 		"i18n": "node scripts/i18n.mjs"
 	},
 	"devDependencies": {

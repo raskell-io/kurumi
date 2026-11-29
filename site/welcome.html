@@ -1,0 +1,319 @@
+<!-- The body of /welcome. scripts/site.mjs wraps it in the page shell and
+     fills {{shot:name|alt}} (a screenshot from docs/images, light and dark),
+     {{phone:name|alt}} and {{version}}. Every claim here is something the
+     app does today: change the page when the app changes. -->
+
+<div class="hero">
+	<div class="wrap">
+		<p class="eyebrow">Kurumi · クルミ, walnut, because it looks like a brain</p>
+		<h1>Offload a thought in seconds. Find it again when it matters.</h1>
+		<p class="lead">
+			A second brain for notes, voice memos and meetings. It runs in your browser, works offline, and keeps
+			everything in plain files that you own.
+		</p>
+		<div class="cta">
+			<a class="btn primary" href="/">Open Kurumi</a>
+			<a class="btn" href="https://github.com/raskell-io/kurumi/releases/latest" rel="noopener">Get the desktop app</a>
+		</div>
+		<ul class="ticks">
+			<li>Free and open source</li>
+			<li>No account</li>
+			<li>Works offline</li>
+		</ul>
+		{{shot:home|Kurumi's home page: a field to capture a thought, today's to-dos, what you are waiting for, Ask Kurumi and recent notes}}
+	</div>
+</div>
+
+<section id="what" class="soft">
+	<div class="wrap">
+		<div class="section-head">
+			<p class="kicker">What it does</p>
+			<h2>One place for what you write, say and hear</h2>
+			<p>
+				Most notes apps are good at storing. Kurumi is built around the whole loop: get the thought down with no
+				friction, find it again without remembering where you put it, and act on what it asked of you.
+			</p>
+		</div>
+
+		<div class="feature">
+			<div>
+				<p class="kicker">Capture</p>
+				<h3>Write it, say it, or record the meeting</h3>
+				<p>
+					A Markdown editor that stays out of the way, and a microphone for when typing is too slow.
+				</p>
+				<ul>
+					<li>Link notes with <code>[[</code>, mention people with <code>@</code>, tag with <code>#</code>, date with <code>//</code></li>
+					<li>Voice memos and meetings are transcribed and summarized, with to-dos and decisions pulled out for you to review</li>
+					<li>Tables, callouts, toggles, columns, diagrams and formulas; paste or drop any file</li>
+					<li>A daily note, templates, and sharing into Kurumi from other apps</li>
+				</ul>
+				<a class="more" href="/manual/capture">How capture works →</a>
+			</div>
+			{{shot:editor|A note in the editor with headings, a list, people, a date, links to other notes and tags}}
+		</div>
+
+		<div class="feature flip">
+			<div>
+				<p class="kicker">Recall</p>
+				<h3>Ask your notes, and get the note back with the answer</h3>
+				<p>
+					Search by the words you remember or by what you meant. Answers cite the notes they came from.
+				</p>
+				<ul>
+					<li>Search and jump with one shortcut, from anywhere</li>
+					<li>Ask a question in your own words; the answer links to its sources</li>
+					<li>Every note shows what links to it and what is related, with no setup</li>
+					<li>Browse by person, tag, date, graph or calendar; turn a folder into a database</li>
+				</ul>
+				<a class="more" href="/manual/organize-and-recall">How recall works →</a>
+			</div>
+			{{shot:command-palette|The command palette searching for "falcon" and listing the notes that match}}
+		</div>
+
+		<div class="feature">
+			<div>
+				<p class="kicker">Act</p>
+				<h3>The follow-up doesn't get lost in the note</h3>
+				<p>
+					A checkbox in a meeting note is a to-do with an owner and a date. Kurumi keeps track of them for you.
+				</p>
+				<ul>
+					<li>To-dos as a list or a board, due today on the home page</li>
+					<li>Waiting for: what you asked of whom, and since when</li>
+					<li>Projects gather their notes, to-dos, decisions and open questions</li>
+					<li>Recurring meetings keep a running agenda for next time</li>
+				</ul>
+				<a class="more" href="/manual/work">How work is tracked →</a>
+			</div>
+			{{shot:project|A project page with its to-dos, open questions and decisions}}
+		</div>
+	</div>
+</section>
+
+<section id="study">
+	<div class="wrap">
+		<div class="feature flip">
+			<div>
+				<p class="kicker">Study</p>
+				<h3>Your notes quiz you, right before you forget</h3>
+				<p>
+					Put a question in a toggle's title and the answer inside. That is a flashcard. There is no deck to
+					build and nothing to configure.
+				</p>
+				<ul>
+					<li>Spaced repetition with FSRS, the scheduler behind modern flashcard apps</li>
+					<li>Decks follow your folders, notes and headings</li>
+					<li>A streak, a daily goal and levels, and no nagging</li>
+					<li>No AI involved: it is arithmetic on your device</li>
+				</ul>
+				<a class="more" href="/manual/study">How Study works →</a>
+			</div>
+			{{shot:study-card|A study card with its answer shown and the buttons Again, Hard, Good and Easy}}
+		</div>
+	</div>
+</section>
+
+<section id="ai" class="soft">
+	<div class="wrap">
+		<div class="feature">
+			<div>
+				<p class="kicker">AI, on your terms</p>
+				<h3>Useful without AI. Better with the model you choose.</h3>
+				<p>
+					Nothing is sent anywhere unless you set it up. Every feature above works with no model at all, except
+					the ones that are a model's job.
+				</p>
+				<ul>
+					<li>On your device: speech to text, search by meaning and small text models, offline after one download</li>
+					<li>With your own key: Claude, OpenAI, or any OpenAI-compatible address such as a local Ollama</li>
+					<li>An assistant that reads your notes, edits them and reorganizes folders, showing every change with an undo</li>
+					<li>On a phone, hold one button and talk to it</li>
+				</ul>
+				<a class="more" href="/manual/ai">What runs where →</a>
+			</div>
+			{{shot:assistant|A note with the assistant pane open beside it, offering to summarize the note or find related ones}}
+		</div>
+	</div>
+</section>
+
+<section id="yours">
+	<div class="wrap">
+		<div class="section-head center">
+			<p class="kicker">Yours</p>
+			<h2>There is nothing on our side to sign up for</h2>
+			<p>
+				Kurumi is an app, not a service. Your notes are stored on your device. If this website disappeared
+				tomorrow, the app you have would keep working and your notes would still be yours.
+			</p>
+		</div>
+		<div class="cards">
+			<div class="card">
+				<h3>No account, no tracking</h3>
+				<p>Open the page and write. There is no sign-up, no analytics and no server of ours that sees your notes.</p>
+			</div>
+			<div class="card">
+				<h3>Works offline</h3>
+				<p>Install it from the browser and it starts without a connection, on a plane or in a basement.</p>
+			</div>
+			<div class="card">
+				<h3>Sync through storage you own</h3>
+				<p>Your own server on a free Cloudflare account, a git repository, S3, WebDAV, or a folder on your computer.</p>
+			</div>
+			<div class="card">
+				<h3>End-to-end encryption</h3>
+				<p>Turn on a passphrase and what goes to your server or bucket is sealed on your device first. The storage holds only ciphertext.</p>
+			</div>
+			<div class="card">
+				<h3>Plain Markdown, in and out</h3>
+				<p>Import from Notion, Obsidian, Roam or Evernote. Export everything as Markdown or JSON whenever you like.</p>
+			</div>
+			<div class="card">
+				<h3>Open source</h3>
+				<p>MIT licensed. Read the code, run your own copy, or change it. No plan to upgrade to and nothing locked.</p>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section id="devices" class="soft">
+	<div class="wrap">
+		<div class="section-head">
+			<p class="kicker">Wherever you work</p>
+			<h2>Browser, phone and desktop, in step</h2>
+		</div>
+		<div class="devices">
+			<div class="list">
+				<div>
+					<h3>In the browser</h3>
+					<p>Nothing to install. Open the page in a current browser and start writing.</p>
+					<div class="downloads"><a class="btn small primary" href="/">Open Kurumi</a></div>
+				</div>
+				<div>
+					<h3>On your phone</h3>
+					<p>
+						Add it to the Home Screen and it opens like any app, offline too. Capture a thought on the way, or
+						hold the button and ask the assistant.
+					</p>
+				</div>
+				<div>
+					<h3>On your desktop</h3>
+					<p>
+						An app for macOS, Windows and Linux. It can also show a folder of Markdown files you already have
+						as a vault, right where it lies.
+					</p>
+					<div class="downloads">
+						<a class="btn small" href="https://github.com/raskell-io/kurumi/releases/latest" rel="noopener">macOS</a>
+						<a class="btn small" href="https://github.com/raskell-io/kurumi/releases/latest" rel="noopener">Windows</a>
+						<a class="btn small" href="https://github.com/raskell-io/kurumi/releases/latest" rel="noopener">Linux</a>
+					</div>
+				</div>
+			</div>
+			{{phone:home-phone|Kurumi on a phone: capture a thought, new note, voice memo, meeting, and today's to-dos}}
+		</div>
+	</div>
+</section>
+
+<section id="honest">
+	<div class="wrap">
+		<div class="section-head">
+			<p class="kicker">Before you start</p>
+			<h2>What Kurumi is not</h2>
+			<p>It is better to know now than after you have moved your notes.</p>
+		</div>
+		<ul class="honest">
+			<li>
+				<strong>Not a team workspace.</strong>
+				It is for one person. There is no shared editing, no comments from colleagues and no permissions.
+			</li>
+			<li>
+				<strong>Not a hosted service.</strong>
+				Sync is yours to set up. The recommended way takes about ten minutes and a free Cloudflare account.
+			</li>
+			<li>
+				<strong>Not a native phone app.</strong>
+				On a phone it is a web app on your Home Screen. On iPhone that means no share sheet and no background sync.
+			</li>
+			<li>
+				<strong>Not a company.</strong>
+				One developer builds it in the open. There are frequent releases, and no support line.
+			</li>
+			<li>
+				<strong>Your keys are yours to keep.</strong>
+				Nobody can reset a lost encryption passphrase. Kurumi tells you how to keep a way back in.
+			</li>
+			<li>
+				<strong>AI needs a model.</strong>
+				Answers and summaries need one on your device or a key of your own. Everything else works without.
+			</li>
+		</ul>
+	</div>
+</section>
+
+<section id="faq" class="soft">
+	<div class="wrap">
+		<div class="section-head center">
+			<p class="kicker">Questions</p>
+			<h2>Asked before starting</h2>
+		</div>
+		<div class="faq">
+			<details>
+				<summary>Is it really free?</summary>
+				<p>
+					Yes. The app is free and open source, with no paid plan. What can cost money is what you bring: an AI
+					key if you want one, or storage beyond the free tiers, which personal notes rarely reach.
+				</p>
+			</details>
+			<details>
+				<summary>Where are my notes?</summary>
+				<p>
+					In your browser's storage on your device, or in the desktop app's. They leave it only when you set up
+					sync, and then they go to the storage you chose. <a href="/manual/privacy-security">Privacy and security</a>
+					has the details.
+				</p>
+			</details>
+			<details>
+				<summary>What if I lose my device or clear my browser?</summary>
+				<p>
+					Without sync or a backup, the notes on it are gone, and Kurumi warns you while that is the case. With
+					sync, connect a new device and they come back. <a href="/manual/sync">Set up sync</a> early.
+				</p>
+			</details>
+			<details>
+				<summary>Can I leave again?</summary>
+				<p>
+					Any time. Export every vault as Markdown files with their images and attachments, or as one JSON
+					backup. Nothing is in a format only Kurumi reads. See <a href="/manual/import-export">Import and export</a>.
+				</p>
+			</details>
+			<details>
+				<summary>I use Obsidian or Notion. Can I bring my notes?</summary>
+				<p>
+					Yes. An Obsidian vault imports with its links and canvases; a Notion export imports with its pages,
+					files and databases. On the desktop, Kurumi can also open a folder of Markdown files in place.
+				</p>
+			</details>
+			<details>
+				<summary>Does it work in my language?</summary>
+				<p>
+					The interface is in English, German, French, Spanish, Japanese, Korean and Chinese. Your notes can be
+					in any language, and search by meaning has a multilingual model.
+				</p>
+			</details>
+		</div>
+	</div>
+</section>
+
+<section class="closing">
+	<div class="wrap">
+		<h2>Try it with an example first</h2>
+		<p>
+			Open Kurumi and choose “explore an example”: a small project with notes, meetings, to-dos and study cards,
+			ready to click through. Your own notes stay separate.
+		</p>
+		<div class="cta">
+			<a class="btn primary" href="/">Open Kurumi</a>
+			<a class="btn" href="/manual/">Read the manual</a>
+		</div>
+	</div>
+</section>

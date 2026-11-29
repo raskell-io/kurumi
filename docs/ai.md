@@ -13,6 +13,11 @@ They download once, are cached, and then work offline. **Download all**
 fetches every model you've enabled in one go, for example before a
 flight.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/settings-local-ai-dark.webp">
+  <img src="images/settings-local-ai.webp" alt="Settings, Local AI: switches for AI on this device, the speech model and search by meaning">
+</picture>
+
 | What for | Model | Default |
 |----------|-------|---------|
 | Transcription | Whisper tiny / base / small | On, *tiny* |
@@ -30,6 +35,11 @@ are useful offline but noticeably weaker than remote ones.
 Add an API key and Kurumi uses that provider for what the device can't
 do, or does less well. Keys are stored in this browser and sent only to
 that provider.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/settings-ai-dark.webp">
+  <img src="images/settings-ai.webp" alt="Settings, AI assistant: the service, a field for the API key and the model">
+</picture>
 
 | Provider | Used for |
 |----------|----------|
@@ -75,6 +85,11 @@ and searches notes, edits them, adds to-dos, decisions and questions,
 proposes reminders and writes study cards. Type `[[`, `@`, `#` or `//`
 to point it at a note, person, tag or date. Save the conversation, or a
 single answer, as a note.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/assistant-dark.webp">
+  <img src="images/assistant.webp" alt="A note with the assistant pane beside it, offering starting prompts">
+</picture>
 
 **It knows where it is.** With your first message Kurumi tells the model
 how the vault is laid out (folders, projects, people, tags, what you

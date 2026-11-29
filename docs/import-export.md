@@ -13,6 +13,11 @@ exports can come in. Imports and exports live in **Settings → Data**.
 | **Evernote** | An `.enex` export | Notes as Markdown, tags as `#hashtags` |
 | **Kurumi** | A JSON backup | Everything; if vaults clash you choose to overwrite, duplicate or skip them |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/settings-data-dark.webp">
+  <img src="images/settings-data.webp" alt="Settings, Data: snapshots, JSON backup, Markdown export and the imports from other apps">
+</picture>
+
 Imports land in the current vault (a backup restores its own vaults).
 Large imports are saved in one go, so they don't slow the app down while
 they run.

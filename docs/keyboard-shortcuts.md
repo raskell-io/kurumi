@@ -4,6 +4,11 @@
 **Settings → Keyboard shortcuts** (click *Change*, press the new keys;
 Backspace removes one). Changes are saved per device.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/settings-shortcuts-dark.webp">
+  <img src="images/settings-shortcuts.webp" alt="Settings, Keyboard shortcuts: every shortcut with a Change button">
+</picture>
+
 ## Everywhere
 
 | Shortcut | Action |

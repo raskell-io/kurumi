@@ -12,6 +12,11 @@ command-palette entries.
 | **Smart folders** (`/smart-folders`) | Saved searches that stay up to date, using the [search filters](organize-and-recall.md#search-filters) |
 | **Workflows** (`/workflows`) | Instructions in plain words that the assistant carries out on a schedule (daily, weekly, monthly, or when you run it) and writes up as a note, e.g. "every Monday: look at last week's meetings, propose the to-dos that came out of them by project, and summarize where each project stands". See below |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/settings-labs-dark.webp">
+  <img src="images/settings-labs.webp" alt="Settings, Labs: the switch that shows the Labs features">
+</picture>
+
 ## Workflows
 
 A workflow runs the [agent](ai.md#the-agent) with your instructions, in the
