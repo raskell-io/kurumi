@@ -881,7 +881,12 @@ async function executeTool(name: string, args: Record<string, unknown>, changes:
 			}
 			const body = typeof updates.bodyMarkdown === 'string' ? updates.bodyMarkdown : null;
 			delete updates.bodyMarkdown;
-			if (Object.keys(updates).length) updateMemoryObject(memoryId, updates);
+			if (Object.keys(updates).length) {
+				// The title and tags as they were, for the undo (the text has its own, below).
+				const before = { ...(updates.title !== undefined ? { title: existing.title } : {}), ...(updates.tags !== undefined ? { tags: [...(existing.tags ?? [])] } : {}) };
+				updateMemoryObject(memoryId, updates);
+				pushUndo({ label: tr('The assistant changed “{title}”', { title: existing.title || tr('Untitled') }), undo: () => updateMemoryObject(memoryId, before) });
+			}
 			if (body !== null && body !== (existing.bodyMarkdown ?? '')) changeNote(existing, body, changes);
 			return { ok: true, memoryId, title: args.title || existing.title };
 		}

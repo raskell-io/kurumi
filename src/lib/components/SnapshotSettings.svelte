@@ -52,7 +52,10 @@
 		}
 	}
 
+	// Deleting a copy can't be undone, so it asks first, like bringing one back does.
+	let removing = $state<string | null>(null);
 	async function remove(snapshot: Snapshot) {
+		removing = null;
 		busy = snapshot.id;
 		await deleteSnapshot(snapshot.id);
 		await refresh();
@@ -90,7 +93,11 @@
 							{#if snapshot.kind === 'daily'}{$t('daily')}{:else if snapshot.kind === 'manual'}{$t('taken by you')}{:else}{$t('before connecting a device')}{/if}
 						</div>
 					</div>
-					{#if confirming === snapshot.id}
+					{#if removing === snapshot.id}
+						<span class="text-xs text-[var(--color-text-muted)]">{$t('Delete this copy? It can\'t be brought back.')}</span>
+						<button class="k-btn k-btn-sm k-btn-danger" onclick={() => remove(snapshot)}>{$t('Delete')}</button>
+						<button class="k-btn k-btn-sm" onclick={() => (removing = null)}>{$t('Cancel')}</button>
+					{:else if confirming === snapshot.id}
 						<span class="text-xs text-[var(--color-text-muted)]">{$t('Bring back what is missing since then?')}</span>
 						<button class="k-btn k-btn-sm k-btn-primary" onclick={() => restore(snapshot)}>{$t('Bring back')}</button>
 						<button class="k-btn k-btn-sm" onclick={() => (confirming = null)}>{$t('Cancel')}</button>
@@ -99,7 +106,7 @@
 							<RotateCcw class="h-3.5 w-3.5" />
 							{$t('Bring back missing notes')}
 						</button>
-						<button class="k-icon-btn" onclick={() => remove(snapshot)} disabled={busy !== null} title={$t('Delete this snapshot')} aria-label={$t('Delete this snapshot')}>
+						<button class="k-icon-btn" onclick={() => (removing = snapshot.id)} disabled={busy !== null} title={$t('Delete this snapshot')} aria-label={$t('Delete this snapshot')}>
 							<Trash2 class="h-3.5 w-3.5" />
 						</button>
 					{/if}

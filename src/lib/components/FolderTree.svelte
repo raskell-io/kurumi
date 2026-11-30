@@ -63,6 +63,7 @@
 		Hash,
 		X
 	} from 'lucide-svelte';
+	import { get } from 'svelte/store';
 	import { pushUndo } from '$lib/stores/undo';
 	import { showNotice } from '$lib/stores/notice';
 	import { addTagToNotes, getAllTags, restoreFromTagRenameSnapshot, tagName } from '$lib/db';
@@ -372,16 +373,21 @@
 
 	/** Move a note; if it is one of several picked, they all go, as in a file manager. */
 	function moveNoteOrPicked(id: string, targetFolderId: string | null) {
-		if (!picked.has(id) || picked.size < 2) return moveMemoryObjectToFolder(id, targetFolderId);
+		if (!picked.has(id) || picked.size < 2) return moveNotes([id], targetFolderId);
 		movePicked(targetFolderId);
 	}
 
 	function movePicked(targetFolderId: string | null) {
 		const ids = [...picked];
-		// Where each one was, to put them back
-		const was = new Map($memoryObjects.filter((m) => picked.has(m.id)).map((m) => [m.id, m.folderId ?? null]));
-		const moving = ids.filter((id) => was.has(id) && was.get(id) !== targetFolderId);
 		clearPicked();
+		moveNotes(ids, targetFolderId);
+	}
+
+	/** Move notes to a folder (null: no folder). One undo puts each back where it was, however it was moved. */
+	function moveNotes(ids: string[], targetFolderId: string | null) {
+		const wanted = new Set(ids);
+		const was = new Map($memoryObjects.filter((m) => wanted.has(m.id)).map((m) => [m.id, m.folderId ?? null]));
+		const moving = ids.filter((id) => was.has(id) && was.get(id) !== targetFolderId);
 		if (moving.length === 0) return;
 		batchUpdates(() => moving.forEach((id) => moveMemoryObjectToFolder(id, targetFolderId)));
 		if (targetFolderId) expandedFolders = new Set([...expandedFolders, targetFolderId]);
@@ -389,6 +395,52 @@
 		pushUndo({
 			label: $t.n(moving.length, 'Moved {n} note to {folder}', 'Moved {n} notes to {folder}', { folder: to }),
 			undo: () => batchUpdates(() => moving.forEach((id) => moveMemoryObjectToFolder(id, was.get(id) ?? null)))
+		});
+	}
+
+	/** Move a folder into another (null: the top level), with an undo. */
+	function moveFolder(id: string, parentId: string | null) {
+		const folder = $folders.find((f) => f.id === id);
+		const before = folder?.parentId ?? null;
+		if (!folder || before === parentId) return;
+		moveFolderToFolder(id, parentId);
+		pushUndo({
+			label: $t('Moved the folder "{name}"', { name: folder.name }),
+			undo: () => moveFolderToFolder(id, before)
+		});
+	}
+
+	/** To another vault, where an item starts without a folder; the undo brings it back to this vault and its place. */
+	function noteToVault(id: string, vaultId: string) {
+		const note = $memoryObjects.find((m) => m.id === id);
+		const home = $currentVaultId;
+		if (!note || !home) return;
+		const folderId = note.folderId ?? null;
+		if (isNoteActive(id)) goto('/');
+		moveMemoryObjectToVault(id, vaultId);
+		pushUndo({
+			label: $t('Moved "{name}" to {vault}', { name: note.title || $t('Untitled'), vault: $docVaults.find((v) => v.id === vaultId)?.name ?? '' }),
+			undo: () =>
+				batchUpdates(() => {
+					moveMemoryObjectToVault(id, home);
+					moveMemoryObjectToFolder(id, folderId);
+				})
+		});
+	}
+
+	function folderToVault(id: string, vaultId: string) {
+		const folder = $folders.find((f) => f.id === id);
+		const home = $currentVaultId;
+		if (!folder || !home) return;
+		const parentId = folder.parentId ?? null;
+		moveFolderToVault(id, vaultId);
+		pushUndo({
+			label: $t('Moved "{name}" to {vault}', { name: folder.name, vault: $docVaults.find((v) => v.id === vaultId)?.name ?? '' }),
+			undo: () =>
+				batchUpdates(() => {
+					moveFolderToVault(id, home);
+					moveFolderToFolder(id, parentId);
+				})
 		});
 	}
 
@@ -548,8 +600,9 @@
 
 	function handleDeleteFolder(folderId: string) {
 		closeContextMenu();
-		// For now, move contents to root when deleting
-		deleteFolder(folderId, false);
+		// Asked first and undoable, like the row's own delete button.
+		confirmDeleteItem = { type: 'folder', id: folderId };
+		confirmDeleteName = $folders.find((f) => f.id === folderId)?.name ?? '';
 	}
 
 	// Keep popup menus fully on screen (e.g. when opened near the bottom).
@@ -585,7 +638,7 @@
 
 	function handleMoveNoteToRoot() {
 		if (contextMenuNote) {
-			moveMemoryObjectToFolder(contextMenuNote, null);
+			moveNotes([contextMenuNote], null);
 		}
 		closeContextMenu();
 	}
@@ -677,7 +730,7 @@
 		if (draggedItem.type === 'note') {
 			moveNoteOrPicked(draggedItem.id, targetFolderId);
 		} else if (draggedItem.type === 'folder') {
-			moveFolderToFolder(draggedItem.id, targetFolderId);
+			moveFolder(draggedItem.id, targetFolderId);
 		}
 
 		// Expand the target folder so user sees the result
@@ -782,7 +835,7 @@
 			if (draggedItem.type === 'note') {
 				moveNoteOrPicked(draggedItem.id, targetFolderId);
 			} else if (draggedItem.type === 'folder') {
-				moveFolderToFolder(draggedItem.id, targetFolderId);
+				moveFolder(draggedItem.id, targetFolderId);
 			}
 
 			// Expand target folder
@@ -1038,11 +1091,22 @@
 					undo: () => restoreMemoryObject(id)
 				});
 			} else {
+				// Deleting a folder moves what is in it to the top level. The undo puts
+				// it back, unless it has been moved somewhere else since.
+				const notesInside = $memoryObjects.filter((m) => m.folderId === id).map((m) => m.id);
+				const foldersInside = $folders.filter((f) => f.parentId === id).map((f) => f.id);
 				deleteFolder(id, false);
 				onFolderDelete?.(name);
 				pushUndo({
 					label: $t('Moved "{name}" folder to trash', { name }),
-					undo: () => restoreFolder(id, true)
+					undo: () =>
+						batchUpdates(() => {
+							restoreFolder(id, true);
+							const notes = new Map(get(memoryObjects).map((m) => [m.id, m]));
+							const all = new Map(get(folders).map((f) => [f.id, f]));
+							for (const noteId of notesInside) if (notes.get(noteId) && !notes.get(noteId)!.folderId) moveMemoryObjectToFolder(noteId, id);
+							for (const folderId of foldersInside) if (all.get(folderId) && !all.get(folderId)!.parentId) moveFolderToFolder(folderId, id);
+						})
 				});
 			}
 			deletingItem = null;
@@ -1702,7 +1766,7 @@
 						{#each $docVaults.filter((v) => v.id !== $currentVaultId) as vault (vault.id)}
 							<button
 								onclick={() => {
-									moveFolderToVault(contextMenuFolder!, vault.id);
+									folderToVault(contextMenuFolder!, vault.id);
 									closeContextMenu();
 								}}
 								class="k-menu-item" role="menuitem"
@@ -1796,7 +1860,7 @@
 						{#each $docVaults.filter((v) => v.id !== $currentVaultId) as vault (vault.id)}
 							<button
 								onclick={() => {
-									moveMemoryObjectToVault(contextMenuNote!, vault.id);
+									noteToVault(contextMenuNote!, vault.id);
 									closeContextMenu();
 								}}
 								class="k-menu-item" role="menuitem"

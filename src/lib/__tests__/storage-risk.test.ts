@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { REMIND_AFTER, storageRisk, type StorageFacts } from '../storage-risk';
+import { BACKUP_GOOD_FOR, NOTES_WORTH_A_BACKUP, REMIND_AFTER, storageRisk, type StorageFacts } from '../storage-risk';
 
 const facts = (over: Partial<StorageFacts> = {}): StorageFacts => ({ notes: 10, syncConfigured: false, installed: false, persisted: false, dismissedAt: null, now: 1_000_000_000_000, ...over });
 
@@ -27,5 +27,18 @@ describe('warning that notes exist in one fragile place', () => {
 		const now = 1_000_000_000_000;
 		expect(storageRisk(facts({ now, dismissedAt: now - 1000 }))).toBe('none');
 		expect(storageRisk(facts({ now, dismissedAt: now - REMIND_AFTER - 1 }))).toBe('only-copy');
+	});
+
+	it('says so when a growing vault lives on one installed device with no second copy', () => {
+		const now = 1_000_000_000_000;
+		const app = (over: Partial<StorageFacts> = {}) => facts({ installed: true, persisted: true, notes: NOTES_WORTH_A_BACKUP, now, ...over });
+		expect(storageRisk(app())).toBe('one-device');
+		expect(storageRisk(app({ notes: NOTES_WORTH_A_BACKUP - 1 }))).toBe('none');
+		expect(storageRisk(app({ syncConfigured: true }))).toBe('none');
+		// A recent backup or export is a second copy; an old one no longer is
+		expect(storageRisk(app({ lastBackupAt: now - 1000 }))).toBe('none');
+		expect(storageRisk(app({ lastBackupAt: now - BACKUP_GOOD_FOR - 1 }))).toBe('one-device');
+		// Put away, it stays away like the other notice
+		expect(storageRisk(app({ dismissedAt: now - 1000 }))).toBe('none');
 	});
 });

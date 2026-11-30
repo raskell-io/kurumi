@@ -11,10 +11,10 @@
  * lose the ability to undo, which matches user expectations for a
  * temporary safety net.
  *
- * Not every destructive operation uses this — memory and folder
- * deletes already go through soft-delete / trash, which has its own
- * restore flow. This undo is for hard-delete paths: action items,
- * reminder proposals, draft proposals, people, and their bulk variants.
+ * The rule for the app: an action that removes or moves something
+ * either pushes an entry here or asks first. Notes and folders also go
+ * to the trash, which has its own restore; an entry here is the quick
+ * way back, and for moves and hard deletes the only one.
  */
 
 import { writable, get, type Readable } from 'svelte/store';

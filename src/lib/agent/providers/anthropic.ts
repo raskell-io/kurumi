@@ -12,7 +12,7 @@
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { tr } from '$lib/i18n';
-import { ProviderError, type Provider, type ToolRequest, type TranscriptItem, type TurnRequest, type TurnResult } from './types';
+import { ProviderError, providerProblem, type Provider, type ToolRequest, type TranscriptItem, type TurnRequest, type TurnResult } from './types';
 
 
 /** Models whose declined requests the API can pass to another model by itself. */
@@ -95,7 +95,7 @@ export function anthropicProvider(options: { apiKey: string }): Provider {
 					if (err instanceof AnthropicSdk.AuthenticationError) throw new ProviderError(tr('Anthropic did not accept the API key. Check it in Settings → AI assistant.'));
 					if (err instanceof AnthropicSdk.RateLimitError) throw new ProviderError(tr('Anthropic is rate limiting this key. Wait a moment and try again.'));
 					if (err instanceof AnthropicSdk.APIConnectionError) throw new ProviderError(tr('Could not reach the model. Check your connection.'));
-					if (err instanceof AnthropicSdk.APIError) throw new ProviderError(tr('The model answered with an error ({status}): {body}', { status: err.status ?? 0, body: err.message.slice(0, 400) }));
+					if (err instanceof AnthropicSdk.APIError) throw providerProblem(err.status ?? 0, err.message);
 					// A tool call whose input could not be read at all, or a stream cut short: ask again,
 					// unless text already reached the screen (it would appear twice).
 					if (attempt >= 2 || streamed) throw err;

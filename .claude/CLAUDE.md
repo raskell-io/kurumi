@@ -559,6 +559,10 @@ OpenAI to MMS when the API key is missing.
   call as `change` (before/after) for the diff card, pushed to the global
   undo stack, and undone only if the note still reads as the agent left it.
   Write tools are refused in linked folders (`WRITE_TOOLS`)
+- A model service's refusal goes through `providerProblem(status, body)`
+  (`agent/providers/types.ts`): wrong key, unknown model, no credit, too
+  many requests, too long, service down; anything else keeps the status and
+  the start of the reply
 - A new tool: a spec in `TOOLS`, a case in `executeTool`, a status label,
   an icon and past-tense label in the pane, and `WRITE_TOOLS` if it writes.
   Workflows get `WORKFLOW_TOOLS` (reading and proposing only)
@@ -588,7 +592,9 @@ OpenAI to MMS when the API key is missing.
   `restoreMissingRecords`: records the copy has and the document lacks
   come back; nothing existing changes, so it is safe with sync
 - `storage-risk.ts` + `StorageNotice.svelte`: the home page warns when
-  notes exist only in a browser tab without sync
+  notes exist only in a browser tab without sync (`only-copy`), and when an
+  installed app holds 25 or more with no sync and no backup or export in the
+  last month (`one-device`; exports call `noteBackupMade`)
 - `diagnostics.ts` + `ReportProblem.svelte`: version, browser, sync state
   and recent errors (scrubbed of addresses and long values), copied or
   opened as an issue; nothing is sent by the app
@@ -829,9 +835,14 @@ OpenAI to MMS when the API key is missing.
 - 30-entry, 5-minute in-memory undo stack
 - `Cmd+Z` from anywhere pops the last destructive action
 - Toast shows the latest entry for 6s with an Undo button
-- Wired into: action item delete + status change + bulk actions,
-  reminder proposal reject/delete + bulk, draft proposal
-  reject/delete + bulk
+- The rule: **an action that removes or moves something either pushes an
+  undo entry or asks first.** Wired into the list pages, the records
+  (projects, decisions, questions, people, agenda items), the notes tree
+  (delete, every kind of move incl. to another vault, tag), references,
+  version restore and the assistant's changes. A folder's undo also puts
+  its contents back (deleting moves them to the top level). What can't be
+  undone asks first: empty trash, delete vault / template / snapshot,
+  remove a device
 
 ## Project structure
 

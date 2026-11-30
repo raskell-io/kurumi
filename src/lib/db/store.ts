@@ -4003,12 +4003,27 @@ export function addAgendaItem(seriesId: string, text: string): void {
 	});
 }
 
-export function removeAgendaItem(seriesId: string, itemId: string): void {
+/** Remove an agenda item. Returns what to hand to restoreAgendaItem to put it back, or null. */
+export function removeAgendaItem(seriesId: string, itemId: string): { item: AgendaItem; at: number } | null {
+	let removed: { item: AgendaItem; at: number } | null = null;
 	updateDoc((d) => {
 		const rec = d.meetingSeries?.[seriesId];
 		if (!rec) return;
 		const i = rec.agenda.findIndex((a) => a.id === itemId);
-		if (i !== -1) rec.agenda.splice(i, 1);
+		if (i === -1) return;
+		removed = { item: { ...rec.agenda[i] }, at: i };
+		rec.agenda.splice(i, 1);
+		rec.updatedAt = Date.now();
+	});
+	return removed;
+}
+
+/** Put a removed agenda item back where it was (or at the end, if the agenda got shorter since). */
+export function restoreAgendaItem(seriesId: string, removed: { item: AgendaItem; at: number }): void {
+	updateDoc((d) => {
+		const rec = d.meetingSeries?.[seriesId];
+		if (!rec || rec.agenda.some((a) => a.id === removed.item.id)) return;
+		rec.agenda.splice(Math.min(removed.at, rec.agenda.length), 0, { ...removed.item });
 		rec.updatedAt = Date.now();
 	});
 }

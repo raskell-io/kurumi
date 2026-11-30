@@ -157,6 +157,14 @@ across the app, with pause, resume and a chime.
 
 ## Undo
 
-Deleting a to-do, proposal or draft, changing a status, or a bulk action
-can be undone for 5 minutes: from the toast, or with `Cmd/Ctrl+Z`
-anywhere. Deleted notes go to the Trash.
+Almost everything that removes or moves something can be undone for 5
+minutes, from the toast or with `Cmd/Ctrl+Z` anywhere: deleting or
+changing a to-do, proposal, draft, project, decision, question, person
+or agenda item; moving notes and folders (also to another vault);
+deleting a folder, which comes back with what was in it; tagging,
+renaming and merging across notes; restoring an old version of a note;
+and what the assistant changes. Deleted notes also wait in the Trash.
+
+A few things can't be undone, and ask first: emptying the Trash,
+deleting a vault, a template or a snapshot, and removing a device from
+sync.

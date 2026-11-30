@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { noteBackupMade } from '$lib/storage-risk';
 	import { releaseNotesUrl } from '$lib/whats-new';
 	import { explainSyncError } from '$lib/sync/explain';
 	import SyncCheck from '$lib/components/SyncCheck.svelte';
@@ -972,6 +973,7 @@
 		a.download = `kurumi-export-${new Date().toISOString().split('T')[0]}.json`;
 		a.click();
 		URL.revokeObjectURL(url);
+		noteBackupMade();
 	}
 
 	async function handleMarkdownExport(format: MarkdownExportFormat) {
@@ -986,6 +988,7 @@
 					contents.flatMap((c) => c.folders),
 					{ format }
 				);
+				noteBackupMade();
 				return;
 			}
 
@@ -996,6 +999,7 @@
 			const vaultFolders = $folders.filter((f) => f.vaultId === vault.id);
 
 			await exportVaultAsMarkdown(vaultMemories, vaultFolders, vault, { format });
+			noteBackupMade();
 		} finally {
 			isExportingMarkdown = false;
 			markdownExportFormat = null;

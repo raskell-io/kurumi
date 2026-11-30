@@ -179,6 +179,13 @@ questions attached, then one step further. It answers from what it found,
 and the chat shows the path it took as a small graph; click a node to open
 it.
 
+### When the model refuses
+
+A wrong API key, a model name that doesn't exist, a key without credit,
+too many requests, a conversation that has grown too long for the model,
+or a service that is down: each is said as that, with what to do. Anything
+else shows the service's own reply.
+
 ## Living notes
 
 A living note keeps itself up to date. On a note, ⌘K *Make this a living

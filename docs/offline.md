@@ -86,6 +86,10 @@ When your notes exist only in a browser tab without sync, the home screen
 says so, with the ways out: set up sync, save a backup file, or install
 Kurumi. *Not now* puts the reminder away for a month.
 
+An installed app or the desktop app keeps its notes safely, but on that
+one device. Once you have 25 notes there, with no sync and no backup
+file or export saved in the last month, the home screen says that too.
+
 ## Optimize a big vault
 
 **Startup** shows how long the database took to load and how much text it

@@ -6,7 +6,8 @@
 	 * Lists every point where the note's title/body/tags changed; selecting one
 	 * previews it and offers a Restore (applied as a normal forward edit).
 	 */
-	import { getMemoryHistory, restoreMemoryVersion, type MemoryVersion } from '$lib/db';
+	import { getMemoryHistory, getMemoryObject, restoreMemoryVersion, type MemoryVersion } from '$lib/db';
+	import { pushUndo } from '$lib/stores/undo';
 	import { X, RotateCcw, Code, GitCompare } from 'lucide-svelte';
 	import { diffLines, diffStat } from '$lib/agent/notes';
 	import { formatMoment } from '$lib/dates/format';
@@ -79,6 +80,10 @@
 
 	function doRestore() {
 		if (!selected) return;
+		const now = getMemoryObject(memoryId);
+		const replaced = now ? { title: now.title, bodyMarkdown: now.bodyMarkdown, tags: [...(now.tags ?? [])] } : null;
+		const restored = when(selected.time);
+		if (replaced) pushUndo({ label: $t('Restored the version from {when}', { when: restored }), undo: () => restoreMemoryVersion(memoryId, replaced) });
 		restoreMemoryVersion(memoryId, {
 			title: selected.title,
 			bodyMarkdown: selected.bodyMarkdown,

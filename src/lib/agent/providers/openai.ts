@@ -4,7 +4,7 @@
  */
 
 import { tr } from '$lib/i18n';
-import { ProviderError, type Provider, type ProviderId, type ToolRequest, type TranscriptItem, type TurnRequest, type TurnResult } from './types';
+import { ProviderError, providerProblem, type Provider, type ProviderId, type ToolRequest, type TranscriptItem, type TurnRequest, type TurnResult } from './types';
 
 async function* sse(response: Response): AsyncGenerator<Record<string, unknown>> {
 	const reader = response.body!.getReader();
@@ -84,7 +84,7 @@ export function openAiProvider(options: { id: ProviderId; baseUrl: string; apiKe
 			}
 			if (!response.ok) {
 				const text = await response.text().catch(() => '');
-				throw new ProviderError(tr('The model answered with an error ({status}): {body}', { status: response.status, body: text.slice(0, 400) || tr('no body') }));
+				throw providerProblem(response.status, text);
 			}
 
 			let text = '';

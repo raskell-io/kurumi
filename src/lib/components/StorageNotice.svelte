@@ -9,7 +9,7 @@
 	import { EXAMPLE_VAULT_NAME } from '$lib/example-vault';
 	import { t } from '$lib/i18n';
 	import { storageInfo } from '$lib/pwa';
-	import { storageRisk } from '$lib/storage-risk';
+	import { lastBackupAt, storageRisk } from '$lib/storage-risk';
 	import { isSyncConfigured } from '$lib/sync';
 	import { isInstalled, isIOS, pairingApplied } from '$lib/sync/devices';
 
@@ -35,7 +35,7 @@
 	let risk = $derived.by(() => {
 		void $pairingApplied; // a device paired just now syncs from here on
 		if (!ready) return 'none';
-		return storageRisk({ notes: own, syncConfigured: isSyncConfigured(), installed: isInstalled(), persisted, dismissedAt, now: Date.now() });
+		return storageRisk({ notes: own, syncConfigured: isSyncConfigured(), installed: isInstalled(), persisted, dismissedAt, lastBackupAt: lastBackupAt(), now: Date.now() });
 	});
 
 	function dismiss() {
@@ -64,6 +64,25 @@
 				<a class="k-btn k-btn-sm k-btn-ghost no-underline" href="/help?guide=safe">
 					{isIOS() ? $t('Add Kurumi to the Home Screen') : $t('Install Kurumi as an app')}
 				</a>
+			</div>
+		</div>
+		<button class="k-btn k-btn-ghost k-btn-sm" onclick={dismiss} aria-label={$t('Not now')} title={$t('Not now')}>
+			<X class="h-4 w-4" />
+		</button>
+	</section>
+{:else if risk === 'one-device'}
+	<section class="storage-notice" aria-label={$t('Where your notes are kept')} data-testid="storage-notice" data-risk="one-device">
+		<ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
+		<div class="min-w-0 flex-1">
+			<p class="text-sm text-[var(--color-text)]">
+				{$t.n(own, 'Your {n} note is on this device only.', 'Your {n} notes are on this device only.')}
+			</p>
+			<p class="mt-0.5 text-[0.8125rem] text-[var(--color-text-muted)]">
+				{$t('If the device is lost or breaks, they go with it. Sync keeps a second copy by itself; a backup file now and then is the least.')}
+			</p>
+			<div class="mt-2 flex flex-wrap gap-2">
+				<a class="k-btn k-btn-sm k-btn-primary no-underline" href="/settings/sync">{$t('Set up sync')}</a>
+				<a class="k-btn k-btn-sm no-underline" href="/settings/data">{$t('Save a backup file')}</a>
 			</div>
 		</div>
 		<button class="k-btn k-btn-ghost k-btn-sm" onclick={dismiss} aria-label={$t('Not now')} title={$t('Not now')}>

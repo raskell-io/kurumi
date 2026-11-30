@@ -8,6 +8,7 @@
 		updateMeetingSeries,
 		addAgendaItem,
 		removeAgendaItem,
+		restoreAgendaItem,
 		startSeriesMeeting,
 		deleteRecord,
 		restoreRecord,
@@ -41,6 +42,13 @@
 		const snapshot = deleteRecord<MeetingSeries>('meetingSeries', series.id);
 		if (snapshot) pushUndo({ label: $t('Deleted “{name}”', { name: snapshot.name }), undo: () => restoreRecord('meetingSeries', snapshot) });
 		goto('/meetings');
+	}
+
+	function removeFromAgenda(itemId: string, text: string) {
+		const seriesId = series!.id;
+		const removed = removeAgendaItem(seriesId, itemId);
+		if (!removed) return;
+		pushUndo({ label: $t('Removed “{text}” from the agenda', { text }), undo: () => restoreAgendaItem(seriesId, removed) });
 	}
 </script>
 
@@ -114,7 +122,7 @@
 				<div class="k-row group">
 					<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-text-faint)]"></span>
 					<span class="min-w-0 flex-1">{item.text}</span>
-					<button class="k-icon-btn opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onclick={() => removeAgendaItem(series!.id, item.id)} aria-label={$t('Remove “{text}”', { text: item.text })}><X class="h-3.5 w-3.5" /></button>
+					<button class="k-icon-btn opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onclick={() => removeFromAgenda(item.id, item.text)} aria-label={$t('Remove “{text}”', { text: item.text })}><X class="h-3.5 w-3.5" /></button>
 				</div>
 			{/each}
 			<QuickAdd placeholder={$t('Add something to discuss…')} onAdd={(text) => addAgendaItem(series!.id, text)} />
