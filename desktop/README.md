@@ -109,7 +109,54 @@ then runs `codesign --verify`, `spctl --assess` and `stapler validate`. A
 certificate without the notarization secrets fails the build: signed but not
 notarized is still blocked by Gatekeeper.
 
-**Windows:** not signed yet; SmartScreen warns (*More info* → *Run
-anyway*) until the installer is signed.
+**Windows** is signed by [SignPath](https://about.signpath.io) with the
+certificate of [SignPath Foundation](https://signpath.org), which signs
+open-source projects for free, once the repository has the variable and
+the secret below. Without them the installer isn't signed and SmartScreen
+warns (*More info* → *Run anyway*). The project's
+[code signing policy](../docs/code-signing.md) is part of what the
+Foundation asks for: keep it true.
+
+How it runs (`desktop.yml`, job *sign-windows*): a tagged release is
+published first, with the unsigned installer. The job then hands that
+installer (the artifact `windows-unsigned`, one file named
+`Kurumi-Windows-setup.exe`) to SignPath and waits up to five hours. Each
+signing has to be approved by a person at SignPath; once it is, the job
+checks the signature, puts the signed file on the release in place of
+the unsigned one (under both names), and changes the release notes. No
+approval in time: the job fails and the release stays as it was; re-run
+the job to try again.
+
+Setup:
+
+1. **Apply** at [signpath.org/apply](https://signpath.org/apply). The
+   conditions are in their [terms](https://signpath.org/terms): an
+   OSI-approved licence, a published code signing policy naming who does
+   what, two-factor sign-in for everyone involved, builds from the public
+   repository.
+2. **In SignPath**, once the organization exists:
+   - *Trusted build systems* → *Add predefined* → **GitHub.com**.
+   - Create the project with the slug `kurumi` and this repository's
+     address, and link the trusted build system to it.
+   - Artifact configuration: paste
+     [`signpath/artifact-configuration.xml`](signpath/artifact-configuration.xml).
+   - Signing policy `release-signing` with the Foundation's certificate.
+     Add a CI user as submitter and yourself as approver; restrict the
+     origin to this repository.
+   - Install the SignPath GitHub App on the repository.
+   - Create an API token for the CI user.
+3. **In the GitHub repository** (Settings → Secrets and variables →
+   Actions):
+
+   | Kind | Name | Value |
+   |------|------|-------|
+   | Variable | `SIGNPATH_ORGANIZATION_ID` | the organization's id (SignPath shows it) |
+   | Secret | `SIGNPATH_API_TOKEN` | the CI user's token: `gh secret set SIGNPATH_API_TOKEN` |
+   | Variable (optional) | `SIGNPATH_PROJECT_SLUG` | if not `kurumi` |
+   | Variable (optional) | `SIGNPATH_SIGNING_POLICY_SLUG` | if not `release-signing` |
+
+The first signed release is the test: the job's *Check the signature*
+step prints who signed. Only the installer is signed, not the
+`kurumi.exe` it installs; SmartScreen judges the installer.
 
 **Linux:** AppImages aren't signed.

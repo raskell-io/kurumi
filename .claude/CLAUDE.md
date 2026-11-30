@@ -1002,6 +1002,13 @@ build, plus a `browser` job with both browser suites: Chrome with
 `HEADFUL=1` (headless Chrome on Linux reports `(hover: none)`, which
 hides the hover UI the tests use). Deploys don't wait for CI.
 
+Windows signing (`sign-windows` in desktop.yml, setup in desktop/README.md):
+SignPath Foundation signs the installer after the release is published and a
+person approved it; nothing runs until the repository has
+`SIGNPATH_ORGANIZATION_ID` and `SIGNPATH_API_TOKEN`. docs/code-signing.md is
+the policy the Foundation requires (the term "Code signing policy" must stay on
+the home page, the downloads and the release notes): keep it true.
+
 Desktop installers are also attached under names without the version
 (`Kurumi-macOS.dmg`, `Kurumi-Windows-setup.exe`, `Kurumi-Linux.AppImage`),
 which the website's download buttons link through

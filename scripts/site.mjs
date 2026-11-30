@@ -82,6 +82,7 @@ ${body}
 <a href="${REPO_URL}/releases" rel="noopener">Releases</a>
 <a href="${REPO_URL}" rel="noopener">GitHub</a>
 <a href="https://codeberg.org/raskell-io/kurumi" rel="noopener">Codeberg</a>
+<a href="/manual/code-signing">Code signing policy</a>
 <a href="${REPO_URL}/issues" rel="noopener">Report a problem</a>
 </nav>
 </div></footer>

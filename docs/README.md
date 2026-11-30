@@ -33,6 +33,7 @@ read as a website at [kurumi.raskell.io/manual](https://kurumi.raskell.io/manual
 | [Import & export](import-export.md) | Notion, Obsidian, Roam, Evernote; markdown, Hugo, Zola, JSON backups |
 | [Translations](translations.md) | The interface in seven languages: how text is written so it can be translated, and adding a language |
 | [Privacy & security](privacy-security.md) | Where your data lives, who can read it, what to watch out for |
+| [Code signing policy](code-signing.md) | Who may sign the desktop app, how a signed installer comes about, and what the app sends where |
 | [Troubleshooting](troubleshooting.md) | Sync errors, a locked device, a slow start, an app that won't update |
 
 ## Inside Kurumi

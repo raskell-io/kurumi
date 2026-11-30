@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What SignPath signs for a Kurumi release: paste this into the project's
+  artifact configuration (SignPath → Projects → kurumi → Artifact
+  configurations). desktop.yml uploads the Windows installer as a GitHub
+  artifact, which is a ZIP holding this one file under this fixed name.
+
+  SignPath Foundation asks that the product name and version are set and
+  enforced. The installer carries them (Tauri writes them from
+  tauri.conf.json and package.json); if SignPath's editor offers a check
+  for them on the <pe-file>, turn it on there.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="Kurumi-Windows-setup.exe">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

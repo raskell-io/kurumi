@@ -29,7 +29,8 @@
   <a href="#get-started">Get started</a> •
   <a href="#sync">Sync</a> •
   <a href="https://kurumi.raskell.io/welcome">Overview</a> •
-  <a href="https://kurumi.raskell.io/manual/">Manual</a>
+  <a href="https://kurumi.raskell.io/manual/">Manual</a> •
+  <a href="https://kurumi.raskell.io/manual/code-signing">Code signing policy</a>
 </p>
 
 <hr />

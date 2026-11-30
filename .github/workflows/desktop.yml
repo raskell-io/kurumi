@@ -156,10 +156,29 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
+      # The installer alone, under a fixed name, for SignPath to sign (the
+      # sign-windows job; desktop/signpath/artifact-configuration.xml names it).
+      - name: Windows installer for signing
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          mkdir unsigned
+          cp desktop/src-tauri/target/release/bundle/nsis/*_x64-setup.exe unsigned/Kurumi-Windows-setup.exe
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: windows-unsigned
+          path: unsigned/Kurumi-Windows-setup.exe
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: package
     runs-on: ubuntu-latest
+    env:
+      WINDOWS_NOT_SIGNED: "**Windows:** not signed yet. SmartScreen warns; choose *More info* → *Run anyway*."
+      WINDOWS_PENDING: "**Windows:** the signed installer replaces this one once the release is approved for signing, usually within hours. Until then SmartScreen warns; choose *More info* → *Run anyway*."
     permissions:
       contents: write
     steps:
@@ -185,6 +204,7 @@ jobs:
         shell: bash
         env:
           MAC_SIGNED: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
+          WINDOWS_UNSIGNED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && env.WINDOWS_PENDING || env.WINDOWS_NOT_SIGNED }}
         run: |
           {
             echo '## Download'
@@ -196,12 +216,15 @@ jobs:
             echo '| Linux | `Kurumi_*_amd64.AppImage` |'
             echo
             if [ "$MAC_SIGNED" = true ]; then
-              echo 'The Mac app is signed and notarized. The Windows installer isn'"'"'t signed yet: SmartScreen warns; choose *More info* → *Run anyway*.'
+              echo 'The Mac app is signed and notarized.'
             else
-              echo 'The builds aren'"'"'t signed yet:'
-              echo '- **Mac:** open the app once, then System Settings → Privacy & Security → *Open Anyway*.'
-              echo '- **Windows:** SmartScreen warns; choose *More info* → *Run anyway*.'
+              echo '**Mac:** not signed yet. Open the app once, then System Settings → Privacy & Security → *Open Anyway*.'
             fi
+            echo
+            # One line, replaced by the sign-windows job once the signed installer is up.
+            echo "$WINDOWS_UNSIGNED"
+            echo
+            echo '[Code signing policy](https://kurumi.raskell.io/manual/code-signing)'
             echo
             echo 'The desktop app keeps its own notes, separate from the browser'"'"'s. Use sync or a backup to move them over. Kurumi also runs at https://kurumi.raskell.io.'
           } > notes.md
@@ -211,3 +234,60 @@ jobs:
           files: dist/*
           generate_release_notes: true
           body_path: notes.md
+
+  # The Windows installer, signed by SignPath (free for open source: the
+  # certificate is SignPath Foundation's; docs/code-signing.md is the policy,
+  # desktop/README.md the setup). Runs once the repository has the variable
+  # SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN. The release is
+  # published first with the unsigned installer; each signing needs a person's
+  # approval at SignPath, and when it is given the signed file takes the
+  # unsigned one's place. No approval in time: the release stays as it is.
+  sign-windows:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 330
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Find the installer to sign
+        id: unsigned
+        shell: bash
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[] | select(.name == "windows-unsigned") | .id')
+          test -n "$id" || { echo "::error::no windows-unsigned artifact in this run"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Sign with SignPath
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'kurumi' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 18000
+          output-artifact-directory: signed
+
+      - name: Check the signature
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature signed/Kurumi-Windows-setup.exe
+          $signature | Format-List Status, StatusMessage, @{ n = 'Signer'; e = { $_.SignerCertificate.Subject } }
+          if ($signature.Status -ne 'Valid') { throw "The installer came back without a valid signature: $($signature.Status)" }
+
+      - name: Put the signed installer on the release
+        shell: bash
+        run: |
+          cp signed/Kurumi-Windows-setup.exe "signed/Kurumi_${TAG#v}_x64-setup.exe"
+          gh release upload "$TAG" signed/Kurumi-Windows-setup.exe "signed/Kurumi_${TAG#v}_x64-setup.exe" --clobber --repo "${{ github.repository }}"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq .body > notes.md
+          grep -v '^\*\*Windows:\*\*' notes.md > new.md
+          sed -i 's|^\[Code signing policy\]|**Windows:** signed. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).\n\n[Code signing policy]|' new.md
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file new.md
+
