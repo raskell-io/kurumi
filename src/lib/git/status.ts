@@ -5,6 +5,7 @@
 
 import { writable } from 'svelte/store';
 import type { GitProviderId } from './providers';
+import { explainSyncError } from '$lib/sync/explain';
 
 export type GitSyncStatus =
 	| 'idle'
@@ -178,7 +179,7 @@ export function setGitSyncError(error: string): void {
 	gitSyncState.update((state) => ({
 		...state,
 		status: 'error',
-		error,
+		error: explainSyncError(error, typeof navigator === 'undefined' || navigator.onLine).text,
 		progress: undefined
 	}));
 }

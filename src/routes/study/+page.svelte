@@ -293,14 +293,14 @@
 		</div>
 	{:else}
 		<!-- ------------------------------------------------ the decks -->
-		<header class="k-page-header max-sm:flex-col">
-			<div>
+		<header class="k-page-header !items-start">
+			<div class="min-w-0 flex-1">
 				<h1 class="k-page-title">{$t('Study')}</h1>
 				<p class="mt-1 text-sm text-[var(--color-text-muted)]">
 					{$t('Every toggle in your notes is a card: its title is the question, what is inside is the answer.')}
 				</p>
 			</div>
-			<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => (showOptions = !showOptions)} aria-expanded={showOptions} aria-label={$t('Study options')} title={$t('Study options')}>
+			<button class="k-btn k-btn-ghost k-btn-sm shrink-0" onclick={() => (showOptions = !showOptions)} aria-expanded={showOptions} aria-label={$t('Study options')} title={$t('Study options')}>
 				<Settings2 class="h-4 w-4" />
 			</button>
 		</header>

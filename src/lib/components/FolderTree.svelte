@@ -60,9 +60,12 @@
 		Database,
 		LayoutDashboard,
 		ListChecks,
+		Hash,
 		X
 	} from 'lucide-svelte';
 	import { pushUndo } from '$lib/stores/undo';
+	import { showNotice } from '$lib/stores/notice';
+	import { addTagToNotes, getAllTags, restoreFromTagRenameSnapshot, tagName } from '$lib/db';
 	import { t } from '$lib/i18n';
 
 	type Props = {
@@ -375,9 +378,37 @@
 
 	function movePicked(targetFolderId: string | null) {
 		const ids = [...picked];
+		// Where each one was, to put them back
+		const was = new Map($memoryObjects.filter((m) => picked.has(m.id)).map((m) => [m.id, m.folderId ?? null]));
+		const moving = ids.filter((id) => was.has(id) && was.get(id) !== targetFolderId);
 		clearPicked();
-		batchUpdates(() => ids.forEach((id) => moveMemoryObjectToFolder(id, targetFolderId)));
+		if (moving.length === 0) return;
+		batchUpdates(() => moving.forEach((id) => moveMemoryObjectToFolder(id, targetFolderId)));
 		if (targetFolderId) expandedFolders = new Set([...expandedFolders, targetFolderId]);
+		const to = targetFolderId ? ($folders.find((f) => f.id === targetFolderId)?.name ?? '') : $t('No folder');
+		pushUndo({
+			label: $t.n(moving.length, 'Moved {n} note to {folder}', 'Moved {n} notes to {folder}', { folder: to }),
+			undo: () => batchUpdates(() => moving.forEach((id) => moveMemoryObjectToFolder(id, was.get(id) ?? null)))
+		});
+	}
+
+	// Tag the picked notes: a small field in the bar, with the vault's tags to choose from.
+	let taggingPicked = $state(false);
+	let pickedTag = $state('');
+	let knownTags = $derived(taggingPicked ? getAllTags().map((entry) => entry.tag) : []);
+	function tagPicked() {
+		const ids = [...picked];
+		const name = tagName(pickedTag);
+		taggingPicked = false;
+		pickedTag = '';
+		if (!name) return;
+		const snapshot = addTagToNotes(ids, name);
+		clearPicked();
+		if (!snapshot) return showNotice($t('Those notes already have #{tag}.', { tag: name }));
+		pushUndo({
+			label: $t.n(snapshot.memories.length, 'Tagged {n} note #{tag}', 'Tagged {n} notes #{tag}', { tag: name }),
+			undo: () => restoreFromTagRenameSnapshot(snapshot)
+		});
 	}
 
 	// Folders by their full path ("Projects / Falcon"), for the Move menu of the selection bar.
@@ -1256,6 +1287,43 @@
 					<option value={folder.id}>{folder.path}</option>
 				{/each}
 			</select>
+			{#if taggingPicked}
+				<form
+					class="contents"
+					onsubmit={(e) => {
+						e.preventDefault();
+						tagPicked();
+					}}
+				>
+					<input
+						class="k-input pick-tag"
+						bind:value={pickedTag}
+						use:autofocus
+						list="pick-tags"
+						placeholder={$t('tag')}
+						aria-label={$t('Tag for the selected notes')}
+						autocapitalize="off"
+						autocomplete="off"
+						spellcheck="false"
+						onkeydown={(e) => {
+							if (e.key === 'Escape') {
+								e.stopPropagation();
+								taggingPicked = false;
+								pickedTag = '';
+							}
+						}}
+						data-pick-tag
+					/>
+					<datalist id="pick-tags">
+						{#each knownTags as tag (tag)}<option value={tag}></option>{/each}
+					</datalist>
+				</form>
+			{:else}
+				<button class="k-btn k-btn-sm" onclick={() => (taggingPicked = true)} title={$t('Add a tag to the selected notes')} data-pick-tag-open>
+					<Hash class="h-3.5 w-3.5" />
+					{$t('Tag')}
+				</button>
+			{/if}
 			<button class="k-btn k-btn-sm k-btn-danger" onclick={deletePicked} title={$t('Move to trash (Delete)')}>
 				<Trash2 class="h-3.5 w-3.5" />
 				{$t('Trash')}
@@ -1958,6 +2026,13 @@
 	.tree-row-picked:hover {
 		background: color-mix(in srgb, var(--color-accent) 22%, var(--shell-chrome, var(--color-bg-secondary)));
 		color: var(--color-text);
+	}
+
+	.pick-tag {
+		width: 6rem;
+		height: 1.75rem;
+		padding: 0 0.375rem;
+		font-size: 0.75rem;
 	}
 
 	.pick-move {

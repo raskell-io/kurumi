@@ -68,7 +68,7 @@
 		{ id: 'projects', label: msg('Projects'), icon: FolderKanban },
 		{ id: 'organizations', label: msg('Organizations'), icon: Building2 },
 		{ id: 'dates', label: msg('Dates'), icon: Calendar },
-		{ id: 'links', label: msg('Links'), icon: Link },
+		{ id: 'links', label: msg('Web links'), icon: Link },
 		{ id: 'files', label: msg('Files'), icon: Paperclip },
 		{ id: 'unwritten', label: msg('Unwritten'), icon: FileQuestion }
 	];
@@ -605,8 +605,8 @@
 			{#if allLinks.length === 0}
 				<div class="k-empty">
 					<Link />
-					<p class="k-empty-title">{$t('No links yet')}</p>
-					<p>{$t('Add URLs in your notes to track external links.')}</p>
+					<p class="k-empty-title">{$t('No web links yet')}</p>
+					<p>{$t('Web addresses in your notes are listed here. Links between notes are under each note, and in the graph.')}</p>
 				</div>
 			{:else}
 				<ul class="items-list">

@@ -1304,6 +1304,26 @@ const scenarios = {
 		);
 		assert.equal(moved, 2);
 		assert.equal(await page.$('aside .pick-bar'), null);
+		// …and one undo puts both back where they were
+		const inFolder = () => db(page, `let ms; db.memoryObjects.subscribe((v) => (ms = v))(); return ms.filter((m) => m.folderId === arg).length;`, folderId);
+		await press(page, MOD, 'z');
+		assert.equal(await settled(inFolder, (n) => n === 0), 0);
+		// A tag for several at once: written into each note that lacks it, undone as one
+		const bodies = () => db(page, `let ms; db.memoryObjects.subscribe((v) => (ms = v))(); return ms.map((m) => m.bodyMarkdown).sort();`);
+		const before = await bodies();
+		await page.waitForFunction(() => document.querySelectorAll('aside [data-tree-note]').length === 5);
+		await sleep(600);
+		await clickRow(0, MOD);
+		await clickRow(1, MOD);
+		await page.click('aside .pick-bar [data-pick-tag-open]');
+		await page.waitForFunction(() => document.activeElement?.matches('[data-pick-tag]'));
+		await page.keyboard.type('#Later Reading');
+		await page.keyboard.press('Enter');
+		const tagged = await settled(bodies, (all) => all.filter((b) => /#later-reading\n$/.test(b)).length === 2);
+		assert.equal(tagged.filter((b) => /\n\n#later-reading\n$/.test(b)).length, 2, JSON.stringify(tagged));
+		assert.equal(await page.$('aside .pick-bar'), null);
+		await press(page, MOD, 'z');
+		assert.deepEqual(await settled(bodies, (all) => !all.some((b) => b.includes('#later-reading'))), before);
 		// The bar's button does the same; the row menu starts a selection without a keyboard
 		await page.hover('aside [data-tree-note]');
 		await page.click('aside [data-tree-note] .row-action');
@@ -2434,6 +2454,91 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'leaving a block: a line below is one key away, also at the end of a note'(browser) {
+		// A note that ends in each kind of block: there is no line below it until one is asked for
+		const open = async (md) => {
+			const { page, errors } = await freshPage(browser);
+			const id = await db(page, `return db.addMemoryObject('Blocks', arg).id;`, `Intro\n\n${md}\n`);
+			await page.goto(`${BASE}/#/memory/${id}`, { waitUntil: 'load' });
+			await page.waitForSelector('main .ProseMirror');
+			await sleep(400);
+			const saved = async (ok) => (await settled(() => db(page, `return db.getMemoryObject(arg)?.bodyMarkdown ?? null;`, id), ok, 6000)) ?? '';
+			return { page, errors, id, saved };
+		};
+		const COLUMNS = '::::columns\n:::column\nLeft text\n:::\n:::column\nRight text\n:::\n::::';
+		const outside = (md) => /\n\nOUT\n*$/.test(md) && !/OUT\n+(:::|```|<\/details>)/.test(md);
+
+		// Opening such a note changes nothing in it
+		let note = await open(COLUMNS);
+		await sleep(1500);
+		assert.equal(await db(note.page, `return db.getMemoryObject(arg).bodyMarkdown;`, note.id), `Intro\n\n${COLUMNS}\n`);
+		// ↓ from the last line of the last column
+		await caretAfter(note.page, 'Right text');
+		await note.page.keyboard.press('ArrowDown');
+		await note.page.keyboard.type('OUT');
+		assert.ok(outside(await note.saved((md) => md.includes('OUT'))), 'arrow down leaves the columns');
+		assert.deepEqual(note.errors, []);
+
+		// ⌘/Ctrl+Enter from the first column
+		note = await open(COLUMNS);
+		await caretAfter(note.page, 'Left text');
+		await press(note.page, MOD, 'Enter');
+		await note.page.keyboard.type('OUT');
+		assert.ok(outside(await note.saved((md) => md.includes('OUT'))), 'mod+enter leaves the columns');
+
+		// Enter on an empty last line of the last column; in the first column Enter just adds lines
+		note = await open(COLUMNS);
+		await caretAfter(note.page, 'Left text');
+		await note.page.keyboard.press('Enter');
+		await note.page.keyboard.press('Enter');
+		await note.page.keyboard.type('STAYS');
+		await caretAfter(note.page, 'Right text');
+		await note.page.keyboard.press('Enter');
+		await note.page.keyboard.press('Enter');
+		await note.page.keyboard.type('OUT');
+		const afterEnter = await note.saved((md) => md.includes('OUT'));
+		assert.ok(outside(afterEnter), afterEnter);
+		assert.match(afterEnter, /STAYS\n:::\n/, 'the first column keeps what was typed in it');
+		assert.match(afterEnter, /Right text\n:::\n::::/, 'no empty line is left behind in the column');
+
+		// A click below the last block
+		note = await open('> [!info] Good to know\n> The body.');
+		const below = await note.page.$eval('main .ProseMirror', (e) => ({ x: e.getBoundingClientRect().left + 80, y: e.lastElementChild.getBoundingClientRect().bottom + 24 }));
+		await note.page.mouse.click(below.x, below.y);
+		await note.page.keyboard.type('OUT');
+		assert.match(await note.saved((md) => md.includes('OUT')), /> The body\.\n\nOUT\n*$/);
+
+		// A code block: ↓ on its last line, and ⌘/Ctrl+Enter from its first
+		for (const way of ['down', 'mod']) {
+			note = await open('```js\nconst a = 1;\nconst b = 2;\n```');
+			await note.page.click('main .ProseMirror pre');
+			// To the very end of the code, whatever the click hit
+			await note.page.evaluate(() => {
+				const code = document.querySelector('main .ProseMirror pre code') ?? document.querySelector('main .ProseMirror pre');
+				const range = document.createRange();
+				range.selectNodeContents(code);
+				range.collapse(false);
+				getSelection().removeAllRanges();
+				getSelection().addRange(range);
+			});
+			if (way === 'down') await note.page.keyboard.press('ArrowDown');
+			else {
+				await note.page.keyboard.press('ArrowUp');
+				await press(note.page, MOD, 'Enter');
+			}
+			await note.page.keyboard.type('OUT');
+			const code = await note.saved((md) => md.includes('OUT'));
+			assert.match(code, /const b = 2;\n```\n\nOUT\n*$/, `${way}: ${code}`);
+		}
+
+		// A toggle keeps its own keys, and a block with text after it needs no new line
+		note = await open('> Quote text\n\nAFTER');
+		await caretAfter(note.page, 'Quote text');
+		await note.page.keyboard.press('ArrowDown');
+		await note.page.keyboard.type('X');
+		assert.match(await note.saved((md) => md.includes('X')), /> Quote text\n\n(XAFTER|AFTERX|AFXTER|AFTXER|AXFTER|AFTEXR)\n*$/);
+	},
+
 	async 'sync server: claim, pair a second device, end-to-end encryption'(browser) {
 		const SERVER = `http://localhost:${PORT + 7}`;
 		const server = await startSyncServer(PORT + 7, BASE);
@@ -2747,6 +2852,33 @@ const scenarios = {
 			// With the owner's key on the server the page no longer warns: that key is a way back in
 			await d.page.waitForSelector('[data-testid="way-back-in"]');
 			assert.equal(await d.page.$('[data-testid="way-back-in"].exposed'), null);
+
+			// Check sync: every step in turn, and all of them pass
+			const checked = async () => {
+				await d.page.click('[data-check-sync]');
+				await d.page.waitForSelector('[data-verdict]', { timeout: 30_000 });
+				return {
+					verdict: await d.page.$eval('[data-verdict]', (e) => e.dataset.verdict),
+					steps: await d.page.$$eval('[data-step]', (els) => els.map((e) => `${e.dataset.step}:${e.dataset.status}`)),
+					text: await d.page.$eval('[data-testid="sync-check"]', (e) => e.innerText)
+				};
+			};
+			assert.deepEqual((await checked()).steps, ['setup:ok', 'online:ok', 'reach:ok', 'write:ok', 'open:ok', 'sync:ok']);
+			assert.ok(server.bucket.objects.has('kurumi-blobs/kurumi-sync/check'), 'the test write is one small object under a fixed name');
+			// The owner takes the key away again: the check stops at that step and says why, the rest isn't tried
+			delete server.env.SYNC_TOKEN;
+			const refused = await checked();
+			assert.equal(refused.verdict, 'fail');
+			assert.deepEqual(refused.steps, ['setup:ok', 'online:ok', 'reach:fail', 'write:skipped', 'open:skipped', 'sync:skipped']);
+			assert.match(refused.text, /The server does not accept this token/);
+			assert.match(refused.text, /Sync stops at: The storage answers and accepts this device/);
+			// A server that is down: said as that, with the technical message beside it
+			server.env.SYNC_TOKEN = 'a-key-i-made-up';
+			await server.close();
+			const down = await checked();
+			assert.deepEqual(down.steps.slice(0, 3), ['setup:ok', 'online:ok', 'reach:fail']);
+			assert.match(down.text, /could not be reached/);
+			assert.match(down.text, /Technical detail: /);
 		} finally {
 			await server.close();
 		}
@@ -4706,7 +4838,7 @@ const scenarios = {
 		};
 		await page.goto(`${BASE}/#/references`, { waitUntil: 'load' });
 		await page.waitForSelector('[data-ref="falcon"]');
-		assert.deepEqual(await page.$$eval('.tabs button', (b) => b.map((x) => x.textContent.replace(/\s+/g, ' ').trim())), ['Tags 3', 'People 2', 'Topics 2', 'Projects 2', 'Organizations 0', 'Dates 0', 'Links 0', 'Files 1', 'Unwritten 1']);
+		assert.deepEqual(await page.$$eval('.tabs button', (b) => b.map((x) => x.textContent.replace(/\s+/g, ' ').trim())), ['Tags 3', 'People 2', 'Topics 2', 'Projects 2', 'Organizations 0', 'Dates 0', 'Web links 0', 'Files 1', 'Unwritten 1']);
 
 		// Rename a tag where it is listed: the notes follow
 		await act('finance', 'rename');

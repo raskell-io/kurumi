@@ -44,6 +44,8 @@ in a note.
 | `[[`, `@`, `#`, `//` | Link, person, tag, date suggestions |
 | `↑` `↓`, `Enter` / `Tab`, `Esc` | Pick, accept, dismiss a suggestion |
 | Alt + click a link | Open it beside this note |
+| `Cmd/Ctrl + Enter` | Continue on a line below the block you're in (code, quote, callout, list, columns, toggle) |
+| `↓` on the last line of a note's last block | The same, when there is no line below yet |
 
 Vim keys in the editor: Settings → Keyboard shortcuts → *Vim keys in the editor* (see
 [Editor](editor.md)).

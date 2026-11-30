@@ -25,12 +25,24 @@ message or open an issue with it. Nothing is sent by Kurumi itself.
 
 ## Sync
 
+Start with **Settings → Sync → Check sync**. It tries each part of the
+sync in turn (is the device online, does the storage answer and accept
+this device, can notes be saved there, can this device read the synced
+copy, does a full sync go through) and says which step fails and why.
+The one thing it writes is a few bytes under a fixed name in your
+storage, to prove that saving works.
+
+Sync errors are said in plain words, such as "The storage you sync with
+refused this device". *Check sync* shows the technical message beside
+them, which is the part to quote when you report a problem.
+
 | Problem | What to do |
 |---------|------------|
+| "This address is a web page, not a sync server" | The server address needs to end in `/sync`. Kurumi completes an address typed without it; if you still see this, the address points somewhere else |
+| "The server does not accept this device's key" | The device was removed from *Devices that sync*, or the token was mistyped. Connect it again with *Add a device* on another device, or see [No device left that syncs](sync-server.md#no-device-left-that-syncs) |
 | Sync button says *Offline* | It syncs as soon as the device is back online |
 | "The synced copy is encrypted. Enter its passphrase" | Settings → Sync → End-to-end encryption → enter the passphrase |
 | "The passphrase doesn't open the synced copy" | Check for typos; the passphrase may have been changed on another device |
-| "Forbidden" (Kurumi server) | This device's token isn't valid on the server. Re-pair it with *Add a device* |
 | A note from the phone takes a while to show on the laptop | It's sent when you put the phone app away, and the open laptop looks every 20 seconds. If the phone suspended the app first, it's sent the next time you open Kurumi there. See [When sync runs](sync.md#when-sync-runs) |
 | Self-hosted server: the page says to open the setup link | Connecting needs the link the server printed when it started (`docker compose logs kurumi`, or the terminal). A restart prints a new one |
 | Self-hosted server: "This address is not https" | Browsers don't let Kurumi sync with plain http on another machine. Put the server behind https: [server/README.md](../server/README.md#it-has-to-be-https) |

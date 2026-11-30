@@ -392,6 +392,9 @@ section.soft {
 	margin-top: 0.4rem;
 	color: var(--muted);
 }
+.devices .fine {
+	font-size: 0.9rem;
+}
 .devices .downloads {
 	display: flex;
 	flex-wrap: wrap;

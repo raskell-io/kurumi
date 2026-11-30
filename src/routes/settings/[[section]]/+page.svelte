@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { releaseNotesUrl } from '$lib/whats-new';
+	import { explainSyncError } from '$lib/sync/explain';
+	import SyncCheck from '$lib/components/SyncCheck.svelte';
 	import { storedSyncServer, syncAddress, syncToken as cleanSyncToken } from '$lib/sync/server-address';
 	import { t, msg } from '$lib/i18n';
 	import { dialog } from '$lib/actions/overlay';
@@ -786,6 +789,11 @@
 	// Reactive copy of isR2SyncConfigured() (localStorage isn't tracked)
 	let r2Configured = $state(isR2SyncConfigured());
 
+	// A sync test's failure, said so a person can act on it.
+	function inPlainWords<T extends { success: boolean; error?: string } | null>(result: T): T {
+		return result && result.error ? { ...result, error: explainSyncError(result.error, navigator.onLine).text } : result;
+	}
+
 	function saveSyncSettings() {
 		// As pasted: stray spaces go, and an address without /sync gets it.
 		syncUrl = syncAddress(syncUrl);
@@ -793,6 +801,7 @@
 		localStorage.setItem('kurumi-sync-token', syncToken);
 		localStorage.setItem('kurumi-sync-url', syncUrl);
 		r2Configured = isR2SyncConfigured();
+		syncMethod = getSyncMethod();
 		showSaved = true;
 		setTimeout(() => (showSaved = false), 2000);
 	}
@@ -1582,7 +1591,7 @@
 													{#if isTesting}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
 													{$t('Test connection')}
 												</button>
-												{@render testResultLine(testResult, $t('Connected'))}
+												{@render testResultLine(inPlainWords(testResult), $t('Connected'))}
 											</div>
 										</div>
 									</details>
@@ -1616,6 +1625,10 @@
 									</div>
 								{/if}
 
+						{/if}
+
+						{#if syncMethod || r2Configured}
+							<SyncCheck />
 						{/if}
 
 						<!-- Everything else (and mirrors) folded away: open by itself when one of them is in use. -->
@@ -1693,7 +1706,7 @@
 										{#if webdavTesting}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
 										{$t('Test connection')}
 									</button>
-									{@render testResultLine(webdavTestResult, $t('Connected'))}
+									{@render testResultLine(inPlainWords(webdavTestResult), $t('Connected'))}
 								</div>
 							</div>
 						{:else if syncMethod === 'local-fs'}
@@ -1828,7 +1841,7 @@
 										{#if azureTesting}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
 										{$t('Test connection')}
 									</button>
-									{@render testResultLine(azureTestResult, $t('Connected'))}
+									{@render testResultLine(inPlainWords(azureTestResult), $t('Connected'))}
 								</div>
 							</div>
 						{:else if syncMethod === 's3'}
@@ -1870,7 +1883,7 @@
 										{#if s3Testing}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
 										{$t('Test connection')}
 									</button>
-									{@render testResultLine(s3TestResult, $t('Connected'))}
+									{@render testResultLine(inPlainWords(s3TestResult), $t('Connected'))}
 								</div>
 							</div>
 						{:else if syncMethod === 'git'}
@@ -1918,7 +1931,7 @@
 										{#if isTestingGit}{@render spinner()}{:else}<Wifi class="h-4 w-4" />{/if}
 										{$t('Test connection')}
 									</button>
-									{@render testResultLine(gitTestResult, $t('Connected'))}
+									{@render testResultLine(inPlainWords(gitTestResult), $t('Connected'))}
 								</div>
 							</div>
 
@@ -2771,6 +2784,7 @@
 								<p class="set-row-help">{$t("New versions show a Reload prompt when they're ready.")}</p>
 							</div>
 							<code class="text-xs text-[var(--color-text-muted)]">{appVersion}</code>
+							<a class="text-xs" href={releaseNotesUrl(__KURUMI_SEMVER__)} target="_blank" rel="noopener noreferrer">{$t('What\'s new')}</a>
 						</div>
 
 						<div class="set-row">

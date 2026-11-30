@@ -8,6 +8,7 @@
 
 import {
 	addVault,
+	addStarterTemplates,
 	setCurrentVault,
 	addFolder,
 	addMemoryObject,
@@ -40,6 +41,8 @@ export function createExampleVault(): string {
 	const first = batchUpdates(() => {
 		const vault = addVault(EXAMPLE_VAULT_NAME, '🌰');
 		setCurrentVault(vault.id);
+		// Templates belong to a vault: without these the Templates page is empty here
+		addStarterTemplates();
 
 		const projects = addFolder('Projects');
 		const meetings = addFolder('Meetings');

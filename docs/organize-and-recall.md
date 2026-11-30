@@ -30,9 +30,11 @@ Folders nest without limit. In the sidebar tree:
   `[[link]]`, move, delete); right-click works too;
 - swipe a row left on touch screens to delete it;
 - pick several notes as in a file manager: `Cmd/Ctrl`+click adds or
-  removes one, `Shift`+click takes everything in between. *Trash* in the
-  bar that appears, or the `Delete` key, moves them all to the trash, and
-  one undo brings them back; `Escape` lets go of them. On a touch screen,
+  removes one, `Shift`+click takes everything in between. A bar appears
+  with what to do with them: *Move to…* a folder (or drag them there),
+  *Tag* (the tag is written into each note that doesn't have it yet), or
+  *Trash* (also the `Delete` key). Each is one step to undo; `Escape`
+  lets go of the notes. On a touch screen,
   *Select* in a note's `⋯` menu starts it, and a tap then picks further
   notes;
 - Alt+click a note to open it beside the current one.

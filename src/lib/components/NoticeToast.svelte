@@ -8,7 +8,8 @@
 	$effect(() => {
 		const current = $notice;
 		if (!current) return;
-		const timer = setTimeout(() => notice.update((n) => (n?.id === current.id ? null : n)), 5000);
+		// One with a link stays long enough to be read and followed.
+		const timer = setTimeout(() => notice.update((n) => (n?.id === current.id ? null : n)), current.link ? 12000 : 5000);
 		return () => clearTimeout(timer);
 	});
 </script>
@@ -16,6 +17,9 @@
 {#if $notice}
 	<div class="notice-toast" role="status" aria-live="polite" out:fadeOut>
 		<span class="label">{$notice.text}</span>
+		{#if $notice.link}
+			<a class="link" href={$notice.link.href} target="_blank" rel="noopener noreferrer" onclick={() => notice.set(null)} data-notice-link>{$notice.link.label}</a>
+		{/if}
 		<button class="close-btn" onclick={() => notice.set(null)} aria-label={$t('Dismiss')}>
 			<X class="h-3.5 w-3.5" />
 		</button>
@@ -44,6 +48,21 @@
 
 	.label {
 		font-size: 0.8125rem;
+	}
+
+	.link {
+		flex-shrink: 0;
+		padding: 0.25rem 0.5rem;
+		border-radius: var(--radius-sm);
+		background: color-mix(in srgb, var(--color-bg) 16%, transparent);
+		color: inherit;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.link:hover {
+		background: color-mix(in srgb, var(--color-bg) 26%, transparent);
 	}
 
 	.close-btn {

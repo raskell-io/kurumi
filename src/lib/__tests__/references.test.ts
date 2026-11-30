@@ -64,3 +64,22 @@ describe('related notes, without a model', () => {
 		expect(relatedByStructure(notes[0], notes, targets, { limit: 1 })).toHaveLength(1);
 	});
 });
+
+import { tagName, withTag } from '$lib/db/store';
+
+describe('a tag for several notes', () => {
+	it('is written the way tags are: lower case, no spaces, starting with a letter', () => {
+		expect(tagName('#Later Reading')).toBe('later-reading');
+		expect(tagName('  ##falcon ')).toBe('falcon');
+		expect(tagName('2026 goals!')).toBe('goals');
+		expect(tagName('#')).toBeNull();
+		expect(tagName('123')).toBeNull();
+	});
+
+	it('joins a last line of tags, else gets a line of its own', () => {
+		expect(withTag('Some text.\n', 'later')).toBe('Some text.\n\n#later\n');
+		expect(withTag('Some text.\n\n#falcon #launch\n\n', 'later')).toBe('Some text.\n\n#falcon #launch #later\n');
+		expect(withTag('Ends in a sentence with #falcon in it.', 'later')).toBe('Ends in a sentence with #falcon in it.\n\n#later\n');
+		expect(withTag('', 'later')).toBe('#later\n');
+	});
+});

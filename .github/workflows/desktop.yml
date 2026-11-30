@@ -169,6 +169,17 @@ jobs:
           merge-multiple: true
           path: dist/
 
+      # The same installers under names without the version, so a link can
+      # point at the newest one: …/releases/latest/download/Kurumi-macOS.dmg
+      # (the website's download buttons, site/welcome.html).
+      - name: Names that stay the same
+        shell: bash
+        run: |
+          cp dist/*_universal.dmg dist/Kurumi-macOS.dmg
+          cp dist/*_x64-setup.exe dist/Kurumi-Windows-setup.exe
+          cp dist/*_amd64.AppImage dist/Kurumi-Linux.AppImage
+          ls -l dist/
+
       # The first-launch steps are only listed for what isn't signed.
       - name: Release notes
         shell: bash

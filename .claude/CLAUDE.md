@@ -258,6 +258,12 @@ OpenAI to MMS when the API key is missing.
   (`toggle-markdown.ts`, tested without a DOM) keeps the tags as written and writes
   back the same paragraphs Milkdown read, so linked folders see no change. Dates for
   people: `$lib/dates/format` (the one date helper; Intl, the user's locale)
+- Leaving a block (`editor/leaveBlock.ts`): ⌘/Ctrl+Enter continues below the
+  outermost code block, quote, list or columns (toggles, tables and formula
+  blocks answer that key themselves); ↓ on the last line of the note's last
+  block, a click below it, and Enter on an empty last line of the last column
+  do the same. The line is made only when asked for, never on load: opening a
+  note must not change it (`trailing.ts` only acts after an edit)
 - Toggle headings: `editor/headingFold.ts`, folds per device in localStorage
   (`kurumi-folds:<noteId>`), never in the markdown
 - Vim mode: `editor/vim.ts` (opt-in, `kurumi-vim`). The layout's Escape handler
@@ -346,7 +352,9 @@ OpenAI to MMS when the API key is missing.
   `updatedAt`); sidebar section, header star, tree row menu
 - Notes tree: ⌘/Ctrl+click and Shift+click pick several notes
   (`picked` in FolderTree.svelte; the row menu's *Select* on touch); the
-  bar or Delete moves them to the trash with one undo. Notes only, and
+  bar moves them to a folder, tags them (`addTagToNotes`: `#tag` written
+  into each body, since a note's tags are read from its text) or trashes
+  them (also Delete), each with one undo. Notes only, and
   not in a linked folder
 - Vaults: `order` (set by `moveVault`: drag a row in the vault menu, or
   Move up / Move down in Edit vault); unordered ones follow by age.
@@ -590,6 +598,18 @@ OpenAI to MMS when the API key is missing.
   dev server tolerates and the production build does not (blank page,
   "reading 'init'"). `npm run test:pwa` is the check: run it after
   touching start-up code
+- Sync errors (`sync/explain.ts`, pure): transports throw what they got
+  ("S3 PUT failed (403)…", "Failed to fetch"); `setSyncError` and
+  `setGitSyncError` turn that into one of a few whole sentences (constants,
+  translated where shown) and keep the raw text as `detail`. A sentence
+  written for people passes through unchanged, so `isLockMessage` and
+  friends still compare. **Check sync** (`sync/doctor.ts`,
+  `SyncCheck.svelte`): online → storage answers → a test write
+  (`kurumi-sync/check`) → the synced copy opens → a full sync; a failed
+  step skips the rest. A new sync method adds its test to `tests` there
+- Updates (`whats-new.ts`): the first start after a version change shows
+  one notice with a link to that version's release notes
+  (`kurumi-seen-version`, per device)
 - Sync server devices (`/devices` in worker/src/index.ts,
   `sync/server-devices.ts`, `DeviceList.svelte`): each added device gets
   its own token; one can be removed. Older servers answer 404 and the
@@ -970,6 +990,11 @@ build, plus a `browser` job with both browser suites: Chrome with
 `--no-sandbox` when `CI` is set, in a window under `xvfb-run` with
 `HEADFUL=1` (headless Chrome on Linux reports `(hover: none)`, which
 hides the hover UI the tests use). Deploys don't wait for CI.
+
+Desktop installers are also attached under names without the version
+(`Kurumi-macOS.dmg`, `Kurumi-Windows-setup.exe`, `Kurumi-Linux.AppImage`),
+which the website's download buttons link through
+`releases/latest/download/…`: keep those names.
 
 **Releases:** bump `version` in package.json (`npm version X.Y.Z
 --no-git-tag-version`, semver), commit, then tag that commit with an

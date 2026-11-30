@@ -29,7 +29,7 @@ export interface DesktopRelease {
 const PLATFORMS: { os: DesktopOS; label: string; note: string; match: RegExp }[] = [
 	{ os: 'mac', label: 'macOS', note: msg('Apple Silicon and Intel · .dmg'), match: /universal\.dmg$/ },
 	{ os: 'windows', label: 'Windows', note: msg('64-bit installer · .exe'), match: /x64-setup\.exe$/ },
-	{ os: 'linux', label: 'Linux', note: msg('AppImage, runs on most distributions'), match: /\.AppImage$/ }
+	{ os: 'linux', label: 'Linux', note: msg('AppImage, runs on most distributions'), match: /_amd64\.AppImage$/ }
 ];
 
 /** Links to the release page, for before (or without) the lookup. */

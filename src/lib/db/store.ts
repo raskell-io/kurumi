@@ -5955,6 +5955,56 @@ export function removeTag(tag: string): TagRenameSnapshot | null {
 	return snapshot;
 }
 
+/** A tag as it is written after the #: letters, digits, - and _, starting with a letter; null if nothing is left. */
+export function tagName(typed: string): string | null {
+	const name = typed
+		.trim()
+		.replace(/^#+/, '')
+		.toLowerCase()
+		.replace(/\s+/g, '-')
+		.replace(/[^a-z0-9_-]/g, '')
+		.replace(/^[^a-z]+/, '');
+	return name || null;
+}
+
+/** The text of a note with `#tag` added: on its last line when that is a line of tags, else on a line of its own. */
+export function withTag(body: string, tag: string): string {
+	const text = body.replace(/\s+$/, '');
+	if (!text) return `#${tag}\n`;
+	const lastLine = text.slice(text.lastIndexOf('\n') + 1);
+	const tagsOnly = /^(#[a-zA-Z][a-zA-Z0-9_-]*\s*)+$/.test(lastLine);
+	return `${text}${tagsOnly ? ' ' : '\n\n'}#${tag}\n`;
+}
+
+/**
+ * Tag several notes at once (the tree's selection): `#tag` is written
+ * into each one that doesn't have it. Canvases are left alone (their body
+ * is not text). Returns what to undo with restoreFromTagRenameSnapshot,
+ * or null when nothing changed.
+ */
+export function addTagToNotes(ids: string[], typed: string): TagRenameSnapshot | null {
+	const tag = tagName(typed);
+	if (!doc || !tag) return null;
+	const snapshot: TagRenameSnapshot = { kind: 'tag', memories: [] };
+	const view = memoriesView();
+	for (const id of ids) {
+		const memory = view[id];
+		if (!memory || memory.deletedAt || memory.type === 'canvas') continue;
+		if (extractTags(memory.bodyMarkdown).includes(tag)) continue;
+		snapshot.memories.push({ memoryId: id, bodyMarkdown: memory.bodyMarkdown });
+	}
+	if (snapshot.memories.length === 0) return null;
+	updateDoc((d) => {
+		for (const entry of snapshot.memories) {
+			const memory = d.memoryObjects[entry.memoryId];
+			if (!memory) continue;
+			setMemoryText(d, memory.id, 'bodyMarkdown', withTag(plainText(memory.bodyMarkdown), tag));
+			memory.updatedAt = Date.now();
+		}
+	});
+	return snapshot;
+}
+
 /**
  * Merge one tag into another. Identical to renameTag today — kept as
  * a separate entry point so future work (e.g. keeping the source as

@@ -177,6 +177,19 @@ Hover a block to get two handles in the margin:
   (paragraph, heading, list, quote, code, …), *Copy link to block*, *Copy as
   synced block*, *Duplicate*, *Delete*.
 
+### Getting out of a block
+
+A code block, quote, callout, list, table, toggle or set of columns
+holds the cursor until you leave it:
+
+- **`Cmd/Ctrl+Enter`** from anywhere inside continues on a line below
+  the block.
+- **`↓`** on the last line does the same when the block is the last
+  thing in the note; so does a click below it.
+- **`Enter` on an empty line** leaves a list, a quote, a code block and
+  the last column. A toggle keeps one empty line and leaves on the
+  second (or with `Shift+Enter`).
+
 ## Find and replace
 
 - `Cmd/Ctrl+F` finds in the current note.

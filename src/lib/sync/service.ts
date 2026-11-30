@@ -1239,6 +1239,11 @@ let seenRemoteHead: string | null = null;
 /** A marker whose sync can't succeed without the person (locked, newer version): don't retry it every few seconds. */
 let failedRemoteHead: string | null = null;
 
+/** Where this device's sync keeps small objects beside the notes (the head marker; the check's test write), or null for git and the local folder. */
+export function syncObjects(): { transport: ObjectTransport; key: string } | null {
+	return headMarker();
+}
+
 function headMarker(): { transport: ObjectTransport; key: string } | null {
 	const vaultId = get(currentVaultId);
 	switch (getSyncMethod()) {

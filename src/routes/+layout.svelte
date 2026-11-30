@@ -33,6 +33,7 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 	import { openLinkedVault } from '$lib/linked/backend';
 	import { getActiveLinkedVaultId, getLinkedVault } from '$lib/linked/config';
 	import { showNotice } from '$lib/stores/notice';
+	import { noteVersion, releaseNotesUrl } from '$lib/whats-new';
 	import LinkedVaultNotice from '$lib/components/LinkedVaultNotice.svelte';
 	import { myNames, isWaitingFor } from '$lib/work';
 	import { importRecording } from '$lib/incoming';
@@ -803,6 +804,9 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 			armMotionWhenSettled();
 			// Persistent storage, icon badge, notification actions, opened files
 			cleanupPwa = bootPwa();
+			// The first start after an update: say so, with what changed.
+			const updated = noteVersion(__KURUMI_SEMVER__);
+			if (updated) showNotice(tr('Kurumi was updated to {version}.', { version: updated }), { href: releaseNotesUrl(updated), label: tr('What\'s new') });
 			// Start the notification loop if the user previously opted in.
 			// No-op if disabled or permission not granted.
 			bootNotifications();

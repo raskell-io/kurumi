@@ -40,8 +40,9 @@ checks, so on iPhone and iPad those need Kurumi open. Settings → Offline
 
 New versions download in the background. When one is ready, a
 *Reload* prompt appears; Kurumi never reloads by itself, so you won't
-lose a sentence mid-edit. The version you're running is in Settings →
-Offline & storage and About.
+lose a sentence mid-edit. The first time a new version starts, a short
+notice says so and links to what changed. The version you're running is
+in Settings → Offline & storage and About, with the same link.
 
 If the app ever looks stuck on an old version, Settings → Offline &
 storage → **Reset offline copy** drops the cached app and reloads. Notes

@@ -11,6 +11,7 @@
 	import { wikilinkPlugin, setWikilinkClickHandler } from '$lib/editor/wikilink';
 	import { toStorageMarkdown } from '$lib/editor/serialize';
 	import { trailingPlugin } from '$lib/editor/trailing';
+	import { leaveBlockPlugin } from '$lib/editor/leaveBlock';
 	import { frontmatterToCodeBlock } from '$lib/editor/frontmatter';
 	import {
 		wikilinkAutocompletePlugin,
@@ -668,6 +669,7 @@
 			.use(taskListInputPlugin)
 			.use(taskTogglePlugin)
 			.use(codeBlockExitPlugin)
+			.use(leaveBlockPlugin)
 			.use(audioEmbedPlugin)
 			.use(mermaidPlugin)
 			.use(codeHighlightPlugin)
