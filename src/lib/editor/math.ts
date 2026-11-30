@@ -60,7 +60,10 @@ export const mathBlockSchema = $nodeSchema('math_block', () => ({
 	marks: '',
 	code: true,
 	defining: true,
-	parseDOM: [{ tag: 'div[data-type="math_block"]', preserveWhitespace: 'full' }],
+	// The TeX is in the inner <code> (see toDOM). Without contentElement the
+	// <pre> was read as a code block of its own, and a pasted or copied block
+	// formula came back as an empty formula followed by its source as code.
+	parseDOM: [{ tag: 'div[data-type="math_block"]', preserveWhitespace: 'full', contentElement: 'code' }],
 	toDOM: () => ['div', { 'data-type': 'math_block' }, ['pre', ['code', 0]]],
 	parseMarkdown: {
 		match: (node) => node.type === 'math',

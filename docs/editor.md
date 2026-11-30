@@ -200,6 +200,10 @@ holds the cursor until you leave it:
 
 - **From ChatGPT, web pages, Google Docs:** headings, lists, tables, code
   and links are kept, the page's styling isn't.
+- **Formulas** arrive as formulas. Select an answer in ChatGPT or Claude
+  and paste it, or use the chat's *Copy* button: both work. Rendered
+  formulas are taken from the LaTeX they were drawn from, and LaTeX
+  written as `\( … \)` or `\[ … \]` becomes `$…$` and a `$$` block.
 - **From a Markdown editor:** the Markdown is used as is.
 - **From VS Code:** code stays a code block.
 - **A URL over selected text** turns the text into a link.

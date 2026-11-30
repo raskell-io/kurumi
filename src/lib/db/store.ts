@@ -4270,7 +4270,30 @@ export function deleteFlashcard(id: string): void {
 }
 
 /**
- * SM-2 grading. Quality is 0-5:
+ * Store a flashcard's review. The page works out the new FSRS memory
+ * ($lib/study/scheduler, kept out of this module so the scheduler isn't
+ * loaded with the app); the day-based fields the list shows follow from it.
+ */
+export function saveFlashcardReview(id: string, memory: { due: string; scheduled_days: number; reps: number } & Record<string, unknown>): void {
+	const today = todayIso();
+	updateDoc((d) => {
+		const card = d.flashcards?.[id];
+		if (!card) return;
+		card.fsrs = JSON.parse(JSON.stringify(memory));
+		const due = new Date(memory.due);
+		const day = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
+		// Due again within today (a card answered "Again"): it stays in today's list.
+		card.nextReview = day < today ? today : day;
+		card.interval = memory.scheduled_days;
+		card.repetitions = memory.reps;
+		card.lastReviewed = today;
+		card.updatedAt = Date.now();
+	});
+}
+
+/**
+ * The older SM-2 grading, kept for cards and callers from before FSRS.
+ * Quality is 0-5:
  *   0 = "Again" (complete blackout)
  *   3 = "Hard" (recalled with difficulty)
  *   4 = "Good" (recalled with some effort)

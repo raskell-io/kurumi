@@ -314,6 +314,7 @@
 		"Capture tab/window audio": "录制标签页/窗口音频",
 		"Card text": "卡片文字",
 		"Cards": "卡片",
+		"Cards are scheduled by <a href=\"{url}\" target=\"_blank\" rel=\"noopener noreferrer\">FSRS</a> (version 6), the open algorithm that models how well each card is remembered.": "卡片由 <a href=\"{url}\" target=\"_blank\" rel=\"noopener noreferrer\">FSRS</a>（第 6 版）安排，这是一种对每张卡片的记忆程度建模的开放算法。",
 		"Cards you know come back later and later; ones you forget come back soon. Nothing leaves your device.": "记得的卡片会隔得越来越久再出现，忘记的很快就会再来。所有内容都不会离开你的设备。",
 		"Cards, notes and links on a board, with connections": "在白板上摆放卡片、笔记和链接，并用连线关联",
 		"Center column": "列居中",

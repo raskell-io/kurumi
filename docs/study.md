@@ -65,7 +65,7 @@ within minutes. A new card is asked once more in the same session before
 it counts as learned. Cards from different notes are mixed, and new ones
 are spread among the reviews.
 
-The scheduling is [FSRS](https://github.com/open-spaced-repetition/fsrs4anki/wiki/ABC-of-FSRS),
+The scheduling is [FSRS](https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm) in its current version (FSRS-6),
 which models how well each card is remembered instead of doubling
 intervals.
 

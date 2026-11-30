@@ -327,6 +327,9 @@
 					<span>{$t('Type my answer before I see the card’s')}</span>
 					<input type="checkbox" class="k-switch" checked={$choices.typing} onchange={(e) => setStudySettings({ typing: e.currentTarget.checked })} />
 				</label>
+				<p class="how">
+					{@html $t.html('Cards are scheduled by <a href="{url}" target="_blank" rel="noopener noreferrer">FSRS</a> (version 6), the open algorithm that models how well each card is remembered.', { url: 'https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm' })}
+				</p>
 			</section>
 		{/if}
 
@@ -696,6 +699,13 @@
 		margin: 0.25rem 0 0.5rem;
 		font-size: 0.8125rem;
 		color: var(--color-text-muted);
+	}
+
+	.options .how {
+		grid-column: 1 / -1;
+		margin: 0;
+		font-size: 0.8125rem;
+		color: var(--color-text-faint);
 	}
 
 	.options {

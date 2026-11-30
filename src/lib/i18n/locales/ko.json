@@ -314,6 +314,7 @@
 		"Capture tab/window audio": "탭/창 오디오 캡처",
 		"Card text": "카드 텍스트",
 		"Cards": "카드",
+		"Cards are scheduled by <a href=\"{url}\" target=\"_blank\" rel=\"noopener noreferrer\">FSRS</a> (version 6), the open algorithm that models how well each card is remembered.": "카드는 <a href=\"{url}\" target=\"_blank\" rel=\"noopener noreferrer\">FSRS</a>(버전 6)로 일정이 잡힙니다. 각 카드를 얼마나 잘 기억하는지 모델링하는 공개 알고리즘입니다.",
 		"Cards you know come back later and later; ones you forget come back soon. Nothing leaves your device.": "아는 카드는 점점 늦게, 잊은 카드는 곧 다시 나와요. 아무것도 기기를 떠나지 않아요.",
 		"Cards, notes and links on a board, with connections": "카드, 노트, 링크를 연결선과 함께 보드에 배치",
 		"Center column": "열 가운데 정렬",

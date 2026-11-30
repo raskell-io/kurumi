@@ -422,6 +422,10 @@ OpenAI to MMS when the API key is missing.
   separate files. While open the app watches the folder every 5 s.
   Removing a file or record never deletes (an unmounted disk mustn't); `deleted:
   true` does.
+- Pasted formulas (`editor/paste-math.ts`, pure): a rendered formula that
+  carries its TeX (KaTeX, MathML: ChatGPT, Claude) is lifted out before the
+  HTML becomes Markdown and put back as `$…$` / a `$$` block; in plain text
+  `\( … \)` and `\[ … \]` become the same, outside code
 - Pasting (`editor/pasteMarkdown.ts`): structured HTML (chat output, web,
   Google Docs) → cleaned → markdown via hast-util-to-mdast → editor
   parser; unstructured HTML (editors) uses the text/plain markdown; VS
@@ -529,8 +533,9 @@ OpenAI to MMS when the API key is missing.
   interleaved across notes, new cards up to the day's allowance) and
   puts a card back a few cards on if it is due again within 20 minutes
 - `game.ts`: points, levels, streak, daily goal. No nagging, by design
-- Not in linked folders. The older Flashcards lab (SM-2, AI-written
-  pairs) is separate and unchanged
+- Not in linked folders. The older Flashcards lab (hand- or AI-written
+  pairs) is separate; it is scheduled by FSRS too (`Flashcard.fsrs`), and a
+  card last scheduled by SM-2 converts at its next review (`fromSm2`)
 
 ### Agent (`src/lib/agent.ts`, `src/lib/agent/`, `AgentPane.svelte`, docs/ai.md)
 - Providers (`agent/providers/`): Claude through `@anthropic-ai/sdk` (dynamic

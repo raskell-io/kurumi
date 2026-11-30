@@ -314,6 +314,7 @@
 		"Capture tab/window audio": "Capturar audio de pestaña o ventana",
 		"Card text": "Texto de la tarjeta",
 		"Cards": "Tarjetas",
+		"Cards are scheduled by <a href=\"{url}\" target=\"_blank\" rel=\"noopener noreferrer\">FSRS</a> (version 6), the open algorithm that models how well each card is remembered.": "Las tarjetas las programa <a href=\"{url}\" target=\"_blank\" rel=\"noopener noreferrer\">FSRS</a> (versión 6), el algoritmo abierto que modela lo bien que se recuerda cada tarjeta.",
 		"Cards you know come back later and later; ones you forget come back soon. Nothing leaves your device.": "Las tarjetas que sabes vuelven cada vez más tarde; las que olvidas vuelven pronto. Nada sale de tu dispositivo.",
 		"Cards, notes and links on a board, with connections": "Tarjetas, notas y enlaces en un tablero, con conexiones",
 		"Center column": "Centrar columna",

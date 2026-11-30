@@ -218,3 +218,34 @@ describe('points, levels and streaks', () => {
 		expect(standing([], '2026-11-26').goalReached).toBe(false);
 	});
 });
+
+import { fromSm2, grade as gradeMemory, isNew as memoryIsNew, recall as memoryRecall } from '$lib/study/scheduler';
+
+describe('a card from the old SM-2 scheduler, carried over to FSRS', () => {
+	const now = new Date('2026-11-30T10:00:00Z');
+
+	it('starts new when it was never passed', () => {
+		expect(memoryIsNew(fromSm2({ interval: 0, ease: 2.5, repetitions: 0, nextReview: '2026-11-30', lastReviewed: null }, now))).toBe(true);
+		expect(memoryIsNew(fromSm2({ interval: 0, ease: 2.1, repetitions: 0, nextReview: '2026-12-01', lastReviewed: '2026-11-30' }, now))).toBe(true);
+	});
+
+	it('keeps what was learned: a long interval stays long, and a hard card stays harder', () => {
+		const known = fromSm2({ interval: 30, ease: 2.5, repetitions: 5, nextReview: '2026-11-30', lastReviewed: '2026-10-31' }, now);
+		expect(memoryIsNew(known)).toBe(false);
+		expect(known.stability).toBe(30);
+		// Due today after a month: about nine in ten, as SM-2 meant it
+		expect(memoryRecall(known, now)).toBeGreaterThan(0.85);
+		expect(memoryRecall(known, now)).toBeLessThan(0.95);
+		// Answered well, it comes back later than the month it had; forgotten, within the day
+		const good = gradeMemory(known, 'good', now);
+		expect(new Date(good.due).getTime() - now.getTime()).toBeGreaterThan(30 * 86400000);
+		const again = gradeMemory(known, 'again', now);
+		expect(new Date(again.due).getTime() - now.getTime()).toBeLessThan(86400000);
+		const hard = fromSm2({ interval: 30, ease: 1.3, repetitions: 5, nextReview: '2026-11-30', lastReviewed: '2026-10-31' }, now);
+		const easy = fromSm2({ interval: 30, ease: 3.0, repetitions: 5, nextReview: '2026-11-30', lastReviewed: '2026-10-31' }, now);
+		expect(hard.difficulty).toBe(10);
+		expect(easy.difficulty).toBeLessThan(known.difficulty);
+		expect(known.difficulty).toBe(5);
+	});
+});
+

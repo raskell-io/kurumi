@@ -69,3 +69,35 @@ export function recall(memory: Memory | undefined, now: Date): number {
 	const value = scheduler(DEFAULT_RETENTION).get_retrievability(revive(memory), now, false) as unknown;
 	return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 }
+
+/** What the older Flashcards lab kept per card (SM-2). */
+export interface Sm2Card {
+	interval: number;
+	ease: number;
+	repetitions: number;
+	nextReview: string;
+	lastReviewed: string | null;
+}
+
+/**
+ * An SM-2 card as an FSRS memory, so cards studied under the old scheduler
+ * keep what was learned. SM-2's interval is roughly the time after which
+ * recall drops to nine in ten, which is what FSRS calls stability at the
+ * default retention; its ease (1.3 hard … 2.5 default … higher easy) maps
+ * onto FSRS difficulty (10 hard … 1 easy). A card never passed starts new.
+ */
+export function fromSm2(card: Sm2Card, now: Date): Memory {
+	if (!card.lastReviewed || card.repetitions < 1 || card.interval < 1) return newMemory(now);
+	const difficulty = Math.min(10, Math.max(1, 5 - (card.ease - 2.5) * 4.2));
+	return {
+		due: new Date(`${card.nextReview}T00:00:00`).toISOString(),
+		stability: Math.max(1, card.interval),
+		difficulty,
+		scheduled_days: Math.max(1, Math.round(card.interval)),
+		reps: card.repetitions,
+		lapses: 0,
+		learning_steps: 0,
+		state: State.Review,
+		last_review: new Date(`${card.lastReviewed}T00:00:00`).toISOString()
+	};
+}

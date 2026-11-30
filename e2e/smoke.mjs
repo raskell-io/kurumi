@@ -2532,6 +2532,53 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'flashcards lab: scheduled by FSRS, and a card from the old scheduler keeps what was learned'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.evaluate(() => localStorage.setItem('kurumi-labs', '1'));
+		// One new card, and one the old SM-2 scheduler passed three times: 15 days until its next review
+		await db(page, `
+			db.addFlashcard({ question: 'New question', answer: 'New answer' });
+			const old = db.addFlashcard({ question: 'Old question', answer: 'Old answer' });
+			for (let i = 0; i < 3; i++) db.gradeFlashcard(old.id, 4);
+		`);
+		// Sixteen days later, the old card is due
+		const SHIFT = 16 * 86400000;
+		await page.evaluateOnNewDocument((shift) => {
+			const Real = Date;
+			class Later extends Real {
+				constructor(...args) {
+					if (args.length === 0) super(Real.now() + shift);
+					else super(...args);
+				}
+				static now() {
+					return Real.now() + shift;
+				}
+			}
+			window.Date = Later;
+		}, SHIFT);
+		const then = new Date(Date.now() + SHIFT);
+		const ids = { today: [then.getFullYear(), String(then.getMonth() + 1).padStart(2, '0'), String(then.getDate()).padStart(2, '0')].join('-') };
+		await page.goto(`${BASE}/#/flashcards`, { waitUntil: 'load' });
+		await page.reload({ waitUntil: 'load' }); // a new document, so the later clock applies
+		await page.waitForFunction(() => [...document.querySelectorAll('main button')].some((b) => /Review 2/.test(b.textContent)));
+		await clickText(page, 'main button', 'Review 2');
+		const cards = () => db(page, `let cs; db.flashcards.subscribe((v) => (cs = v))(); return Object.fromEntries(cs.map((c) => [c.question, { next: c.nextReview, interval: c.interval, fsrs: c.fsrs ? { state: c.fsrs.state, stability: c.fsrs.stability } : null }]));`);
+		// Both answered Good
+		for (let i = 0; i < 2; i++) {
+			await clickText(page, 'main button', 'Show answer');
+			await clickText(page, 'main .grade-btn', 'Good');
+			await sleep(300);
+		}
+		const after = await settled(cards, (c) => c['New question'].fsrs && c['Old question'].fsrs);
+		// The new card is in its first learning step: due again today
+		assert.equal(after['New question'].next, ids.today, JSON.stringify(after));
+		// The old one comes back later than the fifteen days it had under SM-2, not after a day
+		assert.ok(after['Old question'].interval > 15, JSON.stringify(after));
+		assert.ok(after['Old question'].next > ids.today);
+		assert.equal(after['Old question'].fsrs.state, 2);
+		assert.deepEqual(errors, []);
+	},
+
 	async 'leaving a block: a line below is one key away, also at the end of a note'(browser) {
 		// A note that ends in each kind of block: there is no line below it until one is asked for
 		const open = async (md) => {
@@ -3363,6 +3410,33 @@ const scenarios = {
 		assert.match(md2, /^# Title/);
 		assert.match(md2, /- \[ \] task/);
 		assert.match(md2, /> quote/);
+
+		// Formulas from a chat window: what is selected is the formula drawn twice ("A=πr12"), with its TeX attached
+		const katex = (tex, shown, display = false) => {
+			const inner = `<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"${display ? ' display="block"' : ''}><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base">${shown}</span></span></span>`;
+			return display ? `<span class="katex-display">${inner}</span>` : inner;
+		};
+		await newNote(page, 'Formulas');
+		await page.click('main .ProseMirror');
+		await paste({
+			'text/plain': 'The area is A=πr12A = \\pi r_1^2A=πr12 here.\nβ^=(XTX+λI)−1XTy',
+			'text/html': `<p>The area is ${katex('A = \\pi r_1^2', 'A=πr12')} here.</p><p>${katex('\\hat\\beta = (X^TX + \\lambda I)^{-1}X^Ty', 'β^=(XTX+λI)−1XTy', true)}</p><p>Done.</p>`
+		});
+		const md3 = await savedBody(page, 'Formulas', /Done\./);
+		assert.ok(md3.includes('The area is $A = \\pi r_1^2$ here.'), md3);
+		assert.ok(md3.includes('$$\n\\hat\\beta = (X^TX + \\lambda I)^{-1}X^Ty\n$$'), md3);
+		assert.ok(!md3.includes('πr12'), 'the drawn copy of the formula is not pasted as text');
+		// …and they are drawn as formulas in the note
+		await page.waitForFunction(() => document.querySelectorAll('main .ProseMirror .katex').length >= 2, { timeout: 15_000 });
+
+		// The chat's Copy button: plain Markdown with TeX's own delimiters
+		await newNote(page, 'Copied answer');
+		await page.click('main .ProseMirror');
+		await paste({ 'text/plain': 'Euler: \\( e^{i\\pi} + 1 = 0 \\) holds.\n\n\\[\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n\\]\n\nIn code it stays: `\\(x\\)`.' });
+		const md4 = await savedBody(page, 'Copied answer', /In code/);
+		assert.ok(md4.includes('Euler: $e^{i\\pi} + 1 = 0$ holds.'), md4);
+		assert.ok(md4.includes('$$\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n$$'), md4);
+		assert.ok(md4.includes('`\\(x\\)`'), md4);
 		assert.deepEqual(errors, []);
 	},
 

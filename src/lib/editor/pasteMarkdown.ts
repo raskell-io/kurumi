@@ -12,6 +12,9 @@
  *   Code still becomes a code block (Milkdown), unless it's a markdown file.
  * - HTML copied from Kurumi itself, and plain text only: left to the
  *   default handling, which already round-trips correctly.
+ * - Formulas: a rendered one becomes `$…$` or a `$$` block from the TeX
+ *   it was drawn from; in plain text, TeX's own `\( … \)` and `\[ … \]`
+ *   do (paste-math.ts).
  */
 
 import { $prose } from '@milkdown/kit/utils';
@@ -23,9 +26,37 @@ import { toMdast } from 'hast-util-to-mdast';
 import { toMarkdown } from 'mdast-util-to-markdown';
 import { gfmToMarkdown } from 'mdast-util-gfm';
 import { getMarkdownParser } from './blocks';
+import { hasTexDelimiters, mathToken, restoreMath, texDelimitersToDollars } from './paste-math';
 
 const STRUCTURE = 'h1,h2,h3,h4,h5,h6,ul,ol,li,table,pre,code,blockquote,strong,b,em,i,a[href],img,hr';
 const LANGUAGE = /(?:^|\s)(?:language|lang)-([\w+#.-]+)/;
+/** A rendered formula that carries its TeX source (KaTeX and MathML as ChatGPT and Claude show them). */
+const MATH = '.katex, math, [data-math]';
+
+/**
+ * Take the rendered formulas out, leaving a stand-in for each
+ * (paste-math.ts puts `$…$` there afterwards). What is on screen is the
+ * formula drawn twice, once for screen readers, which as text reads
+ * "x2x^2x2"; the TeX it was drawn from is attached.
+ */
+function liftMath(doc: Document): { tex: string; display: boolean }[] {
+	const formulas: { tex: string; display: boolean }[] = [];
+	const texOf = (el: Element) => el.querySelector('annotation[encoding="application/x-tex"]')?.textContent ?? el.getAttribute('data-math') ?? '';
+	// The outermost element of each formula: KaTeX wraps display math once more.
+	const outer = new Set<Element>();
+	for (const el of doc.querySelectorAll(MATH)) {
+		outer.add(el.closest('.katex-display') ?? el.closest('.katex') ?? el.closest('[data-math]') ?? el);
+	}
+	for (const el of outer) {
+		const tex = texOf(el).trim();
+		if (!tex) continue; // drawn without its source: left as the page had it
+		const display =
+			el.classList.contains('katex-display') || el.classList.contains('math-block') || el.getAttribute('display') === 'block' || el.querySelector('math')?.getAttribute('display') === 'block';
+		el.replaceWith(doc.createTextNode(mathToken(formulas.length)));
+		formulas.push({ tex, display });
+	}
+	return formulas;
+}
 
 /** Tidy chat/web clipboard HTML before conversion. */
 function cleanHtml(doc: Document): void {
@@ -64,14 +95,16 @@ function cleanHtml(doc: Document): void {
 
 export function htmlToMarkdown(html: string): string {
 	const doc = new DOMParser().parseFromString(html, 'text/html');
+	const formulas = liftMath(doc);
 	cleanHtml(doc);
 	const mdast = toMdast(fromDom(doc.body));
-	return toMarkdown(mdast, {
+	const markdown = toMarkdown(mdast, {
 		extensions: [gfmToMarkdown()],
 		bullet: '-',
 		fences: true,
 		rule: '-'
 	}).trim();
+	return restoreMath(markdown, formulas);
 }
 
 function insertMarkdown(view: EditorView, markdown: string): boolean {
@@ -109,14 +142,17 @@ export const pasteMarkdownPlugin = $prose(
 						}
 					})();
 					if (vscodeMode && vscodeMode !== 'markdown') return false;
-					if (vscodeMode === 'markdown') return insertMarkdown(view, text);
-					if (!html || html.includes('data-pm-slice')) return false; // plain text / our own copy
+					if (vscodeMode === 'markdown') return insertMarkdown(view, texDelimitersToDollars(text));
+					if (html.includes('data-pm-slice')) return false; // our own copy
+					// Plain text is left to the default handling, unless it holds
+					// formulas in TeX's own delimiters (a chat's Copy button).
+					if (!html) return hasTexDelimiters(text) ? insertMarkdown(view, texDelimitersToDollars(text)) : false;
 
 					const probe = new DOMParser().parseFromString(html, 'text/html');
-					if (probe.body.querySelector(STRUCTURE)) {
+					if (probe.body.querySelector(STRUCTURE) || probe.body.querySelector(MATH)) {
 						return insertMarkdown(view, htmlToMarkdown(html));
 					}
-					return text ? insertMarkdown(view, text) : false;
+					return text ? insertMarkdown(view, texDelimitersToDollars(text)) : false;
 				}
 			}
 		})

@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { fromSm2, grade as gradeMemory, type Grade, type Memory } from '$lib/study/scheduler';
 	import {
 		flashcards,
 		addFlashcard,
 		deleteFlashcard,
-		gradeFlashcard,
+		saveFlashcardReview,
 		todayIso,
 		type Flashcard
 	} from '$lib/db';
@@ -38,9 +39,12 @@
 			: null
 	);
 
-	function grade(quality: number) {
+	function grade(answer: Grade) {
 		if (!currentCard) return;
-		gradeFlashcard(currentCard.id, quality);
+		// FSRS, the scheduler Study uses. A card last scheduled by SM-2 carries over what was learned.
+		const now = new Date();
+		const memory = (currentCard.fsrs as Memory | undefined) ?? fromSm2(currentCard, now);
+		saveFlashcardReview(currentCard.id, gradeMemory(memory, answer, now));
 		showAnswer = false;
 		if (currentIndex < reviewQueue.length - 1) {
 			currentIndex++;
@@ -54,10 +58,10 @@
 	}
 
 	const grades = [
-		{ quality: 0, label: msg('Again'), key: '1', tone: 'again' },
-		{ quality: 3, label: msg('Hard'), key: '2', tone: 'hard' },
-		{ quality: 4, label: msg('Good'), key: '3', tone: 'good' },
-		{ quality: 5, label: msg('Easy'), key: '4', tone: 'easy' }
+		{ quality: 'again', label: msg('Again'), key: '1', tone: 'again' },
+		{ quality: 'hard', label: msg('Hard'), key: '2', tone: 'hard' },
+		{ quality: 'good', label: msg('Good'), key: '3', tone: 'good' },
+		{ quality: 'easy', label: msg('Easy'), key: '4', tone: 'easy' }
 	] as const;
 
 	// Review shortcuts: Space/Enter reveal, 1-4 grade, Escape exits.
