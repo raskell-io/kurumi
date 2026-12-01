@@ -19,6 +19,21 @@ not an option. With the agent:
 - no token or proxy is involved, and the repo stays plain markdown you can
   browse and grep.
 
+## Also here: the MCP server
+
+`kurumi-mcp.mjs` gives an AI agent (Claude Code, Claude Desktop, Cursor, …)
+the same folder as tools: search, read a note, everything about a person or a
+project, the connections around a thing, and proposing a connection for you
+to confirm. It doesn't need the sync agent, only the folder.
+
+```bash
+node agent/kurumi-mcp.mjs ~/kurumi-notes [--vault <name>] [--read-only]
+```
+
+It needs Node 22.18 or newer and has to run from the Kurumi checkout (it uses
+the app's own graph code in `src/lib/graph`). Setup for each client, and what
+each tool does: [docs/ai.md](../docs/ai.md#agents-outside-kurumi-the-mcp-server).
+
 ## Requirements
 
 - Node.js 20+ and git

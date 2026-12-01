@@ -325,6 +325,47 @@ OpenAI to MMS when the API key is missing.
 - Person page (`/people/{name}`) — contact profile (edit, vCard),
   waiting-for, open questions, recurring meetings and mentioning notes.
   @mentions, References → People and the People list all open it
+- The graph (`src/lib/graph/`, docs/organize-and-recall.md "Connections"):
+  `model.ts` (types + the vocabulary `KINDS`: ~17 stored kinds with wording
+  from both ends and the types they fit, plus derived kinds), `build.ts`
+  (`buildGraph(GraphInput)`: stored relations + what notes and records
+  already say, read not stored: links, @mentions, a note's projects/topics/
+  organisations, a decision's note, a person's company, a project's owner),
+  `pack.ts` (`contextPack`: one cited Markdown text about a thing, for people
+  and for agents). **That folder is plain erasable TypeScript with relative
+  `.ts` imports and no Svelte or `$lib`**: `agent/kurumi-mcp.mjs` imports it
+  in Node as it is. Texts there are marked with a local no-op `msg`.
+  - Stored: `doc.relations` (`Relation`: `from`/`to` = `{type, id}` of two
+    records, `kind`, `label` for `other`, `source` user|agent|extracted|import,
+    `by`, `sourceMemoryId`, `status` confirmed|proposed) and `doc.entities`
+    (organisations and topics with a page: description, website). Both travel
+    in `metadata.json`'s `work` section and in backups. People, organisations,
+    topics and projects are keyed by **name** in the graph (that is how notes
+    refer to them), relations point at record **ids**: `refFor(type, name)`
+    makes the missing person/entity record. A relation whose end is gone is
+    ignored, not deleted, so an undo brings it back
+  - Rules in the store: one confirmed `reports-to` per person (`addRelation`
+    / `confirmRelation` return what they replaced, for undo via
+    `restoreRelations`); the same relation said twice, either way round, is
+    one; **a proposed relation counts for nothing** (not in the org chart, the
+    network or `linksOf` unless asked) until confirmed. Anything an agent
+    writes is `proposed`: the assistant's `propose_relation`, the MCP tool, and
+    `metadata-import` (default status `proposed`, unknown kind → `other` with
+    the kind as label). `mergePeople` and renaming an organisation/topic in
+    References (`renameEntityRecord`) repoint relations
+  - UI: `Connections.svelte` (any named type: groups, proposals with Confirm /
+    Dismiss, provenance in the chip's title, the context pack dialog), on the
+    person and project pages and on `EntityPage.svelte` (`/organizations/[name]`,
+    `/topics/[name]`). `stores/graph.ts` builds the vault's graph while
+    something looks at it. `people-links.ts` (pure) is the people side: org
+    chart as a tree, reporting line, `wouldLoop`, `togetherIn` (people sharing
+    ≥ 2 notes). `/people/chart`: org chart (CSS tree) + network (force-graph)
+  - MCP server (`agent/kurumi-mcp.mjs`, docs/ai.md; tested by `mcp.test.ts`
+    as a child process over stdio): reads the synced folder at each call;
+    tools `search`, `about`, `read_note`, `list`, `neighbours`, `guide`,
+    `propose_relation`, `add_note`; `--read-only`. No dependencies, the
+    protocol is written out. **A change to the folder format or to
+    `GraphInput` has to keep `load()` there in step**
 - Related notes (`$lib/related.ts`, pure): what notes share (people,
   projects, topics, organisations, tags, link targets), rarer things
   weighing more; shown at once under a note, semantic hits first when the

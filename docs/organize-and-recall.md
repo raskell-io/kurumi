@@ -134,6 +134,98 @@ that mentions them.
   <img src="images/person.webp" alt="A person page with contact details, a to-do Kurumi is waiting for from them, a shared meeting and notes that mention them">
 </picture>
 
+## Connections: how things relate
+
+Notes already connect things: a `[[link]]` joins two notes, an `@mention`
+joins a note and a person, a note's project and topics say what it is about.
+*Connections* adds what no note says in so many words: who reports to whom,
+who works where, which company is whose customer, what depends on what.
+
+People, organisations, topics and projects each have a page with a
+**Connections** section. Choose *Add*, say how the two relate, and name the
+other one:
+
+| Kind | Read from the other end | Between |
+|------|-------------------------|---------|
+| Reports to | Manages | People. The solid line of the org chart: one per person, a new one replaces the old |
+| Dotted line to | Dotted-line manager of | People. A second, functional or project line |
+| Works with · Knows | the same | People |
+| Mentors · Assists | Mentored by · Assisted by | People |
+| Works at | Employs | A person and an organisation |
+| Member of | Has as member | A person and a project, organisation, topic or recurring meeting |
+| Responsible for | In the hands of | A person or organisation and a project or topic |
+| Customer of · Supplier of | Has as customer · Supplied by | People and organisations |
+| Partner of | the same | People and organisations |
+| Part of | Includes | An organisation, topic or project inside another |
+| Depends on | Needed by | Projects and topics, on each other or on a person or organisation |
+| Replaces | Replaced by | Projects and topics |
+| Related to | the same | Anything |
+| Other… | the same word | Anything, in your own words: *landlord*, *pilot customer* |
+
+Each connection can be said from either end ("Acme *employs* Dana" is "Dana
+*works at* Acme") and shows on both pages. A name that so far only appears in
+your notes gets its record at that moment. Removing a connection can be
+undone.
+
+A chip with a dashed outline was not said by anyone: Kurumi read it off a
+record, such as the company on a person's profile, a project's owner, or who
+attends a recurring meeting. Change it there. Point at any chip to see where
+it came from: added by you and when, read from a record, or added by an AI
+agent.
+
+**Proposals.** A connection an AI agent suggests (the built-in assistant, or
+an agent working through the [MCP server](ai.md#agents-outside-kurumi-the-mcp-server))
+appears above the others with *Confirm* and *Dismiss*. Until you confirm it,
+it counts for nothing: it is not in the org chart and not stated as a fact
+anywhere.
+
+### Organisations and topics
+
+An organisation or a topic has a page of its own: a description, for an
+organisation its website, its connections, and the notes about it. Open it
+from *References → Organizations* or *Topics* (the arrow on each row), or
+from any connection that names it. Renaming or merging one in References
+carries its page and connections along.
+
+### People and the org chart
+
+On a person's page, *Connections* also shows the **reporting line** above
+them, up to the top. A line that would close a circle (the manager reporting
+to their own report) is refused.
+
+**Org chart** (`/people/chart`: the button on *People*, *Show in the
+chart* on a person, or `Cmd/Ctrl+K` → *Org chart*) draws the reporting
+lines as a tree, one tree per organisation, the largest first. Each
+card opens the person; the number on a card folds the branch below it,
+and charts of more than forty people start folded below the second level.
+Dotted lines are named on the card. People in no reporting line are
+listed underneath.
+
+**Network**, the second tab, shows the connections as a graph of nodes
+and links, one colour per kind, with arrows where a connection has a
+direction. Two switches widen it:
+
+- *Also people who turn up in the same notes* adds the ties nobody wrote
+  down: two people mentioned together in at least two notes are joined by a
+  dotted line, thicker the more notes they share.
+- *Organizations, projects and topics too* adds them as coloured nodes, with
+  who works where, who is responsible for what and how organisations relate.
+
+Click a node to open its page.
+
+### Context pack
+
+*Context pack*, in every Connections section, gathers what the vault says
+about that person, organisation, topic or project into one text: what it is,
+its connections, open to-dos, decisions, open questions, and the notes about
+it with the passages that name it. Each line that comes from a note carries
+its number, and the sources are listed at the end. Read it before a meeting,
+or *Copy* it into a chat with an AI as the background for a question. It
+contains only what is written down, and marks what is merely proposed.
+
+Connections and the records of organisations and topics sync, export and
+back up with the rest of the vault.
+
 ## Search
 
 `Cmd/Ctrl+K` searches titles and text as you type, and runs commands

@@ -73,7 +73,8 @@
 		Trash2,
 		Volume2,
 		VolumeX,
-		Brain
+		Brain,
+		Link2
 	} from 'lucide-svelte';
 
 	// --- Props ----------------------------------------------------------------
@@ -1356,6 +1357,8 @@
 		switch (name) {
 			case 'search_memory': return Search;
 			case 'search_people': return Search;
+			case 'about': return Search;
+			case 'propose_relation': return Link2;
 			case 'search_topics': return Search;
 			case 'create_memory': return FileText;
 			case 'update_memory': return Pencil;
@@ -1396,6 +1399,8 @@
 			case 'recall_conversations': return $t('Looked through past conversations');
 			case 'explore_graph': return $t('Explored the graph from "{start}"', { start: String(tc.args.start ?? '') });
 			case 'search_people': return $t('Searched people: "{query}"', { query: String(tc.args.query ?? 'all') });
+			case 'about': return $t('Gathered what is known about {name}', { name: String(tc.args.name ?? '') });
+			case 'propose_relation': return $t('Proposed a connection: {a} and {b}', { a: String(tc.args.from ?? ''), b: String(tc.args.to ?? '') });
 			case 'search_topics': return $t('Searched topics: "{query}"', { query: String(tc.args.query ?? 'all') });
 			case 'read_note': return $t('Read: "{title}"', { title: noteName(tc) });
 			case 'list_notes': return $t('Looked through notes');

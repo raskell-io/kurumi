@@ -36,6 +36,12 @@ export function runGuideAction(action: GuideAction): void {
 		case 'study':
 			goto('/study');
 			break;
+		case 'sync':
+			goto('/settings/sync');
+			break;
+		case 'org-chart':
+			goto('/people/chart');
+			break;
 		case 'ai':
 			goto('/settings/local-ai');
 			break;

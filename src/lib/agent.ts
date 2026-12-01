@@ -16,6 +16,8 @@
  */
 
 import {
+	addRelation,
+	refFor,
 	addMemoryObject,
 	addActionItem,
 	addReminderProposal,
@@ -56,6 +58,9 @@ import { exploreGraph } from './graph-walk';
 import { getOpenLinkedVaultId } from './linked/backend';
 import { get } from 'svelte/store';
 import { tr, msg } from '$lib/i18n';
+import { ENTITY_TYPES, isKnownKind, kindFits, type EntityType } from '$lib/graph/model';
+import { contextPack } from '$lib/graph/pack';
+import { vaultGraph } from '$lib/stores/graph';
 import { retrieveMemoryContext, buildContextBlocks } from './ask';
 import { generateDailyDigest } from './digest';
 import { generateWeeklyReview, mondayOf, addDays } from './weekly-review';
@@ -397,6 +402,42 @@ const TOOLS = [
 	{
 		type: 'function' as const,
 		function: {
+			name: 'about',
+			description:
+				"Everything the vault knows about one thing, as a context pack: what it is, how it relates to people, organizations and projects, open to-dos, decisions, open questions, and the notes about it with excerpts and their sources. Use it before answering a question about a person, a project, a customer or a topic, instead of several searches.",
+			parameters: {
+				type: 'object',
+				properties: {
+					type: { type: 'string', enum: ['person', 'organization', 'topic', 'project', 'note', 'decision', 'question', 'meeting'], description: 'What kind of thing it is' },
+					name: { type: 'string', description: 'Its name as written in the vault (a note: its title)' }
+				},
+				required: ['type', 'name']
+			}
+		}
+	},
+	{
+		type: 'function' as const,
+		function: {
+			name: 'propose_relation',
+			description:
+				'Propose that two things relate, for the user to confirm on either page. Read from the first to the second. Kinds: reports-to, dotted-line, works-with, mentors, assists, knows (person to person); works-at (person to organization); member-of; owns (who is responsible for a project or topic); customer-of, supplier-of, partner-of; part-of; depends-on; supersedes; related-to; or other with a label in a few words. Propose only what a note says or the user told you. A person, organization or topic that has no record yet gets one.',
+			parameters: {
+				type: 'object',
+				properties: {
+					from_type: { type: 'string', enum: ['person', 'organization', 'topic', 'project', 'note', 'decision', 'question', 'meeting'] },
+					from: { type: 'string', description: 'Name of the first thing' },
+					kind: { type: 'string', description: 'How the first relates to the second' },
+					to_type: { type: 'string', enum: ['person', 'organization', 'topic', 'project', 'note', 'decision', 'question', 'meeting'] },
+					to: { type: 'string', description: 'Name of the second thing' },
+					label: { type: 'string', description: 'For kind "other": the relation in a few words' }
+				},
+				required: ['from_type', 'from', 'kind', 'to_type', 'to']
+			}
+		}
+	},
+	{
+		type: 'function' as const,
+		function: {
 			name: 'search_topics',
 			description: "Search for topics and projects referenced in the user's vault.",
 			parameters: {
@@ -572,7 +613,7 @@ const TOOLS = [
 const WORKFLOW_ONLY = new Set(['propose_todo']);
 
 /** What a scheduled workflow may use: reading, and proposing (never changing the vault). */
-export const WORKFLOW_TOOLS = ['search_memory', 'read_note', 'list_notes', 'list_action_items', 'search_people', 'search_topics', 'explore_graph', 'propose_todo'];
+export const WORKFLOW_TOOLS = ['search_memory', 'read_note', 'list_notes', 'list_action_items', 'search_people', 'search_topics', 'explore_graph', 'about', 'propose_todo'];
 
 const TOOL_STATUS_LABELS: Record<string, string> = {
 	search_memory: msg('Searching vault...'),
@@ -588,6 +629,8 @@ const TOOL_STATUS_LABELS: Record<string, string> = {
 	update_memory: msg('Updating note...'),
 	list_action_items: msg('Listing to-dos...'),
 	search_people: msg('Searching people...'),
+	about: msg('Gathering what is known...'),
+	propose_relation: msg('Proposing a connection...'),
 	search_topics: msg('Searching topics...'),
 	read_note: msg('Reading note...'),
 	list_notes: msg('Looking through notes...'),
@@ -761,6 +804,7 @@ const escapeSummary = (text: string) => text.replace(/\s+/g, ' ').trim().replace
 // are refused: it is read-only, and what is said about its notes must not
 // end up in a Kurumi vault unasked.
 const WRITE_TOOLS = new Set([
+	'propose_relation',
 	'create_memory',
 	'update_memory',
 	'add_action_item',
@@ -921,6 +965,27 @@ async function executeTool(name: string, args: Record<string, unknown>, changes:
 				count: people.length,
 				people: people.slice(0, 20).map((p) => ({ name: p.name, mentions: p.count }))
 			};
+		}
+		case 'about': {
+			const { graph, input } = get(vaultGraph);
+			const pack = contextPack(graph, input, String(args.type) as EntityType, String(args.name ?? ''));
+			return pack.found ? { context: pack.markdown } : { ok: false, error: pack.markdown.trim() };
+		}
+		case 'propose_relation': {
+			const fromType = String(args.from_type) as EntityType;
+			const toType = String(args.to_type) as EntityType;
+			const given = String(args.kind ?? '').trim();
+			const kind = isKnownKind(given) ? given : 'other';
+			const label = String(args.label ?? (kind === 'other' && given !== 'other' ? given : '')).trim();
+			if (!ENTITY_TYPES.includes(fromType) || !ENTITY_TYPES.includes(toType)) return { ok: false, error: `Types are: ${ENTITY_TYPES.join(', ')}.` };
+			if (kind !== 'other' && !kindFits(kind, fromType, toType)) return { ok: false, error: `"${kind}" doesn't run from a ${fromType} to a ${toType}. Use another kind, or "other" with a label.` };
+			if (kind === 'other' && !label) return { ok: false, error: 'Kind "other" needs a label: the relation in a few words.' };
+			const from = refFor(fromType, String(args.from ?? ''));
+			const to = refFor(toType, String(args.to ?? ''));
+			if (!from || !to) return { ok: false, error: `There is no ${!from ? fromType : toType} called "${String(!from ? args.from : args.to)}" in the vault.` };
+			const done = addRelation({ from, to, kind, label, source: 'agent', by: tr('the assistant'), status: 'proposed' });
+			if (!done) return { ok: false, error: 'That is already recorded or proposed.' };
+			return { ok: true, proposed: `${String(args.from)} — ${label || kind} → ${String(args.to)}`, note: 'Shown on both pages for the user to confirm; not a fact until they do.' };
 		}
 		case 'search_topics': {
 			const query = String(args.query ?? '').toLowerCase();

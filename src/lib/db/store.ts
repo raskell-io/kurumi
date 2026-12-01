@@ -86,7 +86,7 @@ import {
 	type MeetingCadence,
 	type AgendaItem
 } from './types';
-import type { Exam, Exercise, StudyCardRecord, StudyDayRecord, StudySettings } from './types';
+import type { Entity, EntityRef, EntityType, Exam, Exercise, Relation, RelationSource, StudyCardRecord, StudyDayRecord, StudySettings } from './types';
 
 const STORAGE_KEY = 'kurumi-doc';
 // Changes saved since the snapshot under STORAGE_KEY (see saveDoc).
@@ -419,6 +419,8 @@ export interface WorkRecords {
 	draftProposals: DraftProposal[];
 	templates: Template[];
 	databaseViews: DatabaseView[];
+	relations: Relation[];
+	entities: Entity[];
 }
 
 export function getVaultWorkRecords(vaultId: string): WorkRecords {
@@ -432,7 +434,9 @@ export function getVaultWorkRecords(vaultId: string): WorkRecords {
 		reminderProposals: inVault(doc?.reminderProposals),
 		draftProposals: inVault(doc?.draftProposals),
 		templates: inVault(doc?.templates),
-		databaseViews: inVault(doc?.databaseViews)
+		databaseViews: inVault(doc?.databaseViews),
+		relations: inVault(doc?.relations as Record<string, Relation> | undefined),
+		entities: inVault(doc?.entities as Record<string, Entity> | undefined)
 	};
 }
 
@@ -2793,6 +2797,220 @@ export function deletePerson(id: string): void {
 	});
 }
 
+// ---------------------------------------------------------------------------
+// Relations and entities (src/lib/graph): how the things in a vault relate.
+// A relation is a record between two records, whatever their types; an
+// entity is an organisation or a topic with a page of its own. What notes
+// and records already say (links, mentions, a decision's note) is not
+// stored again: the graph reads it (graph/build.ts).
+// ---------------------------------------------------------------------------
+
+/** The current vault's recorded relations. */
+export const relations: Readable<Relation[]> = derived([docStore, docCurrentVaultId], ([$doc, $vaultId]) =>
+	Object.values(($doc?.relations ?? {}) as Record<string, Relation>).filter((r) => r.vaultId === $vaultId)
+);
+
+/** The current vault's organisations and topics that have a record. */
+export const entities: Readable<Entity[]> = derived([docStore, docCurrentVaultId], ([$doc, $vaultId]) =>
+	Object.values(($doc?.entities ?? {}) as Record<string, Entity>)
+		.filter((e) => e.vaultId === $vaultId)
+		.sort((a, b) => a.name.localeCompare(b.name))
+);
+
+const sameThing = (a: string, b: string) => a.trim().replace(/^[@#]/, '').toLowerCase() === b.trim().replace(/^[@#]/, '').toLowerCase();
+
+/** The person of this name in the current vault, made if there is none yet. */
+export function ensurePerson(name: string): Person {
+	const vaultId = getCurrentVaultId();
+	const clean = name.trim().replace(/^@/, '');
+	return Object.values(doc?.people ?? {}).find((p) => p.vaultId === vaultId && sameThing(p.name, clean)) ?? addPerson(clean);
+}
+
+export function getEntityByName(type: Entity['type'], name: string): Entity | undefined {
+	const vaultId = getCurrentVaultId();
+	return Object.values((doc?.entities ?? {}) as Record<string, Entity>).find((e) => e.vaultId === vaultId && e.type === type && sameThing(e.name, name));
+}
+
+/** The organisation or topic of this name, made if there is none yet. */
+export function ensureEntity(type: Entity['type'], name: string): Entity {
+	const found = getEntityByName(type, name);
+	if (found) return found;
+	const now = Date.now();
+	const entity: Entity = { id: generateId(), type, name: name.trim(), description: '', vaultId: getCurrentVaultId(), createdAt: now, updatedAt: now };
+	updateDoc((d) => {
+		if (!d.entities) d.entities = {};
+		d.entities[entity.id] = deepCopy(entity);
+	});
+	return entity;
+}
+
+export function updateEntity(id: string, patch: Partial<Pick<Entity, 'description' | 'website'>>): void {
+	updateDoc((d) => {
+		const entity = d.entities?.[id];
+		if (!entity) return;
+		if (patch.description !== undefined) entity.description = patch.description;
+		if (patch.website !== undefined) entity.website = patch.website;
+		entity.updatedAt = Date.now();
+	});
+}
+
+/**
+ * The record a relation's end points at, for a thing named the way notes
+ * name it. People, organisations and topics get their record when it is
+ * first needed; a project must exist; the rest go by id.
+ */
+export function refFor(type: EntityType, nameOrId: string, create = true): EntityRef | null {
+	const vaultId = getCurrentVaultId();
+	const value = nameOrId.trim();
+	if (!value) return null;
+	if (type === 'person') {
+		const found = Object.values(doc?.people ?? {}).find((p) => p.vaultId === vaultId && sameThing(p.name, value));
+		return found || create ? { type, id: (found ?? ensurePerson(value)).id } : null;
+	}
+	if (type === 'organization' || type === 'topic') {
+		const found = getEntityByName(type, value);
+		return found || create ? { type, id: (found ?? ensureEntity(type, value)).id } : null;
+	}
+	if (type === 'project') {
+		const found = Object.values(doc?.projects ?? {}).find((p) => p.vaultId === vaultId && (p.id === value || sameThing(p.name, value)));
+		return found ? { type, id: found.id } : null;
+	}
+	if (type === 'note') {
+		const notes = Object.values(memoriesView()).filter((m) => m.vaultId === vaultId && !m.deletedAt);
+		const found = notes.find((m) => m.id === value) ?? notes.find((m) => sameThing(m.title ?? '', value));
+		return found ? { type, id: found.id } : null;
+	}
+	const collection = type === 'decision' ? doc?.decisions : type === 'question' ? doc?.questions : doc?.meetingSeries;
+	const records = Object.values((collection ?? {}) as Record<string, { id: string; vaultId: string; text?: string; name?: string }>).filter((r) => r.vaultId === vaultId);
+	const found = records.find((r) => r.id === value) ?? records.find((r) => sameThing(r.name ?? r.text ?? '', value));
+	return found ? { type, id: found.id } : null;
+}
+
+const sameEnd = (a: EntityRef, b: EntityRef) => a.type === b.type && a.id === b.id;
+
+/** Relations a new one takes the place of: the same one said before (either way round), and for "reports to" the manager someone had. */
+function replacedBy(next: Pick<Relation, 'from' | 'to' | 'kind' | 'status'>, all: Relation[], except?: string): Relation[] {
+	return all.filter(
+		(r) =>
+			r.id !== except &&
+			((r.kind === next.kind && ((sameEnd(r.from, next.from) && sameEnd(r.to, next.to)) || (sameEnd(r.from, next.to) && sameEnd(r.to, next.from)))) ||
+				// One solid-line manager. A proposal replaces nothing until it is confirmed.
+				(next.kind === 'reports-to' && next.status === 'confirmed' && r.kind === 'reports-to' && r.status === 'confirmed' && sameEnd(r.from, next.from)))
+	);
+}
+
+/**
+ * Record that two things relate. Returns the relation and what it
+ * replaced, for undo (`restoreRelations([added.id], replaced)`).
+ */
+export function addRelation(input: {
+	from: EntityRef;
+	to: EntityRef;
+	kind: string;
+	label?: string;
+	source?: RelationSource;
+	by?: string;
+	sourceMemoryId?: string | null;
+	status?: Relation['status'];
+}): { added: Relation; replaced: Relation[] } | null {
+	if (!doc || sameEnd(input.from, input.to)) return null;
+	const now = Date.now();
+	const vaultId = getCurrentVaultId();
+	const added: Relation = {
+		id: generateId(),
+		from: { type: input.from.type, id: input.from.id },
+		to: { type: input.to.type, id: input.to.id },
+		kind: input.kind,
+		source: input.source ?? 'user',
+		status: input.status ?? 'confirmed',
+		vaultId,
+		createdAt: now,
+		updatedAt: now
+	};
+	if (input.label?.trim()) added.label = input.label.trim();
+	if (input.by) added.by = input.by;
+	if (input.sourceMemoryId) added.sourceMemoryId = input.sourceMemoryId;
+	const existing = Object.values((doc.relations ?? {}) as Record<string, Relation>).filter((r) => r.vaultId === vaultId);
+	// A proposal of what is already recorded is nothing new.
+	if (added.status === 'proposed' && replacedBy(added, existing).some((r) => r.kind === added.kind)) return null;
+	const replaced = replacedBy(added, existing).map((r) => deepCopy(r));
+	updateDoc((d) => {
+		if (!d.relations) d.relations = {};
+		for (const old of replaced) delete d.relations[old.id];
+		d.relations[added.id] = deepCopy(added);
+	});
+	return { added, replaced };
+}
+
+export function removeRelation(id: string): Relation | null {
+	const removed = doc?.relations?.[id] ? deepCopy(doc.relations[id] as Relation) : null;
+	if (!removed) return null;
+	updateDoc((d) => {
+		if (d.relations) delete d.relations[id];
+	});
+	return removed;
+}
+
+/** Take relations away and put others (back): the undo of adding, removing and confirming. */
+export function restoreRelations(remove: string[], put: Relation[]): void {
+	updateDoc((d) => {
+		if (!d.relations) d.relations = {};
+		for (const id of remove) delete d.relations[id];
+		for (const relation of put) d.relations[relation.id] = deepCopy(relation);
+	});
+}
+
+/** Say yes to a proposed relation. Returns how things were, for undo. */
+export function confirmRelation(id: string): { before: Relation; replaced: Relation[] } | null {
+	const current = doc?.relations?.[id] as Relation | undefined;
+	if (!current || current.status === 'confirmed') return null;
+	const before = deepCopy(current);
+	const all = Object.values((doc!.relations ?? {}) as Record<string, Relation>).filter((r) => r.vaultId === current.vaultId);
+	const replaced = replacedBy({ ...before, status: 'confirmed' }, all, id).map((r) => deepCopy(r));
+	updateDoc((d) => {
+		const relation = d.relations?.[id];
+		if (!relation) return;
+		for (const old of replaced) delete d.relations![old.id];
+		relation.status = 'confirmed';
+		relation.updatedAt = Date.now();
+	});
+	return { before, replaced };
+}
+
+/** Point every relation at `to` that pointed at `from` (two records of one thing were merged). */
+function repointRelations(d: KurumiDocument, from: EntityRef, to: EntityRef): void {
+	const seen = new Set<string>();
+	for (const relation of Object.values((d.relations ?? {}) as Record<string, Relation>)) {
+		const touches = sameEnd(relation.from, from) || sameEnd(relation.to, from);
+		if (touches) {
+			if (sameEnd(relation.from, from)) relation.from = { type: to.type, id: to.id };
+			if (sameEnd(relation.to, from)) relation.to = { type: to.type, id: to.id };
+			relation.updatedAt = Date.now();
+		}
+		const key = `${relation.kind}|${relation.from.type}:${relation.from.id}|${relation.to.type}:${relation.to.id}`;
+		if (sameEnd(relation.from, relation.to) || (touches && seen.has(key))) delete d.relations![relation.id];
+		else seen.add(key);
+	}
+}
+
+/** An organisation or topic was renamed in the notes: its record follows, or joins the one already there under the new name. */
+function renameEntityRecord(d: KurumiDocument, type: Entity['type'], from: string, to: string | null, vaultId: string): void {
+	const all = Object.values((d.entities ?? {}) as Record<string, Entity>).filter((e) => e.vaultId === vaultId && e.type === type);
+	const record = all.find((e) => sameThing(e.name, from));
+	if (!record || to === null) return; // taken off the notes: the record and its relations stay
+	const target = all.find((e) => e.id !== record.id && sameThing(e.name, to));
+	if (!target) {
+		record.name = to.trim();
+		record.updatedAt = Date.now();
+		return;
+	}
+	if (!target.description && record.description) target.description = record.description;
+	if (!target.website && record.website) target.website = record.website;
+	target.updatedAt = Date.now();
+	repointRelations(d, { type, id: record.id }, { type, id: target.id });
+	delete d.entities![record.id];
+}
+
 /**
  * Restore a deleted person exactly as it was, preserving id. Used by
  * undo.
@@ -2903,6 +3121,7 @@ export function mergePeople(sourceId: string, targetId: string): PeopleMergeSnap
 		if (!tgt.email && src.email) tgt.email = src.email;
 		if (!tgt.phone && src.phone) tgt.phone = src.phone;
 		if (!tgt.company && src.company) tgt.company = src.company;
+		repointRelations(d, { type: 'person', id: sourceId }, { type: 'person', id: targetId });
 		if (!tgt.title && src.title) tgt.title = src.title;
 		if (src.customFields) {
 			tgt.customFields = { ...(tgt.customFields ?? {}), ...src.customFields };
@@ -5671,6 +5890,8 @@ const BACKUP_COLLECTIONS = [
 	'pdfHighlights',
 	'exams',
 	'exercises',
+	'relations',
+	'entities',
 	'savedSearches',
 	'flashcards',
 	'projects',
@@ -6415,6 +6636,7 @@ function renameStringInArrays(
 	if (snapshot.memories.length === 0) return null;
 
 	updateDoc((d) => {
+		if (field !== 'projects') renameEntityRecord(d, field === 'organizations' ? 'organization' : 'topic', from, remove ? null : toTrimmed, vaultId);
 		for (const memory of Object.values(d.memoryObjects)) {
 			if (memory.vaultId !== vaultId) continue;
 			const arr = memory[field];

@@ -1,3 +1,6 @@
+import type { Entity, EntityRef, EntityType, Relation, RelationSource } from '../graph/model';
+export type { Entity, EntityRef, EntityType, Relation, RelationSource };
+
 import type { VaultKind } from '$lib/linked/types';
 
 export const DEFAULT_VAULT_ID = 'default-vault';
@@ -189,25 +192,14 @@ export type CaptureMode =
 	| 'remote-meeting-enhanced'
 	| 'upload';
 
-export type EntityType =
+/** What extraction can find in a recording or note (the graph's own types are in src/lib/graph/model.ts). */
+export type FoundEntityType =
 	| 'project'
 	| 'person'
 	| 'topic'
 	| 'place'
 	| 'organization'
 	| 'source';
-
-export type RelationType =
-	| 'relates_to'
-	| 'mentions'
-	| 'belongs_to_space'
-	| 'produced'
-	| 'follows'
-	| 'blocks'
-	| 'depends_on'
-	| 'aliases'
-	| 'supersedes'
-	| 'derived_from';
 
 export type ActionItemStatus = 'open' | 'in_progress' | 'done' | 'cancelled';
 
@@ -627,9 +619,9 @@ export interface ReminderProposal {
 	[key: string]: unknown; // Automerge compatibility
 }
 
-export interface Entity {
+export interface FoundEntity {
 	id: string;
-	type: EntityType;
+	type: FoundEntityType;
 	canonicalName: string;
 	aliases: string[];
 	description: string | null;
@@ -658,16 +650,6 @@ export interface PdfHighlight {
 	createdAt: number;
 	updatedAt: number;
 	[key: string]: unknown; // Automerge compatibility
-}
-
-export interface Relation {
-	id: string;
-	fromObjectId: string;
-	relationType: RelationType;
-	toObjectId: string;
-	confidence: number; // 0..1
-	createdBy: 'user' | 'system' | 'inference';
-	createdAt: number;
 }
 
 export interface KurumiDocument {
@@ -702,6 +684,10 @@ export interface KurumiDocument {
 	studyDays?: Record<string, StudyDayRecord>;
 	/** Study choices that follow the person to every device. */
 	studySettings?: StudySettings;
+	/** How things relate: what somebody recorded, between any two records (src/lib/graph). Made on first use. */
+	relations?: Record<string, Relation>;
+	/** Organisations and topics that have a page of their own (src/lib/graph). */
+	entities?: Record<string, Entity>;
 	/** Practice exams and their exercises (src/lib/study/exercises.ts). Made on first use. */
 	exams?: Record<string, Exam>;
 	exercises?: Record<string, Exercise>;

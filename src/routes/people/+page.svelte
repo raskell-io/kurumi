@@ -197,6 +197,7 @@
 				{/if}
 			</p>
 		</div>
+		<a href="/people/chart" class="k-btn k-btn-sm shrink-0 no-underline" data-open-chart>{$t('Org chart')}</a>
 		{#if $people.length > 0}
 			<KeyHints>
 				<span><kbd class="k-kbd">j</kbd> <kbd class="k-kbd">k</kbd> {$t('next, previous')}</span>

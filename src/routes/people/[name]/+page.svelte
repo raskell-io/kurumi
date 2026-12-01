@@ -2,6 +2,7 @@
 	import { page } from '$app/stores';
 	import {
 		getAllPeopleWithMetadata,
+		currentVaultCaps,
 		people,
 		memoryObjects,
 		actionItems,
@@ -10,6 +11,7 @@
 		todayIso
 	} from '$lib/db';
 	import PersonProfile from '$lib/components/PersonProfile.svelte';
+	import Connections from '$lib/components/Connections.svelte';
 	import NoteCard from '$lib/components/NoteCard.svelte';
 	import { dueInfo } from '$lib/utils/due';
 	import { myNames, isWaitingFor } from '$lib/work';
@@ -69,6 +71,11 @@
 	<section class="mb-6">
 		<PersonProfile {person} />
 	</section>
+
+	<!-- One per person: a form left open for one mustn't be open for the next -->
+	{#if $currentVaultCaps.records}
+		{#key person.name}<Connections type="person" name={person.name} />{/key}
+	{/if}
 
 	{#if waiting.length || theirQuestions.length || theirMeetings.length}
 		<section class="mb-6 grid gap-1">

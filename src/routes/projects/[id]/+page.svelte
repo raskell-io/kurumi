@@ -35,6 +35,7 @@
 	import { sortOpenActionItems } from '$lib/todos';
 	import { myNames, isWaitingFor } from '$lib/work';
 	import QuickAdd from '$lib/components/QuickAdd.svelte';
+	import Connections from '$lib/components/Connections.svelte';
 	import NoteIcon from '$lib/components/NoteIcon.svelte';
 	import { t, msg } from '$lib/i18n';
 	import { ChevronLeft, Check, Trash2, Users, Plus, HelpCircle, Gavel, ListTodo, NotebookText, CalendarClock } from 'lucide-svelte';
@@ -144,6 +145,8 @@
 			value={project.description}
 			onchange={(e) => updateProject(project!.id, { description: (e.currentTarget as HTMLTextAreaElement).value })}
 		></textarea>
+
+		<div class="mt-5">{#key project.id}<Connections type="project" name={project.name} />{/key}</div>
 
 		<!-- To-dos -->
 		<h2 class="k-section-title"><ListTodo class="h-3.5 w-3.5" /> {$t('To-dos')} <span class="font-normal tabular-nums">{todos.length}</span></h2>

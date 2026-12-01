@@ -186,6 +186,61 @@ too many requests, a conversation that has grown too long for the model,
 or a service that is down: each is said as that, with what to do. Anything
 else shows the service's own reply.
 
+## Agents outside Kurumi: the MCP server
+
+The assistant above lives inside Kurumi. For the agents you use elsewhere
+(Claude Code, Claude Desktop, Cursor, an agent of your own), Kurumi comes
+with an [MCP](https://modelcontextprotocol.io) server that gives them your
+vault as tools: search it, read a note, get everything about a person or a
+project, walk the connections.
+
+It needs [folder sync](sync.md) (or a git-synced checkout), since it reads the
+files Kurumi writes there, and Node 22.18 or newer. It runs on your machine and
+sends nothing anywhere itself; what your agent does with what it reads is up
+to the agent and its provider.
+
+```bash
+node agent/kurumi-mcp.mjs ~/kurumi-notes            # the folder Kurumi syncs to
+node agent/kurumi-mcp.mjs ~/kurumi-notes --read-only
+node agent/kurumi-mcp.mjs ~/kurumi-notes --vault Work
+```
+
+In Claude Code:
+
+```bash
+claude mcp add kurumi -- node /path/to/kurumi/agent/kurumi-mcp.mjs ~/kurumi-notes
+```
+
+In a client configured by a JSON file (Claude Desktop, Cursor):
+
+```json
+{
+  "mcpServers": {
+    "kurumi": { "command": "node", "args": ["/path/to/kurumi/agent/kurumi-mcp.mjs", "/Users/you/kurumi-notes"] }
+  }
+}
+```
+
+| Tool | What it gives the agent |
+|------|-------------------------|
+| `search` | Notes by title and text, and people, organisations, topics and projects by name |
+| `about` | The [context pack](organize-and-recall.md#context-pack) of one thing: connections, to-dos, decisions, questions, notes with excerpts, sources |
+| `read_note` | One note in full |
+| `list` | Every person, organisation, project, … |
+| `neighbours` | The part of the graph around a thing, one or two steps out |
+| `guide` | The folder's own guide for agents that edit its files |
+| `propose_relation` | Suggests a [connection](organize-and-recall.md#connections-how-things-relate). You confirm or dismiss it in Kurumi; until then it is not a fact |
+| `add_note` | Adds a note as a file, which Kurumi takes in at its next sync |
+
+Writing is narrow on purpose: a new note, and proposals. `--read-only` leaves
+both out. It reads the folder at each call, so it is as current as the last
+sync, and it never reads a note in the Trash.
+
+What the folder doesn't carry, the server can't see: which project or topic a
+note was filed under by its chips, recordings and their transcripts, PDF
+highlights. Links, @mentions, people, projects, decisions, questions, to-dos,
+meetings, organisations, topics and connections are all there.
+
 ## Living notes
 
 A living note keeps itself up to date. On a note, ⌘K *Make this a living

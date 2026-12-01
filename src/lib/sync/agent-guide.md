@@ -21,6 +21,9 @@ Kurumi writes this file on every sync; edits to it are overwritten.
 | A body of work with several notes, to-dos or decisions | **Project** | Ties them together on one page |
 | A recurring meeting, or a point for the next one | **Meeting** + agenda item | The next meeting's note starts from its agenda |
 | Someone who comes up by name and matters | **Person** | Gives them a page: contact details, what's waiting on them |
+| A company, team, customer or supplier that matters | **Organisation** | Gets a page: what it is, who works there, what it has to do with which project |
+| A subject that runs through several notes | **Topic** | Gets a page with its notes and what it relates to |
+| How two of these relate: who reports to whom, who works where, what depends on what | **Relation**, as a proposal | The org chart, the network and every page's *Connections* are made of them |
 | A dated appointment with details (time, place, people) | **Event** | For a date alone, `//2026-11-20` in a note is enough |
 | Note structure the user will repeat | **Template** | Used when they create a note from it |
 | An image, a recording, a PDF | **Blob**, referenced from a note | Stays with the note on all their devices |
@@ -397,6 +400,86 @@ to raise something for the next meeting, add to its `agenda`.
   `calendar-event`.
 - Templates use `created` and `modified`, and placeholders like `{title}`,
   `{date}` and `{weekday}`.
+
+### Organisations, topics and relations (`work.entities`, `work.relations`)
+
+An entity is an organisation or a topic with a page of its own. A relation
+says how two records relate. Together with what the notes already say (a
+`[[link]]`, an `@mention`, a note's projects and topics), they are the vault's
+graph: the *Connections* on every page, the org chart, the network.
+
+```json
+{
+  "work": {
+    "entities": [
+      {
+        "id": "b38e7df0c62a9514",
+        "type": "organization",
+        "name": "Example Co",
+        "description": "Customer since 2025. Buys the hosted plan.",
+        "website": "https://example.com",
+        "vaultId": "default",
+        "createdAt": 1793870000000,
+        "updatedAt": 1793870000000
+      }
+    ],
+    "relations": [
+      {
+        "id": "c49f8e01d73ba625",
+        "from": { "type": "person", "id": "b72e1d94c06a3f58" },
+        "to": { "type": "organization", "id": "b38e7df0c62a9514" },
+        "kind": "works-at",
+        "source": "agent",
+        "by": "Claude Code",
+        "sourceMemoryId": null,
+        "status": "proposed",
+        "vaultId": "default",
+        "createdAt": 1793870000000,
+        "updatedAt": 1793870000000
+      }
+    ]
+  }
+}
+```
+
+- Entity `type`: `organization` or `topic`. Reuse an existing one by `name`
+  before adding another; a note names them in its `organizations` and `topics`.
+- A relation's `from` and `to` are `{ "type", "id" }` of two records that exist:
+  `person`, `organization`, `topic`, `project`, `note` (the note's id),
+  `decision`, `question` or `meeting` (a meeting series). Add the person or the
+  entity first if it has no record yet. A relation to an id that doesn't exist is
+  kept but shows nowhere.
+- `kind`, read from `from` to `to`:
+
+  | `kind` | Between | Read backwards |
+  |---|---|---|
+  | `reports-to` | person → person | manages. The org chart; one per person, never in a circle |
+  | `dotted-line` | person → person | a second, functional reporting line |
+  | `works-with`, `knows` | person ↔ person | the same |
+  | `mentors`, `assists` | person → person | mentored by, assisted by |
+  | `works-at` | person → organisation | employs |
+  | `member-of` | person → project, organisation, topic or meeting | has as member |
+  | `owns` | person or organisation → project, topic, decision, question or note | in the hands of |
+  | `customer-of`, `supplier-of` | person or organisation → person or organisation | has as customer, supplied by |
+  | `partner-of` | person or organisation ↔ the same | the same |
+  | `part-of` | organisation, topic, project, note, decision or question → organisation, topic or project | includes |
+  | `depends-on` | project, topic, decision, question or note → any of those, an organisation or a person | needed by |
+  | `supersedes` | project, topic, decision, question or note → the same | replaced by |
+  | `related-to` | anything ↔ anything | the same |
+  | `other` | anything ↔ anything | with `label`, a word of the user's ("landlord", "pilot customer") |
+
+  Use the most specific kind that is true. An unknown `kind` is read as `other`
+  with the kind as its label.
+- **`status` is `proposed` unless the user told you this fact themselves.** A
+  proposed relation shows on both pages as a suggestion with *Confirm* and
+  *Dismiss*, and counts for nothing until confirmed: not in the org chart, not
+  in a context pack. Write `confirmed` only for what the user stated or asked you
+  to record.
+- `source` is `agent` for you, `by` your name, `sourceMemoryId` the note you
+  read it in, if any. The user sees these as where the fact came from.
+- Don't write a relation for what a note already says: a note that mentions a
+  person, links to a note, or lists a project or topic is connected to it without
+  one.
 
 ### Databases (`work.databaseViews`)
 

@@ -13,6 +13,7 @@ import { canonicalJSON, hashText } from './folder-state';
 import type {
 	ActionItem,
 	DatabaseView,
+	Entity,
 	Decision,
 	DraftProposal,
 	Event,
@@ -20,9 +21,11 @@ import type {
 	Person,
 	Project,
 	Question,
+	Relation,
 	ReminderProposal,
 	Template
 } from '$lib/db/types';
+import { ENTITY_TYPES, isKnownKind, type EntityType } from '$lib/graph/model';
 
 export interface MetadataRecords {
 	people: Person[];
@@ -37,6 +40,8 @@ export interface MetadataRecords {
 		draftProposals: DraftProposal[];
 		templates: Template[];
 		databaseViews: DatabaseView[];
+		relations: Relation[];
+		entities: Entity[];
 	};
 }
 
@@ -219,6 +224,28 @@ export function readMetadataRecords(metadata: GitMetadata, fallbackVaultId: stri
 							filterQuery: orEmpty(r.filterQuery)
 						}
 					: null
+			),
+			// A relation an agent writes is a proposal unless it says the person asked for it.
+			relations: readList<Relation>(work.relations, vaultId, CREATED_UPDATED, (r) => {
+				const end = (value: unknown) => {
+					const ref = value as { type?: unknown; id?: unknown } | null;
+					return ref && ENTITY_TYPES.includes(ref.type as EntityType) && present(ref.id) ? { type: ref.type as EntityType, id: String(ref.id) } : null;
+				};
+				const from = end(r.from);
+				const to = end(r.to);
+				if (!from || !to || !present(r.kind)) return null;
+				const kind = isKnownKind(String(r.kind)) ? String(r.kind) : 'other';
+				return {
+					from,
+					to,
+					kind,
+					...(kind === 'other' && !present(r.label) && r.kind !== 'other' ? { label: String(r.kind) } : {}),
+					source: oneOf(r.source, ['user', 'agent', 'extracted', 'import'], 'agent'),
+					status: oneOf(r.status, ['confirmed', 'proposed'], 'proposed')
+				};
+			}),
+			entities: readList<Entity>(work.entities, vaultId, CREATED_UPDATED, (r) =>
+				present(r.name) && (r.type === 'organization' || r.type === 'topic') ? { description: orEmpty(r.description) } : null
 			)
 		}
 	};
@@ -239,7 +266,9 @@ function sections(records: MetadataRecords): [Section, { id: string }[]][] {
 		['reminderProposals', records.work.reminderProposals],
 		['draftProposals', records.work.draftProposals],
 		['templates', records.work.templates],
-		['databaseViews', records.work.databaseViews]
+		['databaseViews', records.work.databaseViews],
+		['relations', records.work.relations],
+		['entities', records.work.entities]
 	];
 }
 
@@ -357,7 +386,9 @@ export function pickExternalChanges(
 			reminderProposals: pick('reminderProposals', incoming.work.reminderProposals),
 			draftProposals: pick('draftProposals', incoming.work.draftProposals),
 			templates: pick('templates', incoming.work.templates),
-			databaseViews: pick('databaseViews', incoming.work.databaseViews)
+			databaseViews: pick('databaseViews', incoming.work.databaseViews),
+			relations: pick('relations', incoming.work.relations),
+			entities: pick('entities', incoming.work.entities)
 		}
 	};
 	return { changes, deletions };

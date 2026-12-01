@@ -22,7 +22,7 @@ export function manualUrl(doc: string): string {
 }
 
 /** What a step or guide's button does; the components map these to the app. */
-export type GuideAction = 'new-note' | 'voice' | 'meeting' | 'search' | 'daily' | 'add-device' | 'connect-device' | 'export' | 'ai' | 'study';
+export type GuideAction = 'new-note' | 'voice' | 'meeting' | 'search' | 'daily' | 'add-device' | 'connect-device' | 'export' | 'ai' | 'study' | 'org-chart' | 'sync';
 
 export type StepId = 'note' | 'link' | 'tag' | 'voice' | 'search' | 'devices';
 
@@ -204,6 +204,32 @@ export const GUIDES: Guide[] = [
 			],
 			actions: [{ action: 'study', label: msg('Open Study') }],
 			doc: 'study.md'
+		},
+		{
+			id: 'org-chart',
+			title: msg('Who reports to whom'),
+			summary: msg('Connect people, organizations and projects; get an org chart and a network.'),
+			steps: [
+				msg('Open a person, an organization or a project and choose Add under Connections.'),
+				msg('Say how they relate: reports to, works at, customer of, depends on, or a word of your own.'),
+				msg('Open Org chart from People to see the reporting lines as a tree, and the Network tab for every connection as a graph.'),
+				msg('Context pack, beside Add, gathers everything the vault says about that person or project into one text to read or hand to an AI.')
+			],
+			actions: [{ action: 'org-chart', label: msg('Open the org chart') }],
+			doc: 'organize-and-recall.md'
+		},
+		{
+			id: 'mcp',
+			title: msg('Let your AI agents use your notes'),
+			summary: msg('Claude Code, Claude Desktop or Cursor can search and read the vault.'),
+			steps: [
+				msg('Sync the vault to a folder on this computer (Settings, Sync, Local folder).'),
+				msg('Add Kurumi’s MCP server to your agent, pointing at that folder. The guide has the line for each client.'),
+				msg('The agent can now search your notes, read them, and get everything about a person or a project in one call.'),
+				msg('What it suggests about how things relate waits on their pages for your Confirm. It can add notes; it changes nothing else.')
+			],
+			actions: [{ action: 'sync', label: msg('Open sync settings') }],
+			doc: 'ai.md'
 		},
 		{
 			id: 'meetings',

@@ -10,7 +10,7 @@
 import type {
 	ActionItem,
 	ControlledLabel,
-	Entity,
+	FoundEntity,
 	MemoryObject,
 	TranscriptSegment
 } from '../db/types';
@@ -96,7 +96,7 @@ export interface RewriteTranscriptInput {
 }
 
 export interface ExtractedEntity {
-	type: Entity['type'];
+	type: FoundEntity['type'];
 	canonicalName: string;
 	aliases: string[];
 	confidence: number;

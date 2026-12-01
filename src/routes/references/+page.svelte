@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { markdownExcerpt } from '$lib/utils/excerpt';
 	import {
+		entities,
 		getAllTags,
 		getAllLinks,
 		getAllPeopleWithMetadata,
@@ -47,7 +48,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { t, msg } from '$lib/i18n';
-	import { Tag, User, Calendar, Link, ChevronRight, ExternalLink, Globe, Hash, FolderKanban, Pencil, GitMerge, Plus, Check, X, Building2, Paperclip, FileQuestion, Trash2, Image as ImageIcon, FileText, AudioLines, FilePlus } from 'lucide-svelte';
+	import { ArrowUpRight, Tag, User, Calendar, Link, ChevronRight, ExternalLink, Globe, Hash, FolderKanban, Pencil, GitMerge, Plus, Check, X, Building2, Paperclip, FileQuestion, Trash2, Image as ImageIcon, FileText, AudioLines, FilePlus } from 'lucide-svelte';
 	import { filesIn, unwrittenLinks, type FileKind } from '$lib/references';
 	import { openAttachment } from '$lib/attachments';
 	import { pushUndo } from '$lib/stores/undo';
@@ -99,9 +100,14 @@
 		return getAllTags();
 	});
 	// Topics and projects named on notes (typed as chips, or found when a recording was processed)
+	// ...and the ones that have a record without a note naming them (made by connecting something to them).
+	const withRecords = (named: { name: string; count: number }[], type: 'organization' | 'topic') => {
+		const known = new Set(named.map((n) => n.name.toLowerCase()));
+		return [...named, ...$entities.filter((e) => e.type === type && !known.has(e.name.toLowerCase())).map((e) => ({ name: e.name, count: 0 }))];
+	};
 	let allTopics = $derived.by(() => {
 		void $memoryObjects;
-		return getAllExtractedTopics();
+		return withRecords(getAllExtractedTopics(), 'topic');
 	});
 	let allProjects = $derived.by(() => {
 		void $memoryObjects;
@@ -109,7 +115,7 @@
 	});
 	let allOrganizations = $derived.by(() => {
 		void $memoryObjects;
-		return getAllOrganizations();
+		return withRecords(getAllOrganizations(), 'organization');
 	});
 	// Files the notes hold, and links to notes nobody has written yet
 	let allFiles = $derived(filesIn($memoryObjects));
@@ -385,6 +391,7 @@
 				{#if canCurate}
 					<button class="k-btn k-btn-ghost k-btn-sm" onclick={() => ((adding = adding === 'person' ? null : 'person'), (newName = ''))} aria-expanded={adding === 'person'} data-add="person"><Plus class="h-3.5 w-3.5" />{$t('Add person')}</button>
 				{/if}
+				<a href="/people/chart" class="k-btn k-btn-ghost k-btn-sm">{$t('Org chart')}</a>
 				<a href="/people" class="k-btn k-btn-ghost k-btn-sm">{$t('Manage')}</a>
 				<ExportMenu type="people" people={allPeople} />
 			{:else if activeTab === 'topics' || activeTab === 'projects'}
@@ -463,6 +470,9 @@
 										<span class="item-name">{#if kind === 'tags'}<span class="tag-hash">#</span>{/if}{item.name}</span>
 										<span class="item-count">{$t.n(item.count, '{n} note', '{n} notes')}</span>
 									</button>
+									{#if kind === 'organizations' || kind === 'topics'}
+										<a class="k-icon-btn" href="/{kind}/{encodeURIComponent(item.name)}" aria-label={$t('Open the page of {name}', { name: item.name })} title={$t('Open its page')} data-action="open"><ArrowUpRight class="h-3.5 w-3.5" /></a>
+									{/if}
 									{#if canCurate}
 										<span class="row-actions">
 											<button class="k-icon-btn" onclick={() => startEdit(kind, item.name, 'rename')} aria-label={$t('Rename')} title={$t('Rename')} data-action="rename"><Pencil class="h-3.5 w-3.5" /></button>

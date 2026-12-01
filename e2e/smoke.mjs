@@ -2532,6 +2532,136 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'people: connections make a reporting line, an org chart and a network'(browser) {
+		const { page, errors } = await freshPage(browser);
+		// Two notes that mention Ada and Zoe together: a connection nobody wrote down
+		await db(page, `
+			db.addMemoryObject('Kickoff', 'With @Ada and @Zoe about the launch.');
+			db.addMemoryObject('Follow-up', '@Zoe and @Ada again, and @Dev once.');
+		`);
+		const connect = async (name, kind, other, label) => {
+			await page.goto(`${BASE}/#/people/${name}`, { waitUntil: 'load' });
+			await page.waitForSelector('[data-add-connection]');
+			// Not a click at coordinates: the buttons beside it shift as the page fills in
+			await page.$eval('[data-add-connection]', (b) => b.click());
+			await page.waitForSelector('[data-connection-name]');
+			await page.select('[data-connection-kind]', kind);
+			if (label) {
+				await page.waitForSelector('[data-connection-label]');
+				await page.type('[data-connection-label]', label);
+			}
+			await page.type('[data-connection-name]', other);
+			await page.keyboard.press('Enter');
+		};
+		const has = (name) => page.waitForFunction((name) => !!document.querySelector(`[data-connection="${name}"]`), {}, name);
+		// Dev is only a name in a note so far: connecting gives both people a profile
+		await connect('Dev', 'reports-to', 'Ben');
+		await has('Ben');
+		await connect('Ben', 'reports-to', 'Ada');
+		await has('Ada');
+		// Said from the other end: Ada manages Cleo
+		await connect('Ada', 'reports-to:back', 'Cleo');
+		await has('Cleo');
+		await connect('Dev', 'other', 'Eve', 'client');
+		await has('Eve');
+		const groups = await page.$$eval('[data-testid="connections"] .group', (gs) => gs.map((g) => g.querySelector('dt').textContent.trim() + ': ' + [...g.querySelectorAll('[data-connection]')].map((c) => c.dataset.connection).join(',')));
+		assert.deepEqual(groups, ['Reports to: Ben', 'client: Eve']);
+		assert.equal((await page.$eval('[data-testid="reporting-line"]', (p) => p.textContent)).replace(/\s+/g, ' ').trim(), 'Reporting line: Ada › Ben › Dev');
+		// One record per relation, whichever end it was said from, with who said so
+		const links = () =>
+			db(
+				page,
+				`let ps; db.people.subscribe((v) => (ps = v))(); let es; db.entities.subscribe((v) => (es = v))(); let rs; db.relations.subscribe((v) => (rs = v))();
+				const name = (ref) => (ref.type === 'person' ? ps : es).find((x) => x.id === ref.id)?.name;
+				return rs.map((r) => name(r.from) + ' ' + r.kind + (r.label ? ':' + r.label : '') + ' ' + name(r.to) + ' [' + r.source + ',' + r.status + ']').sort();`
+			);
+		assert.deepEqual(await links(), ['Ben reports-to Ada [user,confirmed]', 'Cleo reports-to Ada [user,confirmed]', 'Dev other:client Eve [user,confirmed]', 'Dev reports-to Ben [user,confirmed]']);
+		// A circle is refused
+		await connect('Ada', 'reports-to', 'Dev');
+		await page.waitForFunction(() => /would make a circle/.test(document.body.textContent));
+		assert.equal((await links()).length, 4);
+		// Removing a connection can be undone
+		await page.goto(`${BASE}/#/people/Dev`, { waitUntil: 'load' });
+		await has('Eve');
+		await page.click('[data-connection="Eve"] button');
+		await page.waitForFunction(() => !document.querySelector('[data-connection="Eve"]'));
+		await page.waitForFunction(() => !!document.querySelector('.undo-toast'));
+		await clickText(page, '.undo-toast button', 'Undo');
+		await has('Eve');
+
+		// The org chart: Ada on top, Ben and Cleo below, Dev under Ben and marked
+		// Someone has one manager: a new one takes the old one's place
+		await connect('Cleo', 'reports-to', 'Ben');
+		await page.waitForFunction(() => /Reporting line: Ada › Ben › Cleo/.test(document.querySelector('[data-testid="reporting-line"]')?.textContent.replace(/\s+/g, ' ') ?? ''));
+		assert.equal((await links()).filter((l) => l.startsWith('Cleo reports-to')).length, 1);
+		await page.waitForFunction(() => !!document.querySelector('.undo-toast'));
+		await clickText(page, '.undo-toast button', 'Undo');
+		await settled(links, (ls) => ls.includes('Cleo reports-to Ada [user,confirmed]'));
+
+		// A person and an organisation: said on the person, shown on the organisation's own page
+		await connect('Dev', 'works-at', 'Acme');
+		await has('Acme');
+		await page.click('[data-connection="Acme"] a');
+		await page.waitForSelector('[data-testid="entity-page"] [data-connection="Dev"]');
+		assert.equal(await page.$eval('[data-testid="entity-page"] h1', (h) => h.textContent), 'Acme');
+		assert.equal(await page.$eval('[data-testid="connections"] .group dt', (d) => d.textContent.trim()), 'Employs');
+		await page.type('[data-entity-description]', 'Our largest customer.');
+		await page.keyboard.press('Tab');
+		// What an agent proposes waits for a yes, and counts for nothing until then
+		await db(
+			page,
+			`const acme = db.refFor('organization', 'Acme'); const ada = db.refFor('person', 'Ada');
+			db.addRelation({ from: acme, to: ada, kind: 'customer-of', source: 'agent', by: 'Claude Code', status: 'proposed' });`
+		);
+		await page.waitForSelector('[data-testid="proposed-connections"] [data-confirm-connection]');
+		assert.match(await page.$eval('[data-testid="proposed-connections"]', (u) => u.textContent.replace(/\s+/g, ' ')), /Customer of Ada proposed by Claude Code/);
+		assert.equal(await page.$('[data-connection="Ada"]'), null);
+		await page.click('[data-confirm-connection]');
+		await has('Ada');
+		assert.match(await page.$eval('[data-connection="Ada"]', (c) => c.getAttribute('title')), /^Added by Claude Code on /);
+		// The context pack: what the vault says about Acme, to read or hand to an AI
+		await page.click('[data-open-pack]');
+		await page.waitForSelector('[data-testid="context-pack"]');
+		const pack = await page.$eval('[data-testid="context-pack"]', (p) => p.textContent);
+		assert.match(pack, /^# Acme\n\nOrganisation · Our largest customer\./);
+		assert.match(pack, /- Employs: Dev \(person\)/);
+		assert.match(pack, /- Customer of: Ada \(person\) \(added by Claude Code\)/);
+		await page.keyboard.press('Escape');
+		await page.waitForFunction(() => !document.querySelector('[data-testid="context-pack"]'));
+		// References lists the organisation though no note names it, and opens its page
+		await page.goto(`${BASE}/#/references?tab=organizations`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-ref="Acme"] [data-action="open"]');
+
+		await page.goto(`${BASE}/#/people/Dev`, { waitUntil: 'load' });
+		await has('Ben');
+		await clickText(page, '[data-testid="connections"] a', 'Show in the chart');
+		await page.waitForSelector('[data-testid="org-tree"] .card.focus');
+		assert.equal(await page.$eval('.card.focus', (c) => c.dataset.person), 'Dev');
+		const tree = await page.$eval('[data-testid="org-tree"] > ul > li', (top) => {
+			const walk = (li) => ({ name: li.querySelector(':scope > .card').dataset.person, reports: [...li.querySelectorAll(':scope > ul > li')].map(walk) });
+			return walk(top);
+		});
+		assert.deepEqual(tree, { name: 'Ada', reports: [{ name: 'Ben', reports: [{ name: 'Dev', reports: [] }] }, { name: 'Cleo', reports: [] }] });
+		assert.match(await page.$eval('.unplaced summary', (s) => s.textContent), /1 person in no reporting line/);
+		// Folding a branch
+		await page.click('[data-person="Ben"] .fold');
+		await page.waitForFunction(() => !document.querySelector('[data-person="Dev"]'));
+		await page.click('[data-person="Ben"] .fold');
+		await page.waitForSelector('[data-person="Dev"]');
+
+		// The network: every connection as a link, and on request the people written about together
+		await page.click('[data-view="network"]');
+		await page.waitForSelector('[data-testid="people-network"][data-nodes="5"][data-links="4"] canvas');
+		await page.click('[data-together]');
+		await page.waitForSelector('[data-testid="people-network"][data-nodes="6"][data-links="5"]');
+		// ...and organisations, projects and topics beside the people
+		await page.click('[data-everything]');
+		await page.waitForSelector('[data-testid="people-network"][data-nodes="7"][data-links="7"]');
+		assert.match(await page.$eval('.legend', (l) => l.textContent), /Organization.*Works at.*Customer of/s);
+		assert.match(await page.$eval('.legend', (l) => l.textContent), /Reports to.*Other.*In the same notes/s);
+		assert.deepEqual(errors, []);
+	},
+
 	async 'practice exams: PDFs become exercises, sorted by how often their type comes up, solved and repeated'(browser) {
 		const { page, errors } = await freshPage(browser);
 		await page.goto(`${BASE}/#/study`, { waitUntil: 'load' });
@@ -5603,7 +5733,7 @@ const scenarios = {
 		await page.click('[data-testid="run-workflow"]');
 		await page.waitForFunction(() => document.querySelector('.workflow .last')?.textContent.includes('Last run'), { timeout: 15000 });
 		// Only read tools + propose_todo were offered.
-		assert.deepEqual(requests[0].tools.map((t) => t.function.name).sort(), ['explore_graph', 'list_action_items', 'list_notes', 'propose_todo', 'read_note', 'search_memory', 'search_people', 'search_topics']);
+		assert.deepEqual(requests[0].tools.map((t) => t.function.name).sort(), ['about', 'explore_graph', 'list_action_items', 'list_notes', 'propose_todo', 'read_note', 'search_memory', 'search_people', 'search_topics']);
 		assert.match(requests[0].messages[0].content, /scheduled workflow "Monday planning"/);
 		const state = await db(page, `
 			let ms; db.memoryObjects.subscribe((v) => (ms = v))();

@@ -16,7 +16,7 @@ read as a website at [kurumi.raskell.io/manual](https://kurumi.raskell.io/manual
 | [Organize & recall](organize-and-recall.md) | Vaults, folders, databases (relations, rollups, formulas, timelines), canvases, tags, people, search, Ask Kurumi, graph, read mode |
 | [Study](study.md) | The toggles in your notes as cards: spaced repetition without setup, decks from your folders, points and streaks; practice exams as exercises, the most important type first |
 | [Work](work.md) | To-dos, projects, recurring meetings, decisions, open questions, proposals, inbox |
-| [AI](ai.md) | On-device models, remote providers, the agent, voice, what leaves your device |
+| [AI](ai.md) | On-device models, remote providers, the agent, the MCP server for agents outside Kurumi, voice, what leaves your device |
 | [Keyboard shortcuts](keyboard-shortcuts.md) | Every shortcut, and how to change them |
 | [Labs](labs.md) | Habits, flashcards, timeline, smart folders and scheduled workflows (off by default) |
 | [Plugins](plugins.md) | Installing plugins, what their sandbox allows, and writing one |

@@ -38,6 +38,8 @@ export interface GitMetadata {
 		draftProposals?: unknown[];
 		templates?: unknown[];
 		databaseViews?: unknown[];
+		relations?: unknown[];
+		entities?: unknown[];
 	};
 	people: Record<string, Person>;
 	events: Record<string, Event>;

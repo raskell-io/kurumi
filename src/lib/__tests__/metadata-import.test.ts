@@ -183,9 +183,30 @@ describe('agent guide', () => {
 		expect(records.work.questions[0]).toEqual({ ...question, vaultId: 'v1' });
 	});
 
+	it('reads a relation as a proposal unless it says otherwise, and an unknown kind as a word of its own', () => {
+		expect(records.work.relations[0]).toMatchObject({ kind: 'works-at', source: 'agent', by: 'Claude Code', status: 'proposed', from: { type: 'person' }, to: { type: 'organization' } });
+		const loose = readMetadataRecords(
+			metadata({
+				work: {
+					relations: [
+						{ id: 'r1', from: { type: 'person', id: 'p1' }, to: { type: 'project', id: 'x1' }, kind: 'sponsors', updatedAt: 5 },
+						{ id: 'r2', from: { type: 'person', id: 'p1' }, to: { type: 'person', id: 'p2' }, kind: 'reports-to', status: 'confirmed', source: 'user', updatedAt: 5 },
+						{ id: 'r3', from: { type: 'starship', id: 'p1' }, to: { type: 'person', id: 'p2' }, kind: 'knows', updatedAt: 5 },
+						{ id: 'r4', from: { type: 'person', id: 'p1' }, kind: 'knows', updatedAt: 5 }
+					]
+				} as never
+			}),
+			'v1'
+		).work.relations;
+		expect(loose.map((r) => [r.id, r.kind, r.label, r.status, r.source])).toEqual([
+			['r1', 'other', 'sponsors', 'proposed', 'agent'],
+			['r2', 'reports-to', undefined, 'confirmed', 'user']
+		]);
+	});
+
 	it('says when to use each kind of object', () => {
 		const table = guide.slice(guide.indexOf('## What to use when'), guide.indexOf('## Rules'));
-		for (const kind of ['Note', 'Daily note', 'To-do', 'Reminder proposal', 'Draft proposal', 'Decision', 'Question', 'Project', 'Meeting', 'Person', 'Event', 'Template', 'Blob']) {
+		for (const kind of ['Note', 'Daily note', 'To-do', 'Reminder proposal', 'Draft proposal', 'Decision', 'Question', 'Project', 'Meeting', 'Person', 'Organisation', 'Topic', 'Relation', 'Event', 'Template', 'Blob']) {
 			expect(table).toContain(`**${kind}**`);
 		}
 	});

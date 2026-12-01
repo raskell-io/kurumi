@@ -218,6 +218,17 @@
 			}
 		},
 		{
+			id: 'org-chart',
+			type: 'action',
+			title: msg('Org chart'),
+			description: msg('Who reports to whom, and how people are connected'),
+			icon: 'sparkles',
+			action: () => {
+				onClose();
+				goto('/people/chart');
+			}
+		},
+		{
 			id: 'practice-exams',
 			type: 'action',
 			title: msg('Practice exams'),
