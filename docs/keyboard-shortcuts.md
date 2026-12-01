@@ -16,6 +16,7 @@ Backspace removes one). Changes are saved per device.
 | `Cmd/Ctrl + K` | Search / command palette |
 | `Cmd/Ctrl + O` or `P` | Quick switcher (recently opened notes first) |
 | `Cmd/Ctrl + N` | New note |
+| `Cmd/Ctrl + [` / `]` | Back to the previous page / forward again |
 | `Cmd/Ctrl + D` | Today's daily note |
 | `Cmd/Ctrl + G` | Graph |
 | `Cmd/Ctrl + R` | References |

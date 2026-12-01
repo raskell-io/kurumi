@@ -15,6 +15,16 @@ import { handleClip } from '$lib/utils/web-clipper';
  * - Listen for hash changes and navigate accordingly
  * - Sync current path to hash on navigation
  */
+// When the router last brought the page in line with the address: that
+// navigation replaces the page it follows (see stores/history.ts).
+let aligned = false;
+/** Whether the navigation arriving now is the router's own, not the person going somewhere. Asked once per navigation. */
+export function routerAligning(): boolean {
+	const was = aligned;
+	aligned = false;
+	return was;
+}
+
 export function initHashRouter(): () => void {
 	if (!browser) return () => {};
 
@@ -35,6 +45,7 @@ export function initHashRouter(): () => void {
 		// somewhere. Without it SvelteKit moves the focus to <body> when the
 		// route has loaded, taking it from whatever was focused meanwhile
 		// (the quick switcher opened right after a reload: Enter did nothing).
+		aligned = true;
 		goto(hashPath, { replaceState: true, keepFocus: true });
 	} else {
 		// Sync current path to hash
@@ -51,7 +62,9 @@ export function initHashRouter(): () => void {
 			// SvelteKit may start its own navigation for this history change.
 			// Going after it guarantees the hash route is the one that wins.
 			setTimeout(() => {
-				if (getPathFromHash() === hashPath) goto(hashPath, { replaceState: true });
+				if (getPathFromHash() !== hashPath) return;
+				aligned = true;
+				goto(hashPath, { replaceState: true });
 			}, 0);
 		}
 	};

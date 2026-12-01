@@ -2,6 +2,8 @@
 	import { markdownExcerpt } from '$lib/utils/excerpt';
 	import {
 		entities,
+		people,
+		relations,
 		getAllTags,
 		getAllLinks,
 		getAllPeopleWithMetadata,
@@ -48,8 +50,10 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { t, msg } from '$lib/i18n';
-	import { ArrowUpRight, Tag, User, Calendar, Link, ChevronRight, ExternalLink, Globe, Hash, FolderKanban, Pencil, GitMerge, Plus, Check, X, Building2, Paperclip, FileQuestion, Trash2, Image as ImageIcon, FileText, AudioLines, FilePlus } from 'lucide-svelte';
-	import { filesIn, unwrittenLinks, type FileKind } from '$lib/references';
+	import { ArrowUpRight, Search, Tag, User, Calendar, Link, ChevronRight, ExternalLink, Globe, Hash, FolderKanban, Pencil, GitMerge, Plus, Check, X, Building2, Paperclip, FileQuestion, Trash2, Image as ImageIcon, FileText, AudioLines, FilePlus } from 'lucide-svelte';
+	import { filesIn, filterPeople, lastFilters, matchesText, unwrittenLinks, type FileKind, type PeopleFilter } from '$lib/references';
+	import PeopleFilterBar from '$lib/components/PeopleFilterBar.svelte';
+	import { orgChart } from '$lib/people-links';
 	import { openAttachment } from '$lib/attachments';
 	import { pushUndo } from '$lib/stores/undo';
 	import { autofocus } from '$lib/actions/autofocus';
@@ -59,7 +63,8 @@
 	type TabType = 'tags' | 'people' | 'topics' | 'projects' | 'organizations' | 'dates' | 'links' | 'files' | 'unwritten';
 
 	// Get initial values from URL params
-	let initialTab = ($page.url.searchParams.get('tab') as TabType) || 'tags';
+	// ...or the tab last looked at while the app is open: coming back from a page finds the list one left.
+	let initialTab = ($page.url.searchParams.get('tab') as TabType) || (lastFilters.tab as TabType | undefined) || 'tags';
 	let initialItem = $page.url.searchParams.get('item');
 
 	const tabs: { id: TabType; label: string; icon: typeof Tag }[] = [
@@ -138,6 +143,19 @@
 		void peopleData; // Dependency trigger
 		return getAllPeopleWithMetadata();
 	});
+	// Finding one in a long list: text for every kind of name, facets for people.
+	let nameQuery = $state('');
+	// Kept for the visit: following a name and coming back finds the list as it was left.
+	let peopleFilter = $state<PeopleFilter>({ ...lastFilters.people });
+	$effect(() => {
+		lastFilters.people = { ...peopleFilter };
+	});
+	let placedPeople = $derived.by(() => {
+		const chart = orgChart($people, $relations);
+		const unplaced = new Set(chart.unplaced.map((p) => p.id));
+		return new Set($people.filter((p) => !unplaced.has(p.id)).map((p) => p.name.toLowerCase()));
+	});
+	let shownPeople = $derived(filterPeople(allPeople, peopleFilter, placedPeople));
 	// //dates and events from notes (what the calendar export contains)...
 	let noteDates = $derived.by(() => {
 		void eventsData; // Dependency trigger
@@ -222,6 +240,8 @@
 	}
 
 	function selectTab(tab: TabType) {
+		nameQuery = '';
+		lastFilters.tab = tab;
 		activeTab = tab;
 		expandedItem = null;
 	}
@@ -429,8 +449,18 @@
 		<!-- Tags, topics and projects: names on notes, tidied the same way -->
 		{#if activeTab === 'tags' || activeTab === 'topics' || activeTab === 'projects' || activeTab === 'organizations'}
 			{@const kind = activeTab}
-			{@const items = kind === 'tags' ? allTags.map((x) => ({ name: x.tag, count: x.count })) : kind === 'topics' ? allTopics : kind === 'organizations' ? allOrganizations : allProjects}
-			{#if items.length === 0}
+			{@const every = kind === 'tags' ? allTags.map((x) => ({ name: x.tag, count: x.count })) : kind === 'topics' ? allTopics : kind === 'organizations' ? allOrganizations : allProjects}
+			{@const items = every.filter((x) => matchesText(nameQuery, x.name))}
+			{#if every.length > 7}
+				<label class="name-search">
+					<Search class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
+					<input type="search" bind:value={nameQuery} placeholder={$t('Search this list …')} aria-label={$t('Search this list')} data-filter-names />
+					{#if nameQuery.trim()}<span class="found">{$t('{shown} of {total}', { shown: items.length, total: every.length })}</span>{/if}
+				</label>
+			{/if}
+			{#if every.length > 0 && items.length === 0}
+				<p class="no-match">{$t('Nothing here matches “{query}”.', { query: nameQuery.trim() })}</p>
+			{:else if items.length === 0}
 				<div class="k-empty">
 					{#if kind === 'tags'}
 						<Tag />
@@ -581,15 +611,21 @@
 					<p>{$t('Use @Full Name in your notes to mention people.')}</p>
 				</div>
 			{:else}
+				{#if allPeople.length > 7}
+					<PeopleFilterBar people={allPeople} bind:filter={peopleFilter} shown={shownPeople.length} chart={placedPeople.size > 0} />
+				{/if}
+				{#if shownPeople.length === 0}
+					<p class="no-match">{$t('Nobody fits. Clear the filter to see everyone.')}</p>
+				{/if}
 				<ul class="items-list">
-					{#each allPeople as person (person.name)}
+					{#each shownPeople as person (person.name)}
 						{@const merging = edit?.kind === 'people' && edit.name === person.name}
 						<li data-ref={person.name}>
 							<div class="k-row ref-row">
 								<a class="ref-toggle" href="/people/{encodeURIComponent(person.name)}">
 									<User class="h-4 w-4 shrink-0 text-[var(--color-ref-person)]" />
 									<span class="item-name">@{person.name}</span>
-									<span class="quick-info">{person.person?.company ?? person.person?.email ?? ''}</span>
+									<span class="quick-info">{[person.person?.title, person.person?.company].filter(Boolean).join(' · ') || (person.person?.email ?? '')}</span>
 									<span class="item-count">{$t.n(person.count, '{n} note', '{n} notes')}</span>
 								</a>
 								{#if canCurate && allPeople.length > 1}
@@ -887,6 +923,41 @@
 	.merge p {
 		margin: 0;
 		font-size: 0.75rem;
+	}
+
+	.name-search {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		height: 2rem;
+		margin-bottom: 0.75rem;
+		padding: 0 0.625rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+	}
+
+	.name-search:focus-within {
+		border-color: var(--color-accent);
+	}
+
+	.name-search input {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		outline: 0;
+		background: transparent;
+		font-size: 0.875rem;
+		color: var(--color-text);
+	}
+
+	.name-search .found,
+	.no-match {
+		font-size: 0.8125rem;
+		color: var(--color-text-muted);
+	}
+
+	.no-match {
+		padding: 0.5rem 0.25rem;
 	}
 
 	.add-form {

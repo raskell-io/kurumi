@@ -527,8 +527,10 @@ properties its rows have. All views of one folder share the same `properties`.
 
 ## Not available from files
 
-- Links from a note to a project. Link from the other side: set `projectId` on
-  a to-do, decision or question, and `memoryObjectId` / `memoryId` to the note.
+- Filing a note under a project, topic or organisation. What it is filed under
+  is there to read (`notes[<note id>].about` in `metadata.json`), not to write.
+  Link from the other side: set `projectId` on a to-do, decision or question, and
+  `memoryObjectId` / `memoryId` to the note.
 - Canvases: a canvas note's body is JSON Canvas. Leave those files as they are.
 - PDF highlights.
 - Voice memos and meetings with transcripts: capture those in the app. A

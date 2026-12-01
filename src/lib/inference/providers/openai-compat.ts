@@ -12,6 +12,7 @@
  * are the base URL, auth header, and model names.
  */
 
+import { RELATIONS_PROMPT, readRelations, type ExtractedRelation } from '$lib/graph/extract';
 import type {
 	InferenceProvider,
 	InferenceResult,
@@ -294,6 +295,15 @@ export function createOpenAICompatProvider(config: OpenAICompatConfig): Inferenc
 			} catch {
 				return { ...result, value: [] };
 			}
+		},
+
+		async proposeRelations(input: { text: string }, options?: TaskOptions) {
+			const result = await callChat(config, [
+				{ role: 'system', content: RELATIONS_PROMPT },
+				{ role: 'user', content: input.text }
+			], { signal: options?.signal, jsonMode: true });
+			if (!result.ok || !result.value) return { ...result, value: undefined } as InferenceResult<ExtractedRelation[]>;
+			return { ...result, value: readRelations(result.value) };
 		},
 
 		async proposeDrafts(input: ProposeDraftsInput, options?: TaskOptions) {

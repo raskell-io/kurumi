@@ -2452,6 +2452,12 @@ const scenarios = {
 			return { vault: v.find((x) => x.id === cur).name, notes: ms.length, todos: ai.length, waiting: ai.filter((a) => a.assignee).length, projects: ps.map((p) => p.name), series: ss.map((s) => s.name), decisions: ds.length, questions: qs.length };
 		`);
 		assert.deepEqual(counts, { vault: 'Example', notes: 5, todos: 5, waiting: 2, projects: ['Falcon launch'], series: ['Falcon weekly'], decisions: 2, questions: 2 });
+		// Its people are connected: an org chart from the first look
+		const lines = await db(page, `let rs; db.relations.subscribe((x) => (rs = x))(); return rs.filter((r) => r.status === 'confirmed').map((r) => r.kind).sort();`);
+		assert.deepEqual(lines, ['customer-of', 'member-of', 'other', 'reports-to', 'reports-to', 'works-with']);
+		await page.goto(`${BASE}/#/people/chart`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="org-tree"] [data-person="Maya Chen"]');
+		assert.deepEqual(await page.$$eval('[data-testid="org-tree"] [data-person]', (cs) => cs.map((c) => c.dataset.person)), ['Maya Chen', 'Ana Ruiz', 'Sam Okafor']);
 		// The project page pulls it together
 		await page.goto(`${BASE}/projects`, { waitUntil: 'load' });
 		await page.waitForFunction(() => [...document.querySelectorAll('main a')].some((a) => a.textContent.includes('Falcon launch')), { timeout: 10_000 });
@@ -2462,6 +2468,47 @@ const scenarios = {
 		await page.waitForSelector('aside');
 		const vaultsAfter = await db(page, `let v; db.vaults.subscribe((x) => (v = x))(); return v.filter((x) => x.name === 'Example').length;`);
 		assert.equal(vaultsAfter, 1);
+		assert.deepEqual(errors, []);
+	},
+
+	async 'home example: a trip, the household and a book, with templates of their own'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.goto(`${BASE}/#/settings/about`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-home-example]');
+		await page.$eval('[data-home-example]', (b) => b.click());
+		await page.waitForFunction(() => document.querySelector('[aria-label="Note title"]')?.value === 'Start here', { timeout: 15_000 });
+		const made = await db(page, `
+			let v; db.vaults.subscribe((x) => (v = x))();
+			let cur; db.currentVaultId.subscribe((x) => (cur = x))();
+			let ms; db.memoryObjects.subscribe((x) => (ms = x))();
+			let ts; db.templates.subscribe((x) => (ts = x))();
+			let ps; db.projects.subscribe((x) => (ps = x))();
+			let rs; db.relations.subscribe((x) => (rs = x))();
+			let ai; db.actionItems.subscribe((x) => (ai = x))();
+			return { vault: v.find((x) => x.id === cur).name, notes: ms.map((m) => m.title).sort(), templates: ts.map((t) => t.name).sort(), projects: ps.map((p) => p.name), relations: rs.length, waiting: ai.filter((a) => a.assignee).map((a) => a.text) };
+		`);
+		assert.deepEqual(made, {
+			vault: 'Example: Home',
+			notes: ['Boiler and heating', 'Electricity contract', 'Lisbon in May', 'Packing list', 'Sintra day trip', 'Start here', 'Thinking in Systems'],
+			templates: ['Book notes', 'Household record', 'Recipe', 'Trip plan'],
+			projects: ['Lisbon in May'],
+			relations: 5,
+			waiting: ['Train tickets to Sintra']
+		});
+		// A word of one's own reads as written, from the page of the person it starts at
+		await page.goto(`${BASE}/#/people/Carla%20Alvarez`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-connection="Noor Haddad"]');
+		const groups = await page.$$eval('[data-testid="connections"] .group', (gs) => gs.map((g) => g.querySelector('dt').textContent.trim() + ': ' + [...g.querySelectorAll('[data-connection]')].map((c) => c.dataset.connection).join(',')));
+		assert.deepEqual(groups.sort(), ['Supplied by: Becker Heating', 'landlady of: Noor Haddad']);
+		// The book's toggles are cards
+		await page.goto(`${BASE}/#/study`, { waitUntil: 'load' });
+		await page.waitForFunction(() => /Study 3 cards/.test(document.querySelector('[data-testid="study-start"]')?.textContent ?? ''), { timeout: 15_000 });
+		// It doesn't count as the person's own notes: no first steps ticked, and asking again makes no second one
+		await page.goto(`${BASE}/#/settings/about`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-home-example]');
+		await page.$eval('[data-home-example]', (b) => b.click());
+		await sleep(800);
+		assert.equal(await db(page, `let v; db.vaults.subscribe((x) => (v = x))(); return v.filter((x) => x.name === 'Example: Home').length;`), 1);
 		assert.deepEqual(errors, []);
 	},
 
@@ -2659,6 +2706,174 @@ const scenarios = {
 		await page.waitForSelector('[data-testid="people-network"][data-nodes="7"][data-links="7"]');
 		assert.match(await page.$eval('.legend', (l) => l.textContent), /Organization.*Works at.*Customer of/s);
 		assert.match(await page.$eval('.legend', (l) => l.textContent), /Reports to.*Other.*In the same notes/s);
+		assert.deepEqual(errors, []);
+	},
+
+	async 'connections suggested from a note: proposals in one list, confirmed or dismissed'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.evaluate(() => localStorage.setItem('kurumi-openai-key', 'sk-test'));
+		// Stand in for the model: it reads three relations out of the note, one of them for a project that doesn't exist
+		const asked = [];
+		await page.setRequestInterception(true);
+		page.on('request', (req) => {
+			if (!req.url().startsWith('https://api.openai.com/v1/chat/completions')) return req.continue();
+			const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Allow-Methods': 'POST' };
+			if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+			const body = JSON.parse(req.postData());
+			asked.push(body);
+			const relations = [
+				{ from: 'Dana Reyes', from_type: 'person', kind: 'works-at', to: 'Acme', to_type: 'organization', label: null },
+				{ from: 'Sam Okafor', from_type: 'person', kind: 'reports-to', to: 'Dana Reyes', to_type: 'person', label: null },
+				{ from: 'Acme', from_type: 'organization', kind: 'owns', to: 'Moonbase', to_type: 'project', label: null }
+			];
+			req.respond({ status: 200, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify({ choices: [{ message: { content: JSON.stringify({ relations }) } }] }) });
+		});
+		const added = await db(
+			page,
+			`const note = db.addMemoryObject('Kickoff', 'Dana Reyes is the CTO of Acme. Sam Okafor reports to her.');
+			return [await db.proposeRelationsFor(note.id, note.bodyMarkdown), await db.proposeRelationsFor(note.id, note.bodyMarkdown)];`
+		);
+		// Two usable ones, and asking again proposes nothing twice
+		assert.deepEqual(added, [2, 0]);
+		assert.match(asked[0].messages[0].content, /Do NOT infer/);
+		assert.equal(asked[0].messages[1].content, 'Dana Reyes is the CTO of Acme. Sam Okafor reports to her.');
+		// The sidebar counts them with the reminders, and the list names the note they came from
+		await page.goto(`${BASE}/#/proposals`, { waitUntil: 'load' });
+		await page.waitForFunction(() => document.querySelectorAll('[data-testid="proposed-overview"] [data-proposal]').length === 2);
+		const rows = await page.$$eval('[data-proposal]', (ls) => ls.map((l) => l.querySelector('.what').textContent.replace(/\s+/g, ' ').trim()).sort());
+		assert.deepEqual(rows, ['Dana Reyes works at Acme proposed by Kurumi, from a note, Kickoff', 'Sam Okafor reports to Dana Reyes proposed by Kurumi, from a note, Kickoff']);
+		// Until confirmed it is no fact: the org chart is empty
+		const facts = () => db(page, `let rs; db.relations.subscribe((v) => (rs = v))(); return rs.map((r) => r.kind + ':' + r.status + ':' + r.source).sort();`);
+		assert.deepEqual(await facts(), ['reports-to:proposed:extracted', 'works-at:proposed:extracted']);
+		await page.click('[data-proposal="Sam Okafor|reports-to|Dana Reyes"] [data-confirm-connection]');
+		await page.waitForFunction(() => document.querySelectorAll('[data-proposal]').length === 1);
+		await page.click('[data-proposal="Dana Reyes|works-at|Acme"] [data-dismiss-connection]');
+		await page.waitForFunction(() => !document.querySelector('[data-testid="proposed-overview"]'));
+		assert.deepEqual(await facts(), ['reports-to:confirmed:extracted']);
+		await page.goto(`${BASE}/#/people/chart`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="org-tree"] [data-person="Sam Okafor"]');
+		// Where it came from stays with it
+		await page.goto(`${BASE}/#/people/Sam%20Okafor`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-connection="Dana Reyes"]');
+		assert.match(await page.$eval('[data-connection="Dana Reyes"]', (c) => c.getAttribute('title')), /^Added by Kurumi, from a note on /);
+		assert.deepEqual(errors, []);
+	},
+
+	async 'people: found in a long list, the way back from a page, and the org chart changed in place'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await db(page, `
+			const add = (name, company, title) => db.addPerson(name, { company, title });
+			add('Ada Park', 'Acme', 'CEO'); add('Ben Ito', 'Acme', 'CFO'); add('Cleo Marsh', 'Acme', 'Design'); add('Dev Anand', 'Acme', 'Engineer');
+			add('Eve Lund', 'Northwind', 'Sales'); add('Finn Roy', 'Northwind', 'Sales'); add('Gus Hale', '', ''); add('Jörg Müller', 'Contoso', 'CTO');
+			db.addMemoryObject('Kickoff', 'With @Zoe and @Ada Park.');
+		`);
+		await page.goto(`${BASE}/#/references?tab=people`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="people-filter"]');
+		const listed = () => page.$$eval('.items-list [data-ref]', (ls) => ls.map((l) => l.dataset.ref));
+		assert.equal((await listed()).length, 9);
+		// Text finds a name whatever its accents, a role or a company
+		await page.type('[data-filter-text]', 'muller');
+		await page.waitForFunction(() => document.querySelectorAll('.items-list [data-ref]').length === 1);
+		assert.deepEqual(await listed(), ['Jörg Müller']);
+		assert.equal(await page.$eval('[data-filter-count]', (c) => c.textContent), '1 of 9');
+		await page.click('[data-filter-clear]');
+		await page.waitForFunction(() => document.querySelectorAll('.items-list [data-ref]').length === 9);
+		// Facets: a company, then only those without a profile
+		await page.select('[data-filter-company]', 'Acme');
+		await page.waitForFunction(() => document.querySelectorAll('.items-list [data-ref]').length === 4);
+		await page.select('[data-filter-sort]', 'name');
+		assert.deepEqual(await listed(), ['Ada Park', 'Ben Ito', 'Cleo Marsh', 'Dev Anand']);
+		await page.type('[data-filter-text]', 'design');
+		await page.waitForFunction(() => document.querySelectorAll('.items-list [data-ref]').length === 1);
+
+		// Following a name, then back: the list is as it was left
+		await page.click('.items-list [data-ref="Cleo Marsh"] a');
+		await page.waitForFunction(() => document.querySelector('h1')?.textContent === '@Cleo Marsh');
+		await page.waitForFunction(() => !document.querySelector('[data-history="back"]').disabled);
+		await page.click('[data-history="back"]');
+		await page.waitForSelector('[data-testid="people-filter"]');
+		assert.deepEqual(await listed(), ['Cleo Marsh']);
+		assert.equal(await page.$eval('[data-filter-company]', (sel) => sel.value), 'Acme');
+		// ...and forward again
+		await page.waitForFunction(() => !document.querySelector('[data-history="forward"]').disabled);
+		await page.click('[data-history="forward"]');
+		await page.waitForFunction(() => document.querySelector('h1')?.textContent === '@Cleo Marsh');
+		await page.click('[data-history="back"]');
+		await page.waitForSelector('[data-testid="people-filter"]');
+		await page.click('[data-filter-clear]');
+		await page.select('[data-filter-kind]', 'mentioned');
+		await page.waitForFunction(() => document.querySelectorAll('.items-list [data-ref]').length === 1);
+		assert.deepEqual(await listed(), ['Zoe']);
+
+		// The org chart is put together on its own page: a line at a time
+		await clickText(page, '.tab-actions a', 'Org chart');
+		await page.waitForSelector('[data-testid="add-line"]');
+		const line = async (who, whom) => {
+			await page.$eval('[data-line-who]', (i) => (i.value = ''));
+			await page.$eval('[data-line-whom]', (i) => (i.value = ''));
+			await page.type('[data-line-who]', who);
+			await page.type('[data-line-whom]', whom);
+			await page.keyboard.press('Enter');
+			await page.waitForFunction((who) => !!document.querySelector(`[data-testid="org-tree"] [data-person="${who}"]`), {}, who);
+		};
+		await line('Ben Ito', 'Ada Park');
+		await line('Cleo Marsh', 'Ada Park');
+		const tree = () =>
+			page.$$eval('[data-testid="org-tree"] > ul > li', (tops) => {
+				const walk = (li) => li.querySelector(':scope > .card').dataset.person + ([...li.querySelectorAll(':scope > ul > li')].length ? '(' + [...li.querySelectorAll(':scope > ul > li')].map(walk).join(',') + ')' : '');
+				return tops.map(walk).join(' ');
+			});
+		assert.equal(await tree(), 'Ada Park(Ben Ito,Cleo Marsh)');
+		// + on a card: the next name goes under it
+		await page.$eval('[data-person="Ben Ito"] [data-add-under]', (b) => b.click());
+		await page.waitForFunction(() => document.querySelector('[data-line-whom]').value === 'Ben Ito');
+		await page.type('[data-line-who]', 'Dev Anand');
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('[data-person="Dev Anand"]');
+		assert.equal(await tree(), 'Ada Park(Ben Ito(Dev Anand),Cleo Marsh)');
+		// Dragging a card onto another moves the person, with those below them
+		const drag = (from, to) =>
+			page.evaluate(
+				(from, to) => {
+					const data = new DataTransfer();
+					const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+					fire(document.querySelector(from), 'dragstart');
+					fire(document.querySelector(to), 'dragover');
+					fire(document.querySelector(to), 'drop');
+					fire(document.querySelector(from), 'dragend');
+				},
+				from,
+				to
+			);
+		await drag('[data-person="Ben Ito"]', '[data-person="Cleo Marsh"]');
+		await settled(tree, (t) => t === 'Ada Park(Cleo Marsh(Ben Ito(Dev Anand)))');
+		// Onto someone below oneself: a circle, refused
+		await drag('[data-person="Cleo Marsh"]', '[data-person="Dev Anand"]');
+		await page.waitForFunction(() => /would make a circle/.test(document.body.textContent));
+		assert.equal(await tree(), 'Ada Park(Cleo Marsh(Ben Ito(Dev Anand)))');
+		// Someone not in any line yet, dragged in from the list below
+		await drag('[data-unplaced="Eve Lund"]', '[data-person="Ada Park"]');
+		await settled(tree, (t) => t === 'Ada Park(Cleo Marsh(Ben Ito(Dev Anand)),Eve Lund)');
+		// × takes someone out; one undo puts them back
+		await page.$eval('[data-person="Eve Lund"] [data-detach]', (b) => b.click());
+		await settled(tree, (t) => t === 'Ada Park(Cleo Marsh(Ben Ito(Dev Anand)))');
+		await page.waitForFunction(() => !!document.querySelector('.undo-toast'));
+		await clickText(page, '.undo-toast button', 'Undo');
+		await settled(tree, (t) => t === 'Ada Park(Cleo Marsh(Ben Ito(Dev Anand)),Eve Lund)');
+		// From a person's page and back, the chart is on the tab it was left on
+		await page.click('[data-view="network"]');
+		await page.waitForSelector('[data-testid="people-network"] canvas');
+		await page.goto(`${BASE}/#/people/Ada%20Park`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="connections"]');
+		await clickText(page, '[data-testid="connections"] a', 'Show in the chart');
+		await page.waitForSelector('[data-testid="people-network"]');
+		// References can now say who is in the chart and who isn't
+		await page.goto(`${BASE}/#/references?tab=people`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-filter-chart]');
+		await page.click('[data-filter-clear]').catch(() => {});
+		await page.select('[data-filter-kind]', 'all');
+		await page.select('[data-filter-chart]', 'placed');
+		await page.waitForFunction(() => document.querySelectorAll('.items-list [data-ref]').length === 5);
 		assert.deepEqual(errors, []);
 	},
 

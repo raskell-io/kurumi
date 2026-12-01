@@ -83,3 +83,44 @@ describe('a tag for several notes', () => {
 		expect(withTag('', 'later')).toBe('#later\n');
 	});
 });
+
+describe('finding someone in a long list', () => {
+	it('matches every word typed, in any field, whatever the accents', async () => {
+		const { matchesText } = await import('$lib/references');
+		expect(matchesText('', 'Anyone')).toBe(true);
+		expect(matchesText('muller cto', 'Jörg Müller', 'CTO', 'Acme')).toBe(true);
+		expect(matchesText('muller cfo', 'Jörg Müller', 'CTO', 'Acme')).toBe(false);
+		expect(matchesText('ACME', 'Jörg Müller', null, 'Acme', undefined)).toBe(true);
+	});
+
+	it('filters people by text, company, profile and place in the org chart, and sorts', async () => {
+		const { NO_COMPANY, NO_FILTER, companiesOf, filterPeople, isFiltered } = await import('$lib/references');
+		const people = [
+			{ name: 'Ada Park', count: 2, person: { company: 'Acme', title: 'CEO' } },
+			{ name: 'Dana Reyes', count: 9, person: { company: 'acme', title: 'CTO', email: 'dana@acme.example' } },
+			{ name: 'Sam Okafor', count: 5, person: { company: 'Northwind' } },
+			{ name: 'Zoe', count: 7, person: null },
+			{ name: 'Ben', count: 1, person: {} }
+		];
+		const names = (filter: object, placed?: Set<string>) => filterPeople(people, { ...NO_FILTER, ...filter }, placed).map((p) => p.name);
+		expect(names({})).toEqual(['Dana Reyes', 'Zoe', 'Sam Okafor', 'Ada Park', 'Ben']);
+		expect(names({ sort: 'name' })).toEqual(['Ada Park', 'Ben', 'Dana Reyes', 'Sam Okafor', 'Zoe']);
+		expect(names({ text: 'acme' })).toEqual(['Dana Reyes', 'Ada Park']);
+		expect(names({ text: 'dana@' })).toEqual(['Dana Reyes']);
+		expect(names({ company: 'Acme' })).toEqual(['Dana Reyes', 'Ada Park']);
+		expect(names({ company: NO_COMPANY })).toEqual(['Zoe', 'Ben']);
+		expect(names({ kind: 'mentioned' })).toEqual(['Zoe']);
+		expect(names({ kind: 'saved', text: 'north' })).toEqual(['Sam Okafor']);
+		const placed = new Set(['ada park', 'dana reyes']);
+		expect(names({ chart: 'placed' }, placed)).toEqual(['Dana Reyes', 'Ada Park']);
+		expect(names({ chart: 'unplaced' }, placed)).toEqual(['Zoe', 'Sam Okafor', 'Ben']);
+		expect(names({ chart: 'unplaced' })).toHaveLength(5); // no chart: the facet says nothing
+		expect(companiesOf(people)).toEqual([
+			{ name: 'Acme', people: 2 },
+			{ name: 'Northwind', people: 1 }
+		]);
+		expect(isFiltered(NO_FILTER)).toBe(false);
+		expect(isFiltered({ ...NO_FILTER, sort: 'name' })).toBe(false);
+		expect(isFiltered({ ...NO_FILTER, text: ' x ' })).toBe(true);
+	});
+});

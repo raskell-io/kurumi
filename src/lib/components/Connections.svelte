@@ -13,7 +13,7 @@
 	import type { EntityType } from '$lib/db/types';
 	import { formatDay } from '$lib/dates/format';
 	import { findNode, linksOf, type Link } from '$lib/graph/build';
-	import { choicesFor } from '$lib/graph/model';
+	import { KINDS, choicesFor } from '$lib/graph/model';
 	import { contextPack } from '$lib/graph/pack';
 	import { t, msg } from '$lib/i18n';
 	import { fadeOut } from '$lib/motion';
@@ -47,7 +47,9 @@
 	let proposed = $derived(shown.filter((l) => l.edge.status === 'proposed'));
 	let groups = $derived.by(() => {
 		const out: { wording: string; custom: boolean; items: Link[] }[] = [];
-		const sorted = shown.filter((l) => l.edge.status === 'confirmed').sort((a, b) => Number(a.edge.origin === 'derived') - Number(b.edge.origin === 'derived') || a.other.name.localeCompare(b.other.name));
+		// What was said before what was read off the records; the kinds in their own order (the reporting line first).
+		const rank = (l: Link) => KINDS.findIndex((k) => k.kind === l.edge.kind) * 2 + (l.outward ? 0 : 1);
+		const sorted = shown.filter((l) => l.edge.status === 'confirmed').sort((a, b) => Number(a.edge.origin === 'derived') - Number(b.edge.origin === 'derived') || rank(a) - rank(b) || a.other.name.localeCompare(b.other.name));
 		for (const link of sorted) {
 			const group = out.find((g) => g.wording === link.wording && g.custom === link.custom);
 			if (group) group.items.push(link);

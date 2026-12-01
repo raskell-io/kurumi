@@ -143,3 +143,36 @@ describe('context pack', () => {
 		expect(contextPack(graph, input, 'person', 'Nobody')).toMatchObject({ found: false, sources: [] });
 	});
 });
+
+describe('relations a model reads out of a text', () => {
+	it('keeps what can be used and puts the rest in its own words', async () => {
+		const { RELATIONS_PROMPT, readRelations, MAX_RELATIONS } = await import('$lib/graph/extract');
+		expect(RELATIONS_PROMPT).toContain('- works-at: "Works at" (person to organization)');
+		expect(RELATIONS_PROMPT).toContain('Do NOT infer');
+		const read = readRelations(
+			JSON.stringify({
+				relations: [
+					{ from: '@Dana Reyes', from_type: 'person', kind: 'works-at', to: 'Acme', to_type: 'organization', label: null },
+					{ from: 'Dana Reyes', from_type: 'person', kind: 'works-at', to: 'acme', to_type: 'organization' },
+					{ from: 'Acme', from_type: 'organization', kind: 'reports-to', to: 'Dana Reyes', to_type: 'person' },
+					{ from: 'Sam', from_type: 'person', kind: 'sponsors', to: 'Launch', to_type: 'project' },
+					{ from: 'Sam', from_type: 'person', kind: 'other', to: 'Launch', to_type: 'project', label: null },
+					{ from: 'Sam', from_type: 'person', kind: 'knows', to: 'sam', to_type: 'person' },
+					{ from: 'Sam', from_type: 'starship', kind: 'knows', to: 'Ada', to_type: 'person' },
+					{ from: 'Kickoff', from_type: 'note', kind: 'related-to', to: 'Ada', to_type: 'person' },
+					{ from: '', from_type: 'person', kind: 'knows', to: 'Ada', to_type: 'person' },
+					'nonsense'
+				]
+			})
+		);
+		expect(read).toEqual([
+			{ fromType: 'person', from: 'Dana Reyes', kind: 'works-at', toType: 'organization', to: 'Acme' },
+			{ fromType: 'organization', from: 'Acme', kind: 'other', toType: 'person', to: 'Dana Reyes', label: 'reports to' },
+			{ fromType: 'person', from: 'Sam', kind: 'other', toType: 'project', to: 'Launch', label: 'sponsors' }
+		]);
+		expect(readRelations('not json')).toEqual([]);
+		expect(readRelations({ relations: 'no' })).toEqual([]);
+		const many = { relations: Array.from({ length: 20 }, (_, i) => ({ from: `P${i}`, from_type: 'person', kind: 'knows', to: 'Ada', to_type: 'person' })) };
+		expect(readRelations(many)).toHaveLength(MAX_RELATIONS);
+	});
+});

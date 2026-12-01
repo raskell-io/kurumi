@@ -196,7 +196,17 @@ and asks you about each one shortly before you would forget it.
 Say the answer to yourself, show it, and tell Kurumi how well you knew
 it. The number in the sidebar is how many cards are due.
 
-More: [Study](study.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/practice-exams-dark.webp">
+  <img src="images/practice-exams.webp" alt="Practice exams: the exercise types with how many exams each comes up in, and the exams">
+</picture>
+
+*Practice exams*, at the top of Study, is for what you have to be able to
+do, not only remember. Add the PDFs of old exams: Kurumi marks their
+exercises, sorts them by the type that comes up most, and has you solve them
+on paper, most important first.
+
+More: [Study](study.md) · [Practice exams](study.md#practice-exams)
 
 ## Calendar, suggested reminders and drafts
 
@@ -265,7 +275,27 @@ details, what you are waiting for from them, the questions they should
 answer, your meetings together and every note that mentions them.
 *People* in the command palette lists everyone and merges duplicates.
 
-More: [Tags, people and topics](organize-and-recall.md#tags-people-and-topics)
+Under *Connections* you say how people relate: who reports to whom, who
+works where, whose customer a company is. Organisations, topics and
+projects have the same section, and *Context pack* beside it gathers all
+the vault says about one of them into a single text.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/org-chart-dark.webp">
+  <img src="images/org-chart.webp" alt="The org chart: one person at the top and the two who report to her below">
+</picture>
+
+*Org chart*, a button on People, draws the reporting lines as a tree.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/network-dark.webp">
+  <img src="images/network.webp" alt="The network: people, organisations and a project as nodes, joined by coloured links">
+</picture>
+
+Its *Network* tab shows every connection as a graph, with organisations,
+projects and topics if you switch them on.
+
+More: [Tags, people and topics](organize-and-recall.md#tags-people-and-topics) · [Connections](organize-and-recall.md#connections-how-things-relate)
 
 ## References
 

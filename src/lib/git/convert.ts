@@ -56,6 +56,12 @@ export interface NoteExtras {
 	// Database property values (MemoryObject.customProps) and when they last changed.
 	customProps?: Record<string, unknown>;
 	propsChangedAt?: number;
+	/**
+	 * What the note is filed under and who took part: for programs that read
+	 * the folder (the MCP server), which can't see it in the Markdown. Written
+	 * only, never read back: these are set in the app.
+	 */
+	about?: { projects?: string[]; topics?: string[]; organizations?: string[]; participants?: string[]; seriesId?: string; type?: string };
 }
 
 export interface MarkdownFile {
@@ -271,6 +277,14 @@ export function createMetadata(
 			...(memory.customProps && Object.keys(memory.customProps).length > 0 ? { customProps: memory.customProps } : {}),
 			...(memory.propsChangedAt ? { propsChangedAt: memory.propsChangedAt } : {})
 		};
+		const about: NonNullable<NoteExtras['about']> = {};
+		for (const field of ['projects', 'topics', 'organizations', 'participants'] as const) {
+			const names = (memory[field] ?? []).filter(Boolean);
+			if (names.length > 0) about[field] = [...names];
+		}
+		if (memory.seriesId) about.seriesId = memory.seriesId;
+		if (memory.type && memory.type !== 'note') about.type = memory.type;
+		if (Object.keys(about).length > 0) extras.about = about;
 		if (Object.keys(extras).length > 0) notes[memory.id] = extras;
 	}
 

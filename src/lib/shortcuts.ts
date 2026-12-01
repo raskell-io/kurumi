@@ -28,6 +28,8 @@ export type ShortcutId =
 	| 'voice'
 	| 'agentPane'
 	| 'undo'
+	| 'back'
+	| 'forward'
 	| 'find'
 	| 'findReplace';
 
@@ -50,6 +52,8 @@ export const SHORTCUTS: ShortcutDef[] = [
 	{ id: 'agentPane', label: msg('Toggle agent pane'), group: 'General', defaults: ['mod+`'], inInputs: true },
 	{ id: 'voice', label: msg('Voice assistant (push to talk)'), group: 'General', defaults: ['mod+shift+v'] },
 	{ id: 'undo', label: msg('Undo last destructive action'), group: 'General', defaults: ['mod+z'] },
+	{ id: 'back', label: msg('Back to the previous page'), group: 'Navigate', defaults: ['mod+['] },
+	{ id: 'forward', label: msg('Forward again'), group: 'Navigate', defaults: ['mod+]'] },
 	{ id: 'dailyNote', label: msg("Today's daily note"), group: 'Navigate', defaults: ['mod+d'] },
 	{ id: 'inbox', label: msg('Inbox'), group: 'Navigate', defaults: ['mod+shift+i'] },
 	{ id: 'calendar', label: msg('Calendar'), group: 'Navigate', defaults: ['mod+shift+c'] },

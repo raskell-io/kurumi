@@ -111,6 +111,11 @@ Cards are for what you have to remember. For what you have to be able to
 old and mock exams into exercises and serves the kind that matters most
 first.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/practice-exams-dark.webp">
+  <img src="images/practice-exams.webp" alt="Practice exams: a Solve button, the exercise types with the share of exams each comes up in, and three exams with their exercises">
+</picture>
+
 1. **Add exams.** Choose the PDFs, several at once, or drop them on the
    page. Each file is kept as an attachment of a note in the folder
    *Practice exams*, so it syncs and exports like any other attachment.
@@ -131,6 +136,16 @@ first.
    effort*, *Solved* or *Easily*. One you couldn't solve comes back in the
    same session; the others come back when you are about to forget how,
    scheduled by the same FSRS as the cards.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/practice-exam-dark.webp">
+  <img src="images/practice-exam.webp" alt="An exam's first page with two exercises marked on it, and the panel for the picked one: its number, its type, a photo of the solution">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/practice-solve-dark.webp">
+  <img src="images/practice-solve.webp" alt="Solving: the exercise as it is printed, and the buttons Not solved, With effort, Solved and Easily">
+</picture>
 
 **What comes first.** A type's importance is the share of your exams it
 comes up in: what was asked in four exams out of four will be asked again.

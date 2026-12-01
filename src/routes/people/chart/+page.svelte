@@ -8,16 +8,96 @@
 	import { onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { ChevronDown, ChevronRight, Network, User } from 'lucide-svelte';
-	import { getAllPeopleWithMetadata, memoryObjects, people, relations } from '$lib/db';
+	import { ArrowUp, ChevronDown, ChevronRight, Network, Plus, Search, User, X } from 'lucide-svelte';
+	import { addRelation, getAllPeopleWithMetadata, memoryObjects, people, refFor, relations, removeRelation, restoreRelations } from '$lib/db';
+	import { showNotice } from '$lib/stores/notice';
+	import { pushUndo } from '$lib/stores/undo';
 	import type { EntityType, Person } from '$lib/db/types';
 	import { vaultGraph } from '$lib/stores/graph';
+	import ProposedConnections from '$lib/components/ProposedConnections.svelte';
 	import { kindOf } from '$lib/graph/model';
 	import { t, msg } from '$lib/i18n';
-	import { edges, orgChart, togetherIn, type OrgNode } from '$lib/people-links';
+	import { edges, orgChart, togetherIn, wouldLoop, type OrgNode } from '$lib/people-links';
 
-	let view = $state<'org' | 'network'>($page.url.searchParams.get('view') === 'network' ? 'network' : 'org');
-	let focus = $derived(($page.url.searchParams.get('focus') ?? '').trim().toLowerCase());
+	// The tab is remembered for the visit, so coming back from a person's page lands where one left.
+	const VIEW_KEY = 'kurumi-chart-view';
+	const remembered = () => {
+		try {
+			return sessionStorage.getItem(VIEW_KEY);
+		} catch {
+			return null;
+		}
+	};
+	let view = $state<'org' | 'network'>(($page.url.searchParams.get('view') ?? remembered()) === 'network' ? 'network' : 'org');
+	function show(next: 'org' | 'network') {
+		view = next;
+		try {
+			sessionStorage.setItem(VIEW_KEY, next);
+		} catch {
+			// private window: the tab just isn't remembered
+		}
+	}
+	/** Someone looked for by name here; otherwise whoever the address names. */
+	let found = $state('');
+	let focus = $derived((found || ($page.url.searchParams.get('focus') ?? '')).trim().toLowerCase());
+
+	// ------------------------------------------------------------ changing the chart, here
+
+	let who = $state('');
+	let whom = $state('');
+	let whoField = $state<HTMLInputElement>();
+	let names = $derived($people.map((p) => p.name).sort((a, b) => a.localeCompare(b)));
+
+	/** Make one person report to another. Someone has one manager, so this also moves them. */
+	function setManager(report: string, manager: string): boolean {
+		const a = report.trim().replace(/^@/, '');
+		const b = manager.trim().replace(/^@/, '');
+		if (!a || !b || a.toLowerCase() === b.toLowerCase()) return false;
+		const from = refFor('person', a);
+		const to = refFor('person', b);
+		if (!from || !to) return false;
+		if (wouldLoop(from.id, to.id, $people, $relations)) {
+			showNotice($t('{a} already reports up to {b}: that would make a circle.', { a: b, b: a }));
+			return false;
+		}
+		const done = addRelation({ from, to, kind: 'reports-to' });
+		if (!done) return false;
+		pushUndo({ label: $t('{a} now reports to {b}', { a, b }), undo: () => restoreRelations([done.added.id], done.replaced) });
+		found = a;
+		return true;
+	}
+
+	/** Take someone out from under their manager. The people below them stay with them. */
+	function detach(person: Person) {
+		const line = $relations.find((r) => r.kind === 'reports-to' && r.status === 'confirmed' && r.from.type === 'person' && r.from.id === person.id);
+		const removed = line ? removeRelation(line.id) : null;
+		if (removed) pushUndo({ label: $t('{name} reports to nobody now', { name: person.name }), undo: () => restoreRelations([], [removed]) });
+	}
+
+	function addLine() {
+		if (setManager(who, whom)) who = '';
+	}
+
+	function addUnder(person: Person) {
+		whom = person.name;
+		who = '';
+		whoField?.focus();
+		whoField?.scrollIntoView({ block: 'center' });
+	}
+
+	// Dragging a card onto another: the first reports to the second.
+	let dragged = $state<string | null>(null);
+	let over = $state<string | null>(null);
+	function drop(target: string | null) {
+		const name = dragged;
+		dragged = null;
+		over = null;
+		if (!name) return;
+		if (target === null) {
+			const person = $people.find((p) => p.name === name);
+			if (person) detach(person);
+		} else setManager(name, target);
+	}
 
 	let all = $derived(edges($people, $relations));
 	let chart = $derived(orgChart($people, $relations));
@@ -56,7 +136,7 @@
 		};
 		chart.roots.some((r) => walk(r, []));
 		if (path.length) opened = new Set([...opened, ...path]);
-		void tick().then(() => document.querySelector('.card.focus')?.scrollIntoView({ block: 'center', inline: 'center' }));
+		void tick().then(() => document.querySelector('.card.focus')?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }));
 	});
 
 	// ------------------------------------------------------------ network
@@ -193,7 +273,8 @@
 					ctx.textAlign = 'center';
 					ctx.textBaseline = 'top';
 					ctx.fillStyle = text;
-					ctx.fillText(n.name, n.x ?? 0, (n.y ?? 0) + 7);
+					// Under the node, whatever its size (force-graph: radius = √val × nodeRelSize).
+					ctx.fillText(n.name, n.x ?? 0, (n.y ?? 0) + Math.sqrt(1 + Math.min(8, n.degree) * 0.6) * 4 + 2);
 				})
 				.linkColor((l: GLink) => colorOf(l.kind) + (l.kind === 'together' ? '66' : 'cc'))
 				.linkWidth((l: GLink) => (l.kind === 'together' ? Math.min(4, 0.5 + l.weight * 0.4) : l.kind === 'reports-to' ? 2 : 1.4))
@@ -229,26 +310,45 @@
 			<p class="crumb"><User class="h-3.5 w-3.5" /> <a href="/people">{$t('People')}</a> ›</p>
 			<h1 class="k-page-title">{$t('Org chart')}</h1>
 			<p class="mt-1 text-sm text-[var(--color-text-muted)]">
-				{$t('Who reports to whom, and how people are connected otherwise. Connections are added on a person’s page.')}
+				{$t('Who reports to whom, and how people are connected otherwise.')}
 			</p>
 		</div>
 		<div class="tabs" role="tablist">
-			<button role="tab" aria-selected={view === 'org'} class:on={view === 'org'} onclick={() => (view = 'org')} data-view="org">{$t('Org chart')}</button>
-			<button role="tab" aria-selected={view === 'network'} class:on={view === 'network'} onclick={() => (view = 'network')} data-view="network">{$t('Network')}</button>
+			<button role="tab" aria-selected={view === 'org'} class:on={view === 'org'} onclick={() => show('org')} data-view="org">{$t('Org chart')}</button>
+			<button role="tab" aria-selected={view === 'network'} class:on={view === 'network'} onclick={() => show('network')} data-view="network">{$t('Network')}</button>
 		</div>
 	</header>
 
+	<ProposedConnections />
+
 	{#if view === 'org'}
+		<div class="org-tools">
+			<form class="add-line" onsubmit={(e) => { e.preventDefault(); addLine(); }} data-testid="add-line">
+				<input class="k-input" bind:this={whoField} bind:value={who} list="chart-people" placeholder={$t('Who')} aria-label={$t('Who')} data-line-who />
+				<span class="text-sm text-[var(--color-text-muted)]">{$t('reports to')}</span>
+				<input class="k-input" bind:value={whom} list="chart-people" placeholder={$t('Whom')} aria-label={$t('Whom')} data-line-whom />
+				<button class="k-btn k-btn-primary k-btn-sm" type="submit" disabled={!who.trim() || !whom.trim()}>{$t('Add')}</button>
+			</form>
+			{#if total > 8}
+				<label class="find">
+					<Search class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
+					<input type="search" list="chart-people" bind:value={found} placeholder={$t('Find someone in the chart …')} aria-label={$t('Find someone in the chart')} data-find-person />
+				</label>
+			{/if}
+			<datalist id="chart-people">
+				{#each names as name (name)}<option value={name}></option>{/each}
+			</datalist>
+		</div>
 		{#if chart.roots.length === 0}
 			<section class="none">
 				<Network class="h-8 w-8 text-[var(--color-text-faint)]" />
 				<p class="text-[var(--color-text)]">{$t('No reporting lines yet.')}</p>
 				<p class="max-w-md text-sm text-[var(--color-text-muted)]">
-					{$t('Open a person, choose Add under Connections, and say who they report to. The chart builds up from there.')}
+					{$t('Say above who reports to whom, one line at a time. A name that is new gets its profile; the chart builds up from there.')}
 				</p>
-				<a href="/people" class="k-btn k-btn-primary k-btn-sm mt-1 no-underline">{$t('Open People')}</a>
 			</section>
 		{:else}
+			<p class="how">{$t('To change it: drag a person onto whoever they report to, use + on a card to add someone under it, or × to take someone out of a line.')}</p>
 			<div class="scroll">
 				{#each chart.roots as root (root.person.id)}
 					<div class="tree" data-testid="org-tree">
@@ -258,16 +358,26 @@
 					</div>
 				{/each}
 			</div>
-			{#if chart.unplaced.length > 0}
-				<details class="unplaced">
-					<summary>{$t.n(chart.unplaced.length, '{n} person in no reporting line', '{n} people in no reporting line')}</summary>
-					<p>
-						{#each chart.unplaced as person (person.id)}
-							<a href="/people/{encodeURIComponent(person.name)}">{person.name}</a>
-						{/each}
-					</p>
-				</details>
+			{#if dragged}
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<div class="top-zone" class:over={over === ''} ondragover={(e) => { e.preventDefault(); over = ''; }} ondragleave={() => (over = null)} ondrop={(e) => { e.preventDefault(); drop(null); }}>
+					{$t('Drop here: reports to nobody')}
+				</div>
 			{/if}
+		{/if}
+		{#if chart.unplaced.length > 0}
+			<details class="unplaced" open={chart.roots.length > 0 && chart.unplaced.length <= 30}>
+				<summary>{$t.n(chart.unplaced.length, '{n} person in no reporting line', '{n} people in no reporting line')}</summary>
+				<p>
+					{#each chart.unplaced as person (person.id)}
+						<!-- svelte-ignore a11y_no_static_element_interactions -->
+						<span class="loose" draggable="true" ondragstart={(e) => { dragged = person.name; e.dataTransfer?.setData('text/plain', person.name); }} ondragend={() => (dragged = null)} data-unplaced={person.name}>
+							<a href="/people/{encodeURIComponent(person.name)}" draggable="false">{person.name}</a>
+							<button class="place" onclick={() => { who = person.name; whoField?.focus(); }} title={$t('Say who {name} reports to', { name: person.name })} aria-label={$t('Say who {name} reports to', { name: person.name })}><ArrowUp class="h-3 w-3" /></button>
+						</span>
+					{/each}
+				</p>
+			</details>
 		{/if}
 	{:else}
 		<div class="network-tools">
@@ -309,8 +419,26 @@
 	{@const open = isOpen(node, depth)}
 	{@const side = dotted.get(node.person.id) ?? []}
 	<li>
-		<div class="card" class:focus={node.person.name.toLowerCase() === focus} data-person={node.person.name}>
-			<a href="/people/{encodeURIComponent(node.person.name)}" class="name">{node.person.name}</a>
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div
+			class="card"
+			class:focus={node.person.name.toLowerCase() === focus}
+			class:over={over === node.person.name}
+			data-person={node.person.name}
+			draggable="true"
+			ondragstart={(e) => { dragged = node.person.name; e.dataTransfer?.setData('text/plain', node.person.name); e.stopPropagation(); }}
+			ondragend={() => { dragged = null; over = null; }}
+			ondragover={(e) => { if (dragged && dragged !== node.person.name) { e.preventDefault(); over = node.person.name; } }}
+			ondragleave={() => over === node.person.name && (over = null)}
+			ondrop={(e) => { e.preventDefault(); drop(node.person.name); }}
+		>
+			<span class="card-tools">
+				<button onclick={() => addUnder(node.person)} title={$t('Add someone who reports to {name}', { name: node.person.name })} aria-label={$t('Add someone who reports to {name}', { name: node.person.name })} data-add-under><Plus class="h-3 w-3" /></button>
+				{#if depth > 0}
+					<button onclick={() => detach(node.person)} title={$t('Take {name} out of this line', { name: node.person.name })} aria-label={$t('Take {name} out of this line', { name: node.person.name })} data-detach><X class="h-3 w-3" /></button>
+				{/if}
+			</span>
+			<a href="/people/{encodeURIComponent(node.person.name)}" class="name" draggable="false">{node.person.name}</a>
 			{#if node.person.title}<span class="role">{node.person.title}</span>{/if}
 			{#if side.length}
 				<span class="side" title={$t(kindOf('dotted-line').out)}>⋯ {side.map((p) => p.name).join(', ')}</span>
@@ -466,6 +594,123 @@
 		border-radius: var(--radius-md);
 		background: var(--color-bg);
 		text-align: center;
+	}
+
+	.card {
+		position: relative;
+		cursor: grab;
+	}
+
+	.card.over {
+		border-color: var(--color-accent);
+		background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
+	}
+
+	.card-tools {
+		position: absolute;
+		top: -0.5rem;
+		right: -0.375rem;
+		display: flex;
+		gap: 0.125rem;
+		opacity: 0;
+		transition: opacity 120ms var(--ease-out);
+	}
+
+	.card:hover .card-tools,
+	.card:focus-within .card-tools {
+		opacity: 1;
+	}
+
+	@media (hover: none) {
+		.card-tools {
+			opacity: 1;
+		}
+	}
+
+	.card-tools button,
+	.place {
+		display: grid;
+		place-items: center;
+		width: 1.125rem;
+		height: 1.125rem;
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		background: var(--color-bg);
+		color: var(--color-text-muted);
+	}
+
+	.card-tools button:hover,
+	.place:hover {
+		border-color: var(--color-accent);
+		color: var(--color-accent);
+	}
+
+	.org-tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 1rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.add-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.375rem;
+	}
+
+	.add-line .k-input {
+		width: 11rem;
+		height: 2rem;
+	}
+
+	.find {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		height: 2rem;
+		margin-left: auto;
+		padding: 0 0.625rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+	}
+
+	.find input {
+		width: 13rem;
+		border: 0;
+		outline: 0;
+		background: transparent;
+		font-size: 0.875rem;
+		color: var(--color-text);
+	}
+
+	.how {
+		margin-bottom: 0.75rem;
+		font-size: 0.8125rem;
+		color: var(--color-text-muted);
+	}
+
+	.top-zone {
+		margin-bottom: 0.75rem;
+		padding: 0.625rem;
+		border: 1px dashed var(--color-border);
+		border-radius: var(--radius-md);
+		text-align: center;
+		font-size: 0.8125rem;
+		color: var(--color-text-muted);
+	}
+
+	.top-zone.over {
+		border-color: var(--color-accent);
+		color: var(--color-accent);
+	}
+
+	.loose {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		cursor: grab;
 	}
 
 	.card.focus {

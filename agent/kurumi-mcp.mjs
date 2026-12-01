@@ -127,7 +127,9 @@ function load(asked) {
 		const rel = relative(vault.dir, path).split(sep).join('/');
 		const id = String(front.id ?? meta.noteIds?.[rel] ?? rel);
 		const stamp = (value) => (value ? Date.parse(String(value)) || 0 : 0);
-		input.notes.push({ id, title: String(front.name ?? rel.replace(/\.md$/, '').split('/').pop()), bodyMarkdown: body, tags: Array.isArray(front.tags) ? front.tags.map(String) : [], updatedAt: stamp(front.modified) || statSync(path).mtimeMs, createdAt: stamp(front.created), path: rel });
+		// What the note is filed under in the app (its chips), which the Markdown doesn't say.
+		const about = meta.notes?.[id]?.about ?? {};
+		input.notes.push({ id, projects: about.projects, topics: about.topics, organizations: about.organizations, participants: about.participants, seriesId: about.seriesId, type: about.type, title: String(front.name ?? rel.replace(/\.md$/, '').split('/').pop()), bodyMarkdown: body, tags: Array.isArray(front.tags) ? front.tags.map(String) : [], updatedAt: stamp(front.modified) || statSync(path).mtimeMs, createdAt: stamp(front.created), path: rel });
 	}
 	input.people = list(meta.people).filter((p) => p.id && p.name);
 	input.entities = list(work.entities).filter((e) => e.id && e.name && (e.type === 'organization' || e.type === 'topic'));

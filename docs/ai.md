@@ -236,10 +236,10 @@ Writing is narrow on purpose: a new note, and proposals. `--read-only` leaves
 both out. It reads the folder at each call, so it is as current as the last
 sync, and it never reads a note in the Trash.
 
-What the folder doesn't carry, the server can't see: which project or topic a
-note was filed under by its chips, recordings and their transcripts, PDF
-highlights. Links, @mentions, people, projects, decisions, questions, to-dos,
-meetings, organisations, topics and connections are all there.
+What the folder doesn't carry, the server can't see: recordings and their
+transcripts, and PDF highlights. Notes with their links, @mentions and the
+projects, topics and organisations they are filed under, people, projects,
+decisions, questions, to-dos, meetings and connections are all there.
 
 ## Living notes
 

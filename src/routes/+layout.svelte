@@ -5,6 +5,7 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 	import { pwaInfo } from 'virtual:pwa-info';
 	import { onMount, tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import { canGoBack, canGoForward, goBack, goForward, tracked } from '$lib/stores/history';
 	import { flip } from 'svelte/animate';
 	import { fitTabs } from '$lib/tab-strip';
 	import { menu } from '$lib/actions/overlay';
@@ -27,6 +28,7 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 		recoveredRecords,
 		todayIso,
 		currentVaultCaps,
+		relations,
 		canCreateNotes
 	} from '$lib/db';
 	import { isTauri } from '$lib/desktop';
@@ -39,7 +41,7 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 	import { importRecording } from '$lib/incoming';
 	import { bootPwa } from '$lib/pwa-boot';
 	import { restoreStashedEdits } from '$lib/unsaved';
-	import { initHashRouter, updateHashFromPath, currentRoutePath } from '$lib/hash-router';
+	import { initHashRouter, updateHashFromPath, currentRoutePath, routerAligning } from '$lib/hash-router';
 	import { generateDailyDigest } from '$lib/digest';
 	import { maybeAutoWeeklyReview } from '$lib/weekly-review';
 	import { maybeUpdateLivingNotes } from '$lib/living-notes';
@@ -125,6 +127,8 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 		SquarePen,
 		PanelLeftClose,
 		PanelLeftOpen,
+		ArrowLeft,
+		ArrowRight,
 		Menu,
 		FlaskConical,
 		FolderKanban,
@@ -439,7 +443,8 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 		};
 	});
 
-	let pendingProposalCount = $derived($reminderProposals.filter((p) => p.status === 'pending').length);
+	// Reminders to approve, and connections suggested by an agent or from a note.
+	let pendingProposalCount = $derived($reminderProposals.filter((p) => p.status === 'pending').length + $relations.filter((r) => r.status === 'proposed').length);
 
 	const primaryNav: NavItem[] = [
 		{ href: '/', label: msg('Home'), icon: House, hint: msg('Home: capture, to-dos and Ask Kurumi') },
@@ -448,7 +453,7 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 		{ href: '/calendar', label: msg('Calendar'), icon: Calendar, hint: msg('Calendar ({key})'), key: `${modKey}⇧C` },
 		{ href: '/actions', label: msg('To-dos'), icon: CheckSquare, hint: msg('To-dos ({key})'), key: `${modKey}⇧A`, count: () => openActionCount },
 		{ href: '/study', label: msg('Study'), icon: GraduationCap, hint: msg('Study: the toggles in your notes as cards'), count: () => studyDueCount },
-		{ href: '/proposals', label: msg('Suggested reminders'), icon: Bell, hint: msg('Reminders suggested from your notes, to approve or skip'), count: () => pendingProposalCount, warn: true },
+		{ href: '/proposals', label: msg('Suggested reminders'), icon: Bell, hint: msg('Reminders and connections suggested from your notes, to approve or skip'), count: () => pendingProposalCount, warn: true },
 		{ href: '/drafts', label: msg('Drafts'), icon: Pencil, hint: msg('Email and calendar drafts from your notes') }
 	];
 
@@ -660,6 +665,12 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 			case 'undo':
 				undoLast();
 				return true;
+			case 'back':
+				if ($canGoBack) goBack();
+				return true;
+			case 'forward':
+				if ($canGoForward) goForward();
+				return true;
 			case 'agentPane':
 				showAgentPane = !showAgentPane;
 				return true;
@@ -721,11 +732,13 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 	}
 
 	afterNavigate(({ from, to }) => {
+		if (to?.url) tracked(to.url.pathname + to.url.search, routerAligning());
 		armMotionWhenSettled();
 		// A page or note arriving: its inside fades in (not the chrome).
 		if (from?.url && to?.url && from.url.pathname !== to.url.pathname) pageEnter(pageEl);
 		if (to?.url?.pathname) {
-			updateHashFromPath(to.url.pathname);
+			// With what follows the ?: a page come back to is on the tab it was left on.
+			updateHashFromPath(to.url.pathname + to.url.search);
 			// Track recently-opened memories for the tab bar.
 			const memoryMatch = to.url.pathname.match(/^\/memory\/([a-zA-Z0-9]+)/);
 			if (memoryMatch) {
@@ -1514,6 +1527,11 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 							<PanelLeftOpen class="h-4 w-4" />
 						</button>
 					{/if}
+					<!-- Back and forward through the pages one has been to: an installed app has no browser buttons. -->
+					<div class="my-auto mr-1 flex shrink-0 items-center" data-testid="history-nav">
+						<button onclick={goBack} class="k-icon-btn" disabled={!$canGoBack} title={$t('Back ({key})', { key: modKey + '[' })} aria-label={$t('Back')} data-history="back"><ArrowLeft class="h-4 w-4" /></button>
+						<button onclick={goForward} class="k-icon-btn" disabled={!$canGoForward} title={$t('Forward ({key})', { key: modKey + ']' })} aria-label={$t('Forward')} data-history="forward"><ArrowRight class="h-4 w-4" /></button>
+					</div>
 					<!-- The tabs get the width the controls leave. They shrink evenly to a minimum; what
 					     still doesn't fit is stacked behind one control ($lib/tab-strip.ts). -->
 					<nav class="tab-area" aria-label={$t('Open notes')} bind:this={tabArea}>
@@ -1663,6 +1681,11 @@ import { watchNoteSelection } from '$lib/stores/note-selection';
 					>
 						<Menu class="h-5 w-5" />
 					</button>
+					{#if $canGoBack}
+						<button onclick={goBack} class="shrink-0 rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-hover)]" aria-label={$t('Back')} data-history="back">
+							<ArrowLeft class="h-5 w-5" />
+						</button>
+					{/if}
 					{#if breadcrumb && breadcrumb.length > 0}
 						<div class="flex min-w-0 items-center gap-1 text-sm text-[var(--color-text-muted)]">
 							{#each breadcrumb as segment, i}

@@ -86,6 +86,7 @@ import {
 	type MeetingCadence,
 	type AgendaItem
 } from './types';
+import type { ExtractedRelation } from '$lib/graph/extract';
 import type { Entity, EntityRef, EntityType, Exam, Exercise, Relation, RelationSource, StudyCardRecord, StudyDayRecord, StudySettings } from './types';
 
 const STORAGE_KEY = 'kurumi-doc';
@@ -1969,6 +1970,8 @@ export async function transcribeMemoryAudio(
 	const draftsPromise = runFirstSuccessful((p) =>
 		p.proposeDrafts({ text: transcriptText, anchorDate })
 	);
+	// How the people and organisations named relate, as proposals to confirm.
+	void proposeRelationsFor(memoryId, transcriptText);
 
 	if (memoryType === 'meeting') {
 		// Meetings get a structured summary with action items, decisions, etc.
@@ -2137,7 +2140,33 @@ export async function extractRemindersFromMemory(
 		draftsAdded = after - before;
 	}
 
+	void proposeRelationsFor(memoryId, text);
+
 	return { reminders: remindersAdded, drafts: draftsAdded };
+}
+
+/**
+ * Ask a model how the things a text names relate, and keep what it says as
+ * proposals on the pages concerned (never as facts: `status: 'proposed'`,
+ * `source: 'extracted'`, the note as the source). Nothing happens without a
+ * provider that can, or for a note in another vault than the one open.
+ * Returns how many were proposed.
+ */
+export async function proposeRelationsFor(memoryId: string, text: string): Promise<number> {
+	if (!text.trim() || isLinkedNoteId(memoryId)) return 0;
+	const found = await runFirstSuccessful<ExtractedRelation[]>((p) => (p.proposeRelations ? p.proposeRelations({ text }) : Promise.resolve({ ok: false })));
+	if (!found || memoriesView()[memoryId]?.vaultId !== getCurrentVaultId()) return 0;
+	let added = 0;
+	batchUpdates(() => {
+		for (const item of found) {
+			// A project has to exist; people, organisations and topics get their record with the proposal.
+			const from = refFor(item.fromType, item.from);
+			const to = refFor(item.toType, item.to);
+			if (!from || !to) continue;
+			if (addRelation({ from, to, kind: item.kind, label: item.label, source: 'extracted', sourceMemoryId: memoryId, status: 'proposed' })) added++;
+		}
+	});
+	return added;
 }
 
 /**

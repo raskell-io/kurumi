@@ -117,6 +117,14 @@ back.
 - **Topics and projects** found in recordings can be deduplicated the
   same way in `/topics`.
 
+Long lists have a search field: *References* shows one on every tab with
+more than a handful of entries. For people there are filters too: by company,
+by whether they have a profile or are only mentioned in notes, by whether
+they are in the org chart, sorted by name or by how many notes mention them.
+The field searches names, roles, companies and e-mail addresses, whatever
+the accents. What you set stays while the app is open, so opening a person
+and coming back finds the list as you left it.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/people-dark.webp">
   <img src="images/people.webp" alt="The People list with two people, their role and company">
@@ -144,6 +152,11 @@ who works where, which company is whose customer, what depends on what.
 People, organisations, topics and projects each have a page with a
 **Connections** section. Choose *Add*, say how the two relate, and name the
 other one:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/connections-dark.webp">
+  <img src="images/connections.webp" alt="A person's page with their connections: the reporting line, who they report to and work with, the meeting they attend and where they work">
+</picture>
 
 | Kind | Read from the other end | Between |
 |------|-------------------------|---------|
@@ -173,11 +186,21 @@ attends a recurring meeting. Change it there. Point at any chip to see where
 it came from: added by you and when, read from a record, or added by an AI
 agent.
 
-**Proposals.** A connection an AI agent suggests (the built-in assistant, or
-an agent working through the [MCP server](ai.md#agents-outside-kurumi-the-mcp-server))
-appears above the others with *Confirm* and *Dismiss*. Until you confirm it,
-it counts for nothing: it is not in the org chart and not stated as a fact
-anywhere.
+**Proposals.** A connection that wasn't said by you appears above the others
+with *Confirm* and *Dismiss*. Until you confirm it, it counts for nothing: it
+is not in the org chart and not stated as a fact anywhere. Proposals come
+from three places:
+
+- **Kurumi itself**, when a recording or meeting is processed, or when you
+  press the bell on a note, if a [remote model](ai.md#remote-providers-settings--ai-assistant)
+  is set up: it lists what the text states outright ("Dana is the CTO of
+  Acme", "Sam reports to Dana"), not what it could guess from two names
+  appearing together. Without a model nothing is proposed.
+- **The assistant**, when you ask it to.
+- **An agent** working through the [MCP server](ai.md#agents-outside-kurumi-the-mcp-server).
+
+All of them are also listed in one place, under *Suggested reminders* in
+the sidebar and on the org chart's page, with *Confirm all*.
 
 ### Organisations and topics
 
@@ -187,19 +210,47 @@ from *References → Organizations* or *Topics* (the arrow on each row), or
 from any connection that names it. Renaming or merging one in References
 carries its page and connections along.
 
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/organization-dark.webp">
+  <img src="images/organization.webp" alt="An organisation's page: its description and website, how it relates to another organisation and a project, and the notes about it">
+</picture>
+
 ### People and the org chart
 
 On a person's page, *Connections* also shows the **reporting line** above
 them, up to the top. A line that would close a circle (the manager reporting
 to their own report) is refused.
 
-**Org chart** (`/people/chart`: the button on *People*, *Show in the
-chart* on a person, or `Cmd/Ctrl+K` → *Org chart*) draws the reporting
-lines as a tree, one tree per organisation, the largest first. Each
-card opens the person; the number on a card folds the branch below it,
-and charts of more than forty people start folded below the second level.
-Dotted lines are named on the card. People in no reporting line are
-listed underneath.
+**Org chart** (`/people/chart`: the button on *People* and on *References →
+People*, *Show in the chart* on a person, or `Cmd/Ctrl+K` → *Org chart*)
+draws the reporting lines as a tree, one tree per organisation, the largest
+first. Each card opens the person; the number on a card folds the branch
+below it, and charts of more than forty people start folded below the second
+level. Dotted lines are named on the card.
+
+The chart is put together and changed on that page:
+
+- **A line at a time:** above the chart, type who reports to whom and press
+  *Add*. Both fields suggest the people you have; a new name gets its profile.
+  Someone has one manager, so adding a line for a person who already has one
+  moves them, with everyone below them.
+- **Drag** a card onto another card: the first now reports to the second.
+  People in no reporting line are listed underneath and can be dragged in
+  from there. While dragging, a field appears to drop someone on who reports
+  to nobody.
+- **+** on a card puts that person in the "reports to" field, ready for the
+  name of someone below them. **×** takes a person out from under their
+  manager; the people below them stay with them.
+- **Find someone in the chart** opens their branch and scrolls to them.
+
+A change that would make a circle is refused, and every change can be undone
+(`Cmd/Ctrl+Z`).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/org-chart-dark.webp">
+  <img src="images/org-chart.webp" alt="The org chart: one person at the top and the two who report to her below">
+</picture>
 
 **Network**, the second tab, shows the connections as a graph of nodes
 and links, one colour per kind, with arrows where a connection has a
@@ -213,6 +264,11 @@ direction. Two switches widen it:
 
 Click a node to open its page.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/network-dark.webp">
+  <img src="images/network.webp" alt="The network: people, two organisations and a project as nodes, joined by coloured links for reports to, works at, customer of and more">
+</picture>
+
 ### Context pack
 
 *Context pack*, in every Connections section, gathers what the vault says
@@ -222,6 +278,11 @@ it with the passages that name it. Each line that comes from a note carries
 its number, and the sources are listed at the end. Read it before a meeting,
 or *Copy* it into a chat with an AI as the background for a question. It
 contains only what is written down, and marks what is merely proposed.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/context-pack-dark.webp">
+  <img src="images/context-pack.webp" alt="A context pack: a text with a person's connections, open to-dos, decisions and the notes that mention them, with a Copy button">
+</picture>
 
 Connections and the records of organisations and topics sync, export and
 back up with the rest of the vault.

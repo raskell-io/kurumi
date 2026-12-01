@@ -85,3 +85,71 @@ export function unwrittenLinks(notes: RefNote[], targetsOf: (body: string) => st
 	}
 	return [...byTarget.values()].sort((a, b) => b.notes.length - a.notes.length || a.target.localeCompare(b.target));
 }
+
+// ------------------------------------------------------------ finding one in a long list
+
+/** Lower-cased, accents removed: "Müller" is found by "muller". */
+const fold = (text: string) => text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Whether every word typed is somewhere in what is known of the thing (its name, and whatever else is given). */
+export function matchesText(query: string, ...fields: (string | null | undefined)[]): boolean {
+	const words = fold(query).split(/\s+/).filter(Boolean);
+	if (words.length === 0) return true;
+	const hay = fold(fields.filter(Boolean).join(' \n '));
+	return words.every((word) => hay.includes(word));
+}
+
+export interface ListedPerson {
+	name: string;
+	/** Notes that mention them. */
+	count: number;
+	/** Their profile, if they have one. */
+	person: { company?: string; title?: string; email?: string } | null;
+}
+
+export interface PeopleFilter {
+	text: string;
+	/** A company's name; '' for everyone, `NO_COMPANY` for those without one. */
+	company: string;
+	/** `saved`: with a profile. `mentioned`: only named in notes. */
+	kind: 'all' | 'saved' | 'mentioned';
+	/** Their place in the reporting lines; ignored when no `placed` set is given. */
+	chart: 'all' | 'placed' | 'unplaced';
+	sort: 'notes' | 'name';
+}
+
+export const NO_COMPANY = '\u0000none';
+export const NO_FILTER: PeopleFilter = { text: '', company: '', kind: 'all', chart: 'all', sort: 'notes' };
+
+/** The companies people are with, the ones with the most people first. */
+export function companiesOf(people: ListedPerson[]): { name: string; people: number }[] {
+	const counts = new Map<string, { name: string; people: number }>();
+	for (const p of people) {
+		const company = p.person?.company?.trim();
+		if (!company) continue;
+		const found = counts.get(fold(company)) ?? { name: company, people: 0 };
+		found.people++;
+		counts.set(fold(company), found);
+	}
+	return [...counts.values()].sort((a, b) => b.people - a.people || a.name.localeCompare(b.name));
+}
+
+/** The people that fit: the text in their name, role, company or email, and the facets chosen. `placed`: names (lower case) of people in a reporting line. */
+export function filterPeople<T extends ListedPerson>(people: T[], filter: PeopleFilter, placed?: Set<string>): T[] {
+	const company = filter.company && filter.company !== NO_COMPANY ? fold(filter.company) : '';
+	const out = people.filter((p) => {
+		if (!matchesText(filter.text, p.name, p.person?.title, p.person?.company, p.person?.email)) return false;
+		if (filter.kind === 'saved' && !p.person) return false;
+		if (filter.kind === 'mentioned' && p.person) return false;
+		const theirs = p.person?.company?.trim() ?? '';
+		if (filter.company === NO_COMPANY ? !!theirs : company && fold(theirs) !== company) return false;
+		if (placed && filter.chart !== 'all' && placed.has(p.name.toLowerCase()) !== (filter.chart === 'placed')) return false;
+		return true;
+	});
+	return filter.sort === 'name' ? [...out].sort((a, b) => a.name.localeCompare(b.name)) : [...out].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+export const isFiltered = (filter: PeopleFilter) => !!filter.text.trim() || !!filter.company || filter.kind !== 'all' || filter.chart !== 'all';
+
+/** The filters last set, while the app is open: a list one comes back to is as one left it. */
+export const lastFilters: { people: PeopleFilter; tab?: string } = { people: { ...NO_FILTER } };

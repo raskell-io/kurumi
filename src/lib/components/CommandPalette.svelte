@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { markdownExcerpt, notePreview } from '$lib/utils/excerpt';
 	import { wikilinkLabel } from '$lib/wikilinks';
-	import { createExampleVault, EXAMPLE_VAULT_NAME } from '$lib/example-vault';
+	import { createExampleVault, createHomeExampleVault, EXAMPLE_VAULT_NAME, HOME_EXAMPLE_VAULT_NAME } from '$lib/example-vault';
 	import { generateWeeklyReview } from '$lib/weekly-review';
 	import { livingQueryFor } from '$lib/living-notes';
 	import { pluginCommands, runPluginCommand } from '$lib/plugins/host';
@@ -283,6 +283,19 @@
 				const existing = $vaults.find((v) => v.name === EXAMPLE_VAULT_NAME);
 				if (existing) setCurrentVault(existing.id);
 				else goto(`/memory/${createExampleVault()}`);
+			}
+		},
+		{
+			id: 'example-vault-home',
+			type: 'action',
+			title: msg('Explore home example vault'),
+			description: msg('A trip, the household and a book: Kurumi outside work (separate vault)'),
+			icon: 'folder',
+			action: () => {
+				onClose();
+				const existing = $vaults.find((v) => v.name === HOME_EXAMPLE_VAULT_NAME);
+				if (existing) setCurrentVault(existing.id);
+				else goto(`/memory/${createHomeExampleVault()}`);
 			}
 		},
 		{

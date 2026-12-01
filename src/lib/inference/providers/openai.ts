@@ -10,6 +10,7 @@
  * src/lib/ai/ helpers so the existing settings UI continues to work.
  */
 
+import { RELATIONS_PROMPT, readRelations, type ExtractedRelation } from '$lib/graph/extract';
 import type {
 	InferenceProvider,
 	InferenceResult,
@@ -491,6 +492,35 @@ Rules:
 		_options?: TaskOptions
 	): Promise<InferenceResult<ExtractedActionItem[]>> {
 		return notImplemented('extractActionItems', 'remote');
+	}
+
+	async proposeRelations(input: { text: string }, options?: TaskOptions): Promise<InferenceResult<ExtractedRelation[]>> {
+		const apiKey = getApiKey();
+		const startedAt = Date.now();
+		const model = CHAT_MODEL;
+		const base = { target: 'remote' as const, providerId: 'openai', model };
+		if (!apiKey) return { ok: false, error: tr('OpenAI API key not configured'), ...base, latencyMs: 0 };
+		try {
+			const response = await fetch('https://api.openai.com/v1/chat/completions', {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+				signal: options?.signal,
+				body: JSON.stringify({
+					model,
+					temperature: 0,
+					response_format: { type: 'json_object' },
+					messages: [
+						{ role: 'system', content: RELATIONS_PROMPT },
+						{ role: 'user', content: input.text }
+					]
+				})
+			});
+			if (!response.ok) return { ok: false, error: `OpenAI proposeRelations failed (${response.status})`, ...base, latencyMs: Date.now() - startedAt };
+			const data = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+			return { ok: true, value: readRelations(data.choices?.[0]?.message?.content ?? ''), ...base, latencyMs: Date.now() - startedAt };
+		} catch (err) {
+			return { ok: false, error: err instanceof Error ? err.message : 'proposeRelations network error', ...base, latencyMs: Date.now() - startedAt };
+		}
 	}
 
 	async proposeReminders(

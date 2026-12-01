@@ -54,6 +54,7 @@ beforeAll(async () => {
 			vault: { id: 'v1', name: 'Work' },
 			folders: {},
 			noteIds: {},
+			notes: { n2: { about: { projects: ['Launch'], topics: ['Pricing'] } } },
 			people: {
 				p1: { id: 'p1', name: 'Dana Reyes', title: 'CTO', company: 'Example Co', vaultId: 'v1', created: 1, modified: 1 },
 				p2: { id: 'p2', name: 'Ada Park', vaultId: 'v1', created: 1, modified: 1 },
@@ -123,6 +124,9 @@ describe('MCP server for a synced folder', () => {
 		expect(dana).toContain('- Reports to: Ada Park');
 		expect(dana).toContain('- Works at: Example Co (organisation)');
 		expect(dana).toContain('### Kickoff [n1]');
+		// What a note is filed under in the app comes along in the folder's metadata
+		expect(pack).toContain('### Roadmap [n2]');
+		expect((await call('about', { type: 'topic', name: 'pricing' })).text).toContain('### Roadmap [n1]');
 		expect((await call('about', { type: 'person', name: 'Nobody' })).text).toContain('Nothing in this vault is known as person "Nobody"');
 	});
 

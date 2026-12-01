@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 import { t, msg } from '$lib/i18n';
 	import { vaults, setCurrentVault } from '$lib/db';
-	import { createExampleVault, EXAMPLE_VAULT_NAME } from '$lib/example-vault';
+	import { createExampleVault, createHomeExampleVault, EXAMPLE_VAULT_NAME, HOME_EXAMPLE_VAULT_NAME } from '$lib/example-vault';
 	import { bindingsFor, formatCombo, shortcutOverrides, type ShortcutId } from '$lib/shortcuts';
 	import { isTauri } from '$lib/desktop';
 	import { detectDesktopOS } from '$lib/desktop/release';
@@ -67,6 +67,16 @@ import { t, msg } from '$lib/i18n';
 		}
 	}
 
+	function exploreHomeExample() {
+		const existing = $vaults.find((v) => v.name === HOME_EXAMPLE_VAULT_NAME);
+		if (existing) {
+			setCurrentVault(existing.id);
+			goto('/');
+		} else {
+			goto(`/memory/${createHomeExampleVault()}`);
+		}
+	}
+
 	let shotFailed = $state(false);
 </script>
 
@@ -90,6 +100,7 @@ import { t, msg } from '$lib/i18n';
 				</a>
 			{/if}
 			<button type="button" class="k-btn" onclick={exploreExample}>{$t('Explore an example')}</button>
+			<button type="button" class="k-btn k-btn-ghost" onclick={exploreHomeExample} data-home-example>{$t('…or one for home')}</button>
 		</div>
 		<ul class="hero-facts" aria-label={$t('At a glance')}>
 			<li>{$t('Free and open source')}</li>

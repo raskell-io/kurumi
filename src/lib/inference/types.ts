@@ -7,6 +7,7 @@
 // only on InferenceProvider, never on a concrete adapter.
 // ---------------------------------------------------------------------------
 
+import type { ExtractedRelation } from '$lib/graph/extract';
 import type {
 	ActionItem,
 	ControlledLabel,
@@ -277,6 +278,13 @@ export interface InferenceProvider {
 		input: ProposeDraftsInput,
 		options?: TaskOptions
 	): Promise<InferenceResult<ExtractedDraft[]>>;
+
+	/**
+	 * How the people, organizations, projects and topics a text names relate
+	 * ($lib/graph/extract). Optional: a provider without it is skipped. What
+	 * it returns is stored as proposals, never as facts.
+	 */
+	proposeRelations?(input: { text: string }, options?: TaskOptions): Promise<InferenceResult<ExtractedRelation[]>>;
 
 	classifyMemory(
 		input: { text: string },

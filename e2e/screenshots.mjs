@@ -307,6 +307,35 @@ async function manualSet(page) {
 	});
 	await page.click('button[aria-label="Close agent pane"]').catch(() => {});
 
+	// Connections: a person's, the org chart, the network, an organisation, the context pack
+	await take('connections', async () => {
+		await go(page, '/people/Sam%20Okafor');
+		await page.waitForSelector('[data-testid="reporting-line"]', { timeout: 10_000 });
+		await page.$eval('[data-testid="connections"]', (el) => el.scrollIntoView({ block: 'center' }));
+	});
+	await take('org-chart', async () => {
+		await go(page, '/people/chart');
+		await page.waitForSelector('[data-testid="org-tree"] [data-person="Sam Okafor"]', { timeout: 10_000 });
+	});
+	await take('network', async () => {
+		await page.click('[data-view="network"]');
+		await page.waitForSelector('[data-testid="people-network"] canvas', { timeout: 10_000 });
+		await page.click('[data-everything]');
+		// The layout settles and zooms to fit.
+		await sleep(4500);
+	});
+	await take('organization', async () => {
+		await go(page, '/organizations/Contoso');
+		await page.waitForSelector('[data-testid="entity-page"] [data-connection="Northwind"]', { timeout: 10_000 });
+	});
+	await take('context-pack', async () => {
+		await go(page, '/people/Ana%20Ruiz');
+		await page.waitForSelector('[data-open-pack]', { timeout: 10_000 });
+		await page.$eval('[data-open-pack]', (b) => b.click());
+		await page.waitForSelector('[data-testid="context-pack"]', { timeout: 10_000 });
+	});
+	await page.keyboard.press('Escape');
+
 	// Settings
 	for (const section of ['appearance', 'local-ai', 'ai', 'shortcuts', 'data', 'plugins', 'labs', 'about']) {
 		await screen(`settings-${section}`, `/settings/${section}`, null, 900);
@@ -326,7 +355,78 @@ async function manualSet(page) {
 	});
 	await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 });
 	await page.reload({ waitUntil: 'load' });
+
+	// Practice exams, last: they add a folder to the sidebar of everything after them.
+	await take('practice-exams', async () => {
+		await go(page, '/study/exercises');
+		await page.waitForSelector('[data-exam-files]', { timeout: 10_000 });
+		await page.evaluate(examPdfs);
+		await page.waitForFunction(() => document.querySelectorAll('[data-exam]').length === 3, { timeout: 30_000 });
+		await page.waitForSelector('[data-type="Integrals"]');
+		// The notice about what was found has said its piece.
+		await page.evaluate(() => document.querySelector('.notice-toast button')?.click());
+		await sleep(600);
+	});
+	await take('practice-exam', async () => {
+		await page.click('[data-exam="Analysis 2025.pdf"] a');
+		await page.waitForSelector('.sheet[data-page="1"] canvas', { timeout: 20_000 });
+		await page.waitForSelector('[data-mark="2"]');
+		const mark = await page.$eval('.sheet[data-page="1"] [data-mark="2"]', (m) => {
+			const r = m.getBoundingClientRect();
+			return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+		});
+		await page.mouse.click(mark.x, mark.y);
+		await page.waitForSelector('[data-testid="exercise-panel"]');
+	});
+	await take('practice-solve', async () => {
+		await go(page, '/study/exercises');
+		await page.waitForSelector('[data-testid="exercises-start"]:not([disabled])', { timeout: 10_000 });
+		await page.click('[data-testid="exercises-start"]');
+		await page.waitForSelector('[data-exercise-picture][data-drawn="true"]', { timeout: 30_000 });
+		await page.click('[data-exercise-done]');
+		await page.waitForSelector('[data-grade="good"]');
+	});
+	await page.keyboard.press('Escape');
 	if (failed.length) console.log(`  not taken: ${failed.join(', ')}`);
+}
+
+/**
+ * Three small mock exams as real PDFs (text, so the exercises are found by
+ * their numbering), handed to the page's file input. Runs in the page.
+ */
+function examPdfs() {
+	const pdf = (pages) => {
+		const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + 2 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'];
+		for (const [i, lines] of pages.entries()) {
+			const text = lines.map(([words, y, bold, size]) => `BT /${bold ? 'F2' : 'F1'} ${size ?? 12} Tf 72 ${y} Td (${words.replace(/[()\\]/g, '\\$&')}) Tj ET`).join('\n');
+			objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * i} 0 R >>`);
+			objects.push(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+		}
+		let out = '%PDF-1.4\n';
+		const offsets = objects.map((body, i) => {
+			const at = out.length;
+			out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+			return at;
+		});
+		const xref = out.length;
+		out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+		return out;
+	};
+	const exercise = (y, number, type, points, ...lines) => [[`Exercise ${number}: ${type} (${points} points)`, y, true, 13], ...lines.map((line, i) => [line, y - 24 - i * 18])];
+	const head = (year) => [[`Analysis I, mock exam ${year}`, 780, true, 16], ['90 minutes. No calculators. Show your work.', 756]];
+	const exams = {
+		'Analysis 2025.pdf': [
+			[...head(2025), ...exercise(700, 1, 'Integrals', 10, 'Compute the integral of x^2 e^x dx.', 'State the method you use and check the result by differentiating.'), ...exercise(520, 2, 'Series', 8, 'Does the series sum 1/(n ln n), n >= 2, converge?', 'Justify your answer with a suitable test.'), ...exercise(340, 3, 'Limits', 6, 'Find the limit of (sin x - x) / x^3 as x tends to 0.')],
+			[...exercise(760, 4, 'Integrals', 12, 'Let f(x) = 1 / (x^2 + 4x + 13). Find an antiderivative of f', 'and evaluate the integral over the whole real line.')]
+		],
+		'Analysis 2024.pdf': [[...head(2024), ...exercise(700, 1, 'Integrals', 10, 'Compute the integral of ln(x) / x^2 dx from 1 to infinity.'), ...exercise(540, 2, 'Limits', 8, 'Find the limit of (1 + 2/n)^n as n tends to infinity.'), ...exercise(380, 3, 'Differential equations', 12, 'Solve y\' + 2y = e^(-x) with y(0) = 1.')]],
+		'Analysis 2023.pdf': [[...head(2023), ...exercise(700, 1, 'Series', 10, 'Find the radius of convergence of sum n! x^n / n^n.'), ...exercise(540, 2, 'Integrals', 10, 'Compute the integral of cos^2(x) dx over one period.')]]
+	};
+	const files = new DataTransfer();
+	for (const [name, pages] of Object.entries(exams)) files.items.add(new File([pdf(pages)], name, { type: 'application/pdf' }));
+	const input = document.querySelector('[data-exam-files]');
+	input.files = files.files;
+	input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 /** The app shell, for a design review: the same screens in every run. */

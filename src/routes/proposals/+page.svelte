@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ProposedConnections from '$lib/components/ProposedConnections.svelte';
 	import { formatDayWithWeekday, formatDue } from '$lib/dates/format';
 	import KeyHints from '$lib/components/ui/KeyHints.svelte';
 	import { autofocus } from '$lib/actions/autofocus';
@@ -449,6 +450,8 @@
 			</button>
 		{/if}
 	</header>
+
+	<ProposedConnections />
 
 	{#if $reminderProposals.length > 0}
 		<div class="k-segmented mb-4" role="group" aria-label={$t('Filter')}>

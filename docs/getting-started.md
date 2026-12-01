@@ -38,10 +38,20 @@ relative to today. Your own notes stay in
 their vault; switch between vaults in the sidebar, and delete `Example`
 when you're done.
 
+There is a second one for life outside work: *Explore home example vault*
+in `Cmd/Ctrl+K` (or *…or one for home* in Settings → About) creates
+`Example: Home` with a trip being planned, the household's contracts and
+contacts, a book with cards to remember it by, and four templates: *Trip
+plan*, *Recipe*, *Book notes* and *Household record*.
+
 ## Find your way around
 
 - **Sidebar:** vaults, favorites, the folder tree, and the main sections
   (Home, Inbox, To-dos, Projects, Meetings, Decisions, Questions, …).
+- **Back and forward:** the two arrows at the left of the top bar (on a
+  phone, the arrow beside the menu) go back to the page you came from and
+  forward again, like a browser's: `Cmd/Ctrl+[` and `Cmd/Ctrl+]`. Lists come
+  back on the tab and with the filter you left them with.
 - **`Cmd/Ctrl+K`:** search everything and run any command. With an empty
   query it shows the notes you opened recently.
 - **`Cmd/Ctrl+N`:** a new note. **`Cmd/Ctrl+D`:** today's daily note.

@@ -353,13 +353,23 @@ OpenAI to MMS when the API key is missing.
     `metadata-import` (default status `proposed`, unknown kind → `other` with
     the kind as label). `mergePeople` and renaming an organisation/topic in
     References (`renameEntityRecord`) repoint relations
+  - Extraction (`graph/extract.ts`: the prompt and `readRelations`; optional
+    provider method `proposeRelations`, in the OpenAI and OpenAI-compatible
+    providers): `proposeRelationsFor(memoryId, text)` runs with the capture
+    pipeline and the bell on a note, stores `source: 'extracted'`, `status:
+    'proposed'`, the note as `sourceMemoryId`. `ProposedConnections.svelte`
+    lists every proposal (on `/proposals` and `/people/chart`); the sidebar
+    count adds them to the reminder proposals
   - UI: `Connections.svelte` (any named type: groups, proposals with Confirm /
     Dismiss, provenance in the chip's title, the context pack dialog), on the
     person and project pages and on `EntityPage.svelte` (`/organizations/[name]`,
     `/topics/[name]`). `stores/graph.ts` builds the vault's graph while
     something looks at it. `people-links.ts` (pure) is the people side: org
     chart as a tree, reporting line, `wouldLoop`, `togetherIn` (people sharing
-    ≥ 2 notes). `/people/chart`: org chart (CSS tree) + network (force-graph)
+    ≥ 2 notes). `/people/chart`: org chart (CSS tree) + network (force-graph). The
+    chart is edited on its page: a "who reports to whom" form, drag a card
+    onto another (HTML drag events; a field to drop on for "nobody"), + and ×
+    on a card. All through `addRelation`/`removeRelation` with undo
   - MCP server (`agent/kurumi-mcp.mjs`, docs/ai.md; tested by `mcp.test.ts`
     as a child process over stdio): reads the synced folder at each call;
     tools `search`, `about`, `read_note`, `list`, `neighbours`, `guide`,
@@ -719,6 +729,9 @@ OpenAI to MMS when the API key is missing.
   → [[wikilinks]] (`[[Title|text]]` when the link text differs), files stored
   as blob refs, databases (CSV + folder of row pages; `_all.csv` preferred) →
   Kurumi databases with typed properties, values matched to pages by title
+- A second example, `Example: Home` (`createHomeExampleVault`: a trip, the
+  household, a book, four templates); `isExampleVaultName` tells both apart
+  from the person's own vaults
 - Example vault (`src/lib/example-vault.ts`): welcome screen "explore an
   example" or ⌘K "Explore example vault"; a separate vault named
   `Example` with a project, meeting series, to-dos, decisions, questions,
@@ -892,6 +905,21 @@ OpenAI to MMS when the API key is missing.
   code); JSZip loads on export. Don't import `$lib/editor/*` from components
   every page uses (MarkdownRenderer): it pulls in ProseMirror
 
+### Back and forward
+- `stores/history.ts` keeps the list of paths visited beside the browser's own
+  history, only to know whether Back/Forward have anywhere to go (the buttons
+  in the top bar; `history.back()` does the moving). It can't ask the browser:
+  the hash router replaces the address after every navigation, and one step
+  Back arrives as two navigations (the bare address, then the router's
+  `goto(…, replaceState)`). So after a `popstate` only the router's aligning
+  hop counts (`routerAligning()`, asked once per navigation). The hash now
+  carries the query (`updateHashFromPath(pathname + search)`), or a page come
+  back to lost its tab
+- Lists remember their filter and tab for the visit (`lastFilters` in
+  `$lib/references`, the chart's tab in sessionStorage): Back lands on the list
+  as it was left. `filterPeople` / `matchesText` (pure) do the searching;
+  `PeopleFilterBar.svelte` is the bar
+
 ### Undo (global)
 - 30-entry, 5-minute in-memory undo stack
 - `Cmd+Z` from anywhere pops the last destructive action
@@ -973,6 +1001,7 @@ src/
 | `Cmd/Ctrl + K` | Command palette / search |
 | `Cmd/Ctrl + O` / `P` | Quick switcher (recent notes first) |
 | `Cmd/Ctrl + N` | New note |
+| `Cmd/Ctrl + [` / `]` | Back to the previous page / forward again |
 | `Cmd/Ctrl + D` | Today's daily note |
 | `Cmd/Ctrl + G` | Graph view |
 | `Cmd/Ctrl + R` | References |

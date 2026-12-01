@@ -6,7 +6,7 @@
 	 */
 	import { Check, X } from 'lucide-svelte';
 	import { allMemoryObjects, currentVaultId, vaults } from '$lib/db';
-	import { EXAMPLE_VAULT_NAME } from '$lib/example-vault';
+	import { isExampleVaultName } from '$lib/example-vault';
 	import { FIRST_STEPS, completedSteps, dismissSteps, stepsDismissed, stepsMarked } from '$lib/guide';
 	import { runGuideAction } from '$lib/guide-actions';
 	import { t, msg } from '$lib/i18n';
@@ -19,7 +19,7 @@
 	let { dismissible = false }: { dismissible?: boolean } = $props();
 
 	// The example vault's notes are Kurumi's, not the person's.
-	let exampleIds = $derived(new Set($vaults.filter((v) => v.name === EXAMPLE_VAULT_NAME).map((v) => v.id)));
+	let exampleIds = $derived(new Set($vaults.filter((v) => isExampleVaultName(v.name)).map((v) => v.id)));
 	let own = $derived($allMemoryObjects.filter((m) => !exampleIds.has(m.vaultId)));
 	let done = $derived.by(() => {
 		void $pairingApplied; // sync settings aren't reactive by themselves

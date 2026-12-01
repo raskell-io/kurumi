@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { Search } from 'lucide-svelte';
+	import { matchesText } from '$lib/references';
+	// Finding someone in a long list.
+	let query = $state('');
 	import { dialog } from '$lib/actions/overlay';
 	import KeyHints from '$lib/components/ui/KeyHints.svelte';
 	import { fadeOut } from '$lib/motion';
@@ -236,6 +240,12 @@
 			<p>{$t("Type @ and a name in any note — they'll appear here.")}</p>
 		</div>
 	{:else if $people.length > 0}
+		{#if $people.length + unsaved.length > 7}
+			<label class="people-search">
+				<Search class="h-3.5 w-3.5 shrink-0 text-[var(--color-text-faint)]" />
+				<input type="search" bind:value={query} placeholder={$t('Search name, role, company …')} aria-label={$t('Search people')} data-filter-text />
+			</label>
+		{/if}
 		<section>
 			{#if proposals.length > 0}
 				<h2 class="k-section-title">{$t('All people')}</h2>
@@ -243,7 +253,7 @@
 			<ul>
 				{#each $people as person, i (person.id)}
 					{@const refs = refCount(person)}
-					<li class="k-row group" class:focused={focusIndex === i} data-row-index={i}>
+					<li class="k-row group" class:focused={focusIndex === i} data-row-index={i} hidden={!matchesText(query, person.name, person.title, person.company, person.email)}>
 						<a href="/people/{encodeURIComponent(person.name)}" class="flex min-w-0 flex-1 items-baseline gap-2">
 							<span class="truncate">{person.name}</span>
 							{#if person.title || person.company}
@@ -277,7 +287,7 @@
 			</h2>
 			<ul>
 				{#each unsaved as mention (mention.name)}
-					<li class="k-row group">
+					<li class="k-row group" hidden={!matchesText(query, mention.name)}>
 						<a href="/people/{encodeURIComponent(mention.name)}" class="min-w-0 flex-1 truncate">
 							{mention.name}
 						</a>
@@ -377,5 +387,34 @@
 		font-family: var(--font-mono);
 		font-size: 0.8125rem;
 		color: var(--color-text);
+	}
+
+	.people-search {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		height: 2rem;
+		margin-bottom: 0.75rem;
+		padding: 0 0.625rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+	}
+
+	.people-search:focus-within {
+		border-color: var(--color-accent);
+	}
+
+	.people-search input {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		outline: 0;
+		background: transparent;
+		font-size: 0.875rem;
+		color: var(--color-text);
+	}
+
+	li[hidden] {
+		display: none;
 	}
 </style>

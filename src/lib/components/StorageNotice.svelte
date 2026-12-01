@@ -6,7 +6,7 @@
 	import { onMount } from 'svelte';
 	import { ShieldAlert, X } from 'lucide-svelte';
 	import { allMemoryObjects, vaults } from '$lib/db';
-	import { EXAMPLE_VAULT_NAME } from '$lib/example-vault';
+	import { isExampleVaultName } from '$lib/example-vault';
 	import { t } from '$lib/i18n';
 	import { storageInfo } from '$lib/pwa';
 	import { lastBackupAt, storageRisk } from '$lib/storage-risk';
@@ -30,7 +30,7 @@
 		ready = true;
 	});
 
-	let exampleIds = $derived(new Set($vaults.filter((v) => v.name === EXAMPLE_VAULT_NAME).map((v) => v.id)));
+	let exampleIds = $derived(new Set($vaults.filter((v) => isExampleVaultName(v.name)).map((v) => v.id)));
 	let own = $derived($allMemoryObjects.filter((m) => !m.deletedAt && !exampleIds.has(m.vaultId)).length);
 	let risk = $derived.by(() => {
 		void $pairingApplied; // a device paired just now syncs from here on
