@@ -218,6 +218,17 @@
 			}
 		},
 		{
+			id: 'practice-exams',
+			type: 'action',
+			title: msg('Practice exams'),
+			description: msg('Exercises from your exam PDFs, the most important type first'),
+			icon: 'sparkles',
+			action: () => {
+				onClose();
+				goto('/study/exercises');
+			}
+		},
+		{
 			id: 'report-problem',
 			type: 'action',
 			title: msg('Report a problem'),

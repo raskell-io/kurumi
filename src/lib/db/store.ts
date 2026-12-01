@@ -86,7 +86,7 @@ import {
 	type MeetingCadence,
 	type AgendaItem
 } from './types';
-import type { StudyCardRecord, StudyDayRecord, StudySettings } from './types';
+import type { Exam, Exercise, StudyCardRecord, StudyDayRecord, StudySettings } from './types';
 
 const STORAGE_KEY = 'kurumi-doc';
 // Changes saved since the snapshot under STORAGE_KEY (see saveDoc).
@@ -4181,6 +4181,142 @@ export function deleteStudyCards(ids: string[]): void {
 	});
 }
 
+// ---------------------------------------------------------------------------
+// Practice exams (src/lib/study/exercises.ts): PDFs whose exercises are solved
+// and repeated. The file lives in a note as an attachment, so sync, export and
+// backups carry it; the records say where the exercises are and how they go.
+// ---------------------------------------------------------------------------
+
+export const exams: Readable<Exam[]> = derived([docStore, docCurrentVaultId], ([$doc, $vaultId]) =>
+	Object.values(($doc?.exams ?? {}) as Record<string, Exam>)
+		.filter((e) => e.vaultId === $vaultId)
+		.sort((a, b) => a.createdAt - b.createdAt)
+);
+
+export const exercises: Readable<Exercise[]> = derived([docStore, docCurrentVaultId], ([$doc, $vaultId]) =>
+	Object.values(($doc?.exercises ?? {}) as Record<string, Exercise>)
+		.filter((e) => e.vaultId === $vaultId && !!$doc?.exams?.[e.examId])
+		.sort((a, b) => (a.parts[0]?.page ?? 0) - (b.parts[0]?.page ?? 0) || (a.parts[0]?.rect[1] ?? 0) - (b.parts[0]?.rect[1] ?? 0))
+);
+
+export function addExam(exam: Pick<Exam, 'ref' | 'name' | 'noteId' | 'pages'>, found: Pick<Exercise, 'label' | 'type' | 'parts'>[] = []): Exam {
+	const now = Date.now();
+	const vaultId = getCurrentVaultId();
+	const record: Exam = { id: generateId(), vaultId, createdAt: now, updatedAt: now, ...exam };
+	updateDoc((d) => {
+		if (!d.exams) d.exams = {};
+		if (!d.exercises) d.exercises = {};
+		d.exams[record.id] = deepCopy(record);
+		found.forEach((exercise, at) => {
+			const id = generateId();
+			d.exercises![id] = deepCopy({ id, examId: record.id, vaultId, createdAt: now + at, updatedAt: now, ...exercise });
+		});
+	});
+	return record;
+}
+
+export function addExercise(exercise: Pick<Exercise, 'examId' | 'label' | 'type' | 'parts'>): Exercise {
+	const now = Date.now();
+	const record: Exercise = { id: generateId(), vaultId: getCurrentVaultId(), createdAt: now, updatedAt: now, ...exercise };
+	updateDoc((d) => {
+		if (!d.exercises) d.exercises = {};
+		d.exercises[record.id] = deepCopy(record);
+	});
+	return record;
+}
+
+export function updateExercise(id: string, patch: Partial<Pick<Exercise, 'label' | 'type' | 'parts' | 'off'>> & { solutionRef?: string | null; memory?: null }): void {
+	updateDoc((d) => {
+		const exercise = d.exercises?.[id];
+		if (!exercise) return;
+		if (patch.label !== undefined) exercise.label = patch.label;
+		if (patch.type !== undefined) exercise.type = patch.type;
+		if (patch.parts !== undefined) exercise.parts = deepCopy(patch.parts);
+		if (patch.off !== undefined) {
+			if (patch.off) exercise.off = true;
+			else delete exercise.off;
+		}
+		if (patch.solutionRef === null) delete exercise.solutionRef;
+		else if (patch.solutionRef !== undefined) exercise.solutionRef = patch.solutionRef;
+		if (patch.memory === null) delete exercise.memory;
+		exercise.updatedAt = Date.now();
+	});
+}
+
+/** Give every exercise of one type another name (which merges the two when that name is in use). */
+export function renameExerciseType(from: string, to: string): void {
+	const vaultId = getCurrentVaultId();
+	const same = (value: string) => value.trim().toLowerCase() === from.trim().toLowerCase();
+	updateDoc((d) => {
+		for (const exercise of Object.values(d.exercises ?? {})) {
+			if (exercise.vaultId === vaultId && same(String(exercise.type ?? ''))) {
+				exercise.type = to.trim();
+				exercise.updatedAt = Date.now();
+			}
+		}
+	});
+}
+
+export function deleteExercise(id: string): Exercise | null {
+	const removed = doc?.exercises?.[id] ? deepCopy(doc.exercises[id]) : null;
+	updateDoc((d) => {
+		if (d.exercises) delete d.exercises[id];
+	});
+	return removed;
+}
+
+export function restoreExercise(exercise: Exercise): void {
+	updateDoc((d) => {
+		if (!d.exercises) d.exercises = {};
+		d.exercises[exercise.id] = deepCopy(exercise);
+	});
+}
+
+/** Remove an exam and its exercises. The note with the file stays. Returns what was removed, for undo. */
+export function deleteExam(id: string): { exam: Exam; exercises: Exercise[] } | null {
+	const exam = doc?.exams?.[id] ? deepCopy(doc.exams[id]) : null;
+	if (!exam) return null;
+	const own = Object.values(doc?.exercises ?? {})
+		.filter((e) => e.examId === id)
+		.map((e) => deepCopy(e));
+	updateDoc((d) => {
+		if (d.exams) delete d.exams[id];
+		for (const exercise of own) if (d.exercises) delete d.exercises[exercise.id];
+	});
+	return { exam, exercises: own };
+}
+
+export function restoreExam(removed: { exam: Exam; exercises: Exercise[] }): void {
+	updateDoc((d) => {
+		if (!d.exams) d.exams = {};
+		if (!d.exercises) d.exercises = {};
+		d.exams[removed.exam.id] = deepCopy(removed.exam);
+		for (const exercise of removed.exercises) d.exercises[exercise.id] = deepCopy(exercise);
+	});
+}
+
+/** An exercise was solved and judged: keep its new memory and add it to the day's totals, in one change. */
+export function saveExerciseReview(id: string, memory: Record<string, unknown>, day: { id: string; date: string; remembered: boolean; learned: boolean; points: number }): void {
+	const now = Date.now();
+	updateDoc((d) => {
+		const exercise = d.exercises?.[id];
+		if (!exercise) return;
+		exercise.memory = memory;
+		exercise.updatedAt = now;
+		if (!d.studyDays) d.studyDays = {};
+		const total = d.studyDays[day.id];
+		if (total) {
+			total.reviews += 1;
+			total.remembered += day.remembered ? 1 : 0;
+			total.learned += day.learned ? 1 : 0;
+			total.points += day.points;
+			total.updatedAt = now;
+		} else {
+			d.studyDays[day.id] = { id: day.id, date: day.date, reviews: 1, remembered: day.remembered ? 1 : 0, learned: day.learned ? 1 : 0, points: day.points, updatedAt: now };
+		}
+	});
+}
+
 /** Whether the toggles of a note are studied. Doesn't count as an edit of the note. */
 export function setNoteStudyOff(noteId: string, off: boolean): void {
 	if (refuseLinked(noteId)) return;
@@ -5533,6 +5669,8 @@ const BACKUP_COLLECTIONS = [
 	'draftProposals',
 	'databaseViews',
 	'pdfHighlights',
+	'exams',
+	'exercises',
 	'savedSearches',
 	'flashcards',
 	'projects',

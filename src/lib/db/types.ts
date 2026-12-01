@@ -66,6 +66,48 @@ export interface StudySettings {
 	typing?: boolean;
 }
 
+/** A practice exam: a PDF whose exercises are studied (src/lib/study/exercises.ts). The file is attached to a note, so it syncs and exports like any attachment. */
+export interface Exam {
+	id: string;
+	/** The PDF, `blob:<id>`. */
+	ref: string;
+	name: string;
+	/** The note that holds the file (and the photos of solutions). */
+	noteId: string;
+	pages: number;
+	vaultId: string;
+	createdAt: number;
+	updatedAt: number;
+	[key: string]: unknown;
+}
+
+/** A region of a page, as shares of the page: x, y, width, height. */
+export interface ExercisePart {
+	page: number; // 1-based
+	rect: [number, number, number, number];
+	[key: string]: unknown;
+}
+
+export interface Exercise {
+	id: string;
+	examId: string;
+	/** "3", "2b": its number in the exam. */
+	label: string;
+	/** What kind of exercise it is ("Integrals"). Empty: not sorted yet. */
+	type: string;
+	/** Where it is in the PDF; more than one part when it runs over a page break. */
+	parts: ExercisePart[];
+	/** A photo or picture of the solution, `blob:<id>`, once there is one. */
+	solutionRef?: string;
+	/** FSRS state (src/lib/study/scheduler.ts). Absent: not tried yet. */
+	memory?: Record<string, unknown>;
+	off?: boolean;
+	vaultId: string;
+	createdAt: number;
+	updatedAt: number;
+	[key: string]: unknown;
+}
+
 export interface Folder {
 	id: string;
 	name: string;
@@ -660,6 +702,9 @@ export interface KurumiDocument {
 	studyDays?: Record<string, StudyDayRecord>;
 	/** Study choices that follow the person to every device. */
 	studySettings?: StudySettings;
+	/** Practice exams and their exercises (src/lib/study/exercises.ts). Made on first use. */
+	exams?: Record<string, Exam>;
+	exercises?: Record<string, Exercise>;
 	/** Collections a merge had hidden whose records have been merged back in,
 	 * by the id of the operation that made each (store.ts, recoverHiddenRecords). */
 	recoveredCollections?: Record<string, boolean>;

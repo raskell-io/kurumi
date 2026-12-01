@@ -104,6 +104,52 @@ The sliders icon at the top right:
   crossed-out eye on a note's row. Both are listed under *switched off*
   to bring back.
 
+## Practice exams
+
+Cards are for what you have to remember. For what you have to be able to
+*do* (a maths exam, a physics problem set), *Study → Practice exams* turns
+old and mock exams into exercises and serves the kind that matters most
+first.
+
+1. **Add exams.** Choose the PDFs, several at once, or drop them on the
+   page. Each file is kept as an attachment of a note in the folder
+   *Practice exams*, so it syncs and exports like any other attachment.
+2. **Check the exercises.** Kurumi reads the text of the PDF and marks
+   where each exercise begins and ends from its numbering ("Aufgabe 3",
+   "Exercise 2b", "Problem 4", or plain "1.", "2.", "3."). Open an exam to
+   see the marks on its pages. Pull a mark's upper or lower edge to fit it,
+   drag over a page to mark an exercise yourself, and pick a mark to change
+   its number, remove it, or say that it *goes on elsewhere* (the next mark
+   you draw is added to it, for an exercise that runs over a page break).
+   A scan has no text to read: mark its exercises by hand, or use *One
+   exercise per page*.
+3. **Say what type each one is**: "Integrals", "Thermodynamics". A heading
+   like "Aufgabe 1: Integrale (10 Punkte)" fills it in for you. The type is
+   what makes the sorting work, so exercises without one come last.
+4. **Solve.** An exercise is shown as it is printed, formulas and figures
+   included. Solve it on paper, then say how it went: *Not solved*, *With
+   effort*, *Solved* or *Easily*. One you couldn't solve comes back in the
+   same session; the others come back when you are about to forget how,
+   scheduled by the same FSRS as the cards.
+
+**What comes first.** A type's importance is the share of your exams it
+comes up in: what was asked in four exams out of four will be asked again.
+With a single exam it is the number of exercises of that type. A session
+takes the most important type first and then one exercise of each type in
+turn, exercises you once solved and are about to lose before ones you
+never tried. Rename a type on its row; giving two types the same name
+merges them.
+
+**Solutions.** Exams often come without them. While solving, or on the
+exam's page, *Add a photo of the solution* keeps a picture (your own
+worked solution, a photo of the board) that is shown when you are done
+with the exercise. It is stored in the exam's note.
+
+Solved exercises count toward the same daily goal, streak and points as
+cards. Nothing here asks an AI model: the split is read off the PDF's own
+numbering, the rest is counting. Removing an exam removes its exercises
+and what you learned of them (with undo); the file stays in its note.
+
 ## Sync and privacy
 
 What you learned syncs with your notes, so you can study on the phone and

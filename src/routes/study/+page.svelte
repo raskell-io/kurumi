@@ -300,6 +300,7 @@
 					{$t('Every toggle in your notes is a card: its title is the question, what is inside is the answer.')}
 				</p>
 			</div>
+			<a href="/study/exercises" class="k-btn k-btn-sm shrink-0 no-underline" data-open-exercises title={$t('Exercises from your exam PDFs, the most important type first')}>{$t('Practice exams')}</a>
 			<button class="k-btn k-btn-ghost k-btn-sm shrink-0" onclick={() => (showOptions = !showOptions)} aria-expanded={showOptions} aria-label={$t('Study options')} title={$t('Study options')}>
 				<Settings2 class="h-4 w-4" />
 			</button>

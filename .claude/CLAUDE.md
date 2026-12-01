@@ -533,6 +533,21 @@ OpenAI to MMS when the API key is missing.
   interleaved across notes, new cards up to the day's allowance) and
   puts a card back a few cards on if it is due again within 20 minutes
 - `game.ts`: points, levels, streak, daily goal. No nagging, by design
+- Practice exams (`/study/exercises`, `/study/exercises/[id]`,
+  `study/exercises.ts` pure, `study/exams.ts`, `$lib/pdf.ts`,
+  `ExercisePicture.svelte`): an exam is a PDF attached to a note in the
+  folder "Practice exams" (so blob sync, export and backups carry it; a
+  solution's photo is added to that note for the same reason) plus a
+  record in `doc.exams`; an exercise (`doc.exercises`) is one or more
+  regions of its pages (`parts`, shares of the page), a `type`, and FSRS
+  `memory`. Shown as a picture of the region, never as extracted text.
+  `proposeExercises` reads the split off the numbering; importance of a
+  type = share of exams it comes up in (`standings`); `exerciseQueue`
+  serves due before new, one of each type in turn. No inference.
+  **pdf.js 5.4 keeps the page count of the last opened document in a
+  static (`PagesMapper`), so only one document may be open at a time**:
+  `pdfDocument` closes the previous one, and the viewer calls
+  `forgetOpenPdf` when it opens its own
 - Not in linked folders. The older Flashcards lab (hand- or AI-written
   pairs) is separate; it is scheduled by FSRS too (`Flashcard.fsrs`), and a
   card last scheduled by SM-2 converts at its next review (`fromSm2`)

@@ -2532,6 +2532,140 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'practice exams: PDFs become exercises, sorted by how often their type comes up, solved and repeated'(browser) {
+		const { page, errors } = await freshPage(browser);
+		await page.goto(`${BASE}/#/study`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-open-exercises]');
+		await page.click('[data-open-exercises]');
+		await page.waitForSelector('[data-testid="exercises-page"] [data-exam-files]');
+		// Two exams as real PDFs with text: one of two pages with three exercises, one with a single exercise
+		await page.evaluate(() => {
+			const pdf = (pages) => {
+				const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + 2 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+				for (const [i, lines] of pages.entries()) {
+					const text = lines.map(([words, y]) => `BT /F1 14 Tf 72 ${y} Td (${words}) Tj ET`).join('\n');
+					objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`);
+					objects.push(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+				}
+				let out = '%PDF-1.4\n';
+				const offsets = objects.map((body, i) => {
+					const at = out.length;
+					out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+					return at;
+				});
+				const xref = out.length;
+				out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+				return out;
+			};
+			const files = new DataTransfer();
+			files.items.add(
+				new File(
+					[
+						pdf([
+							[['Analysis, Probepruefung 2025', 780], ['Aufgabe 1: Integrale (10 Punkte)', 700], ['Berechnen Sie das Integral.', 670], ['Aufgabe 2: Reihen', 400], ['Konvergiert die Reihe?', 370]],
+							[['Aufgabe 3: Integrale', 760], ['Noch ein Integral.', 730]]
+						])
+					],
+					'Analysis 2025.pdf',
+					{ type: 'application/pdf' }
+				)
+			);
+			files.items.add(new File([pdf([[['Aufgabe 1: Integrale', 700], ['Und noch eines.', 670]]])], 'Analysis 2024.pdf', { type: 'application/pdf' }));
+			const input = document.querySelector('[data-exam-files]');
+			input.files = files.files;
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		});
+		await page.waitForFunction(() => document.querySelectorAll('[data-exam]').length === 2, { timeout: 30000 });
+		// Integrals come up in both exams, series in one: integrals matter most
+		await page.waitForFunction(() => [...document.querySelectorAll('[data-type]')].map((r) => r.dataset.type).join() === 'Integrale,Reihen');
+		assert.match(await page.$eval('[data-type="Integrale"]', (r) => r.textContent), /in 2 of 2 exams/);
+		assert.match(await page.$eval('[data-testid="exercises-start"]', (b) => b.textContent), /Solve 4 exercises/);
+		// Each file is an attachment of a note in "Practice exams", so sync and export carry it
+		const kept = await db(page, `
+			let fs; db.folders.subscribe((v) => (fs = v))();
+			let ns; db.memoryObjects.subscribe((v) => (ns = v))();
+			const folder = fs.find((f) => f.name === 'Practice exams');
+			return ns.filter((n) => n.folderId === folder?.id).map((n) => [n.title, n.bodyMarkdown.includes('.pdf](blob:')]).sort();
+		`);
+		assert.deepEqual(kept, [['Analysis 2024', true], ['Analysis 2025', true]]);
+
+		// The exam's page: the marks found, one more drawn by hand, typed, and removed again
+		await page.click('[data-exam="Analysis 2025.pdf"] a');
+		await page.waitForSelector('[data-testid="exam-page"] .sheet[data-page="2"]');
+		await page.waitForFunction(() => document.querySelectorAll('[data-mark]').length === 3);
+		await page.waitForSelector('.sheet[data-page="1"] canvas');
+		const first = await page.$eval('.sheet[data-page="1"] [data-mark="1"]', (m) => ({ top: parseFloat(m.style.top), height: parseFloat(m.style.height) }));
+		assert.ok(first.top > 14 && first.top < 18 && first.height > 30 && first.height < 40, JSON.stringify(first));
+		await page.$eval('.sheet[data-page="2"]', (el) => el.scrollIntoView({ block: 'center' }));
+		await sleep(200);
+		const sheet = await page.$eval('.sheet[data-page="2"]', (el) => {
+			const r = el.getBoundingClientRect();
+			return { x: r.left, y: r.top, w: r.width, h: r.height };
+		});
+		if ((await page.$eval('[data-marking]', (b) => b.getAttribute('aria-pressed'))) !== 'true') await page.click('[data-marking]');
+		await page.mouse.move(sheet.x + sheet.w * 0.1, sheet.y + sheet.h * 0.5);
+		await page.mouse.down();
+		await page.mouse.move(sheet.x + sheet.w * 0.5, sheet.y + sheet.h * 0.6, { steps: 4 });
+		await page.mouse.move(sheet.x + sheet.w * 0.9, sheet.y + sheet.h * 0.7, { steps: 4 });
+		await page.mouse.up();
+		await page.waitForFunction(() => document.querySelectorAll('[data-mark]').length === 4);
+		await page.waitForSelector('[data-testid="exercise-panel"] [data-exercise-type]');
+		assert.equal(await page.$eval('[data-exercise-label]', (i) => i.value), '4');
+		await page.type('[data-exercise-type]', 'Beweise');
+		await page.keyboard.press('Tab');
+		const stored = () => db(page, `let xs; db.exercises.subscribe((v) => (xs = v))(); return xs.map((x) => ({ label: x.label, type: x.type, parts: x.parts.length, memory: x.memory ? x.memory.state : null, solution: !!x.solutionRef }));`);
+		await settled(stored, (xs) => xs.some((x) => x.type === 'Beweise'));
+		await page.click('[data-exercise-delete]');
+		await page.waitForFunction(() => document.querySelectorAll('[data-mark]').length === 3);
+		// A press on a mark picks it
+		await page.mouse.click(sheet.x + sheet.w * 0.5, sheet.y + sheet.h * 0.3);
+		await page.waitForFunction(() => document.querySelector('[data-exercise-label]')?.value === '3');
+
+		// Solving: the most important type first, the types in turn
+		await page.goto(`${BASE}/#/study/exercises`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="exercises-start"]:not([disabled])');
+		await page.click('[data-testid="exercises-start"]');
+		await page.waitForSelector('[data-exercise-picture][data-drawn="true"]', { timeout: 30000 });
+		const name = () => page.$eval('[data-testid="exercise-name"]', (p) => p.textContent);
+		assert.match(await name(), /^Integrale › Analysis 2025 · 1$/);
+		const drawn = await page.$eval('[data-exercise-picture] canvas', (c) => ({ w: c.width, h: c.height }));
+		assert.ok(drawn.w > 300 && drawn.h > 100 && drawn.h < drawn.w, JSON.stringify(drawn));
+		// A photo of the solution, added on the way, is shown when it is time to look
+		await page.evaluate((png) => {
+			const files = new DataTransfer();
+			files.items.add(new File([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], 'solution.png', { type: 'image/png' }));
+			const input = document.querySelector('[data-solution-file]');
+			input.files = files.files;
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		}, 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+		await settled(stored, (xs) => xs.some((x) => x.solution));
+		await clickText(page, '[data-exercise-done]', 'Show solution');
+		await page.waitForSelector('[data-testid="exercise-solution"] img');
+		// Not solved: it comes back in this session, after the others
+		await page.click('[data-grade="again"]');
+		await page.waitForFunction(() => /Reihen › Analysis 2025 · 2/.test(document.querySelector('[data-testid="exercise-name"]')?.textContent ?? ''));
+		for (const expected of [/Reihen › Analysis 2025 · 2/, /Integrale › Analysis 2025 · 3/, /Integrale › Analysis 2024 · 1/, /Integrale › Analysis 2025 · 1/]) {
+			await page.waitForFunction((source) => new RegExp(source).test(document.querySelector('[data-testid="exercise-name"]')?.textContent ?? ''), {}, expected.source);
+			await page.click('[data-exercise-done]');
+			await page.waitForSelector('[data-grade="easy"]');
+			await page.click('[data-grade="easy"]');
+		}
+		await page.waitForSelector('[data-testid="exercise-summary"]');
+		assert.match(await page.$eval('[data-testid="exercise-summary"]', (s) => s.textContent), /5 exercises worked through ·\s+80% solved/);
+		const after = await stored();
+		assert.equal(after.length, 4);
+		assert.ok(after.every((x) => x.memory !== null && x.memory !== 0), JSON.stringify(after));
+		// The solution's photo is in the exam's note, where sync finds it
+		const body = await db(page, `let ns; db.memoryObjects.subscribe((v) => (ns = v))(); return ns.find((n) => n.title === 'Analysis 2025').bodyMarkdown;`);
+		assert.match(body, /!\[Solution 1\]\(blob:[0-9A-Za-z]+\)/);
+		// Everything solved: nothing waits, and the reviews count toward the day
+		await clickText(page, 'main button', 'Back to the exams');
+		await page.waitForFunction(() => /Nothing to solve right now/.test(document.querySelector('[data-testid="exercises-start"]')?.textContent ?? ''));
+		const days = await db(page, `let ds; db.studyDays.subscribe((v) => (ds = v))(); return ds.reduce((sum, d) => sum + d.reviews, 0);`);
+		assert.equal(days, 5);
+		assert.deepEqual(errors, []);
+	},
+
 	async 'flashcards lab: scheduled by FSRS, and a card from the old scheduler keeps what was learned'(browser) {
 		const { page, errors } = await freshPage(browser);
 		await page.evaluate(() => localStorage.setItem('kurumi-labs', '1'));

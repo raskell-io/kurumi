@@ -193,6 +193,19 @@ export const GUIDES: Guide[] = [
 			doc: 'study.md'
 		},
 		{
+			id: 'practice-exams',
+			title: msg('Practise with old exams'),
+			summary: msg('Exam PDFs become exercises, the most important kind first.'),
+			steps: [
+				msg('Open Study, then Practice exams, and add the PDFs of old or mock exams.'),
+				msg('Kurumi marks the exercises it finds by their numbering. On an exam’s page, fix a mark by pulling its edge, or drag over the page to mark one yourself.'),
+				msg('Say what type each exercise is. The type that comes up in most exams is served first.'),
+				msg('Solve an exercise on paper, then say how it went. What you couldn’t solve comes back soon, the rest before you forget how.')
+			],
+			actions: [{ action: 'study', label: msg('Open Study') }],
+			doc: 'study.md'
+		},
+		{
 			id: 'meetings',
 			title: msg('Meetings and to-dos'),
 			summary: msg('Record once, get the summary and the follow-ups.'),

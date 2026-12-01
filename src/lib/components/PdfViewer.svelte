@@ -23,6 +23,7 @@
 	import { showNotice } from '$lib/stores/notice';
 	import { X, ZoomIn, ZoomOut, Download, Highlighter, Copy, Trash2, FileText, PanelRight, NotebookPen, ExternalLink } from 'lucide-svelte';
 	import { openAttachment } from '$lib/attachments';
+	import { forgetOpenPdf } from '$lib/pdf';
 	import { tick } from 'svelte';
 	import type { PDFDocumentProxy } from 'pdfjs-dist';
 
@@ -83,6 +84,7 @@
 		sizes = [];
 		rendered.clear();
 		try {
+			forgetOpenPdf();
 			const [lib, stored] = await Promise.all([loadPdfjs(), getBlob(ref)]);
 			if (!stored) throw new Error(msg('This file isn’t on this device yet. Sync to fetch it.'));
 			const data = new Uint8Array(await stored.blob.arrayBuffer());
