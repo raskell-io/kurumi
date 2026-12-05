@@ -127,3 +127,40 @@ export function ungroupToggles(tree: MdNode): MdNode {
 	});
 	return tree;
 }
+
+// ------------------------------------------------------------ pictures in a title
+
+/**
+ * A toggle's title is plain text between <summary> tags, so a picture in
+ * it is written the way Markdown writes one, `![alt](blob:<id>)`, and
+ * drawn by whoever shows the title: the editor (a preview under the
+ * title), Study (the question) and Read mode. Only stored pictures: a
+ * title is no place for a web address that may go away.
+ */
+export const TITLE_IMAGE = /!\[([^\]\n]*)\]\((blob:[0-9A-Za-z]+)\)/g;
+
+/** The Markdown for a picture in a title. Characters that would end the title or the picture early are dropped from its name. */
+export function titleImage(alt: string, ref: string): string {
+	return `![${alt.replace(/[\[\]<>\n]/g, ' ').replace(/\s+/g, ' ').trim()}](${ref})`;
+}
+
+/** The pictures in a title, with where each stands. */
+export function titleImages(title: string): { from: number; to: number; alt: string; ref: string }[] {
+	return [...title.matchAll(TITLE_IMAGE)].map((m) => ({ from: m.index, to: m.index + m[0].length, alt: m[1], ref: m[2] }));
+}
+
+/** A title as words only, for lists and labels: each picture as "(picture)" in the language asked for, or its name. */
+export function titleText(title: string, picture = ''): string {
+	return title
+		.replace(TITLE_IMAGE, (_all, alt: string) => (alt.trim() && !/^pasted image$/i.test(alt.trim()) ? alt.trim() : picture))
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/** In Markdown about to be drawn as HTML: the pictures in every toggle's title as <img>, so they show (the title is raw HTML to Markdown). */
+export function titleImagesToHtml(markdown: string): string {
+	return markdown.replace(/(<summary>)([^<\n]*)(<\/summary>)/gi, (_all, open: string, title: string, close: string) => {
+		const html = title.replace(TITLE_IMAGE, (_m, alt: string, ref: string) => `<img src="${ref}" alt="${alt.replace(/"/g, '&quot;')}">`);
+		return `${open}${html}${close}`;
+	});
+}

@@ -58,6 +58,7 @@ export {
 	getModelStatus,
 	loadPipeline,
 	preloadPipeline,
+	retryPipeline,
 	isPipelineReady,
 	clearLocalModelCache,
 	type ModelStatus,

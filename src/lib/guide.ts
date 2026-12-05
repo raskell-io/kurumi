@@ -193,6 +193,19 @@ export const GUIDES: Guide[] = [
 			doc: 'study.md'
 		},
 		{
+			id: 'cards-from-ai',
+			title: msg('Let an assistant write your cards'),
+			summary: msg('Paste what Claude or ChatGPT answers; every card arrives as a toggle.'),
+			steps: [
+				msg('Give a chat assistant your text and ask for study cards, each as two lines: "Q: question" and "A: answer".'),
+				msg('Copy its answer and paste it into a note. Every pair becomes a toggle, and every toggle is a card in Study.'),
+				msg('Toggles written as <details> are read too, however the assistant laid them out. The guide has a prompt to copy.'),
+				msg('To put a picture into a question, paste it while the cursor is in the toggle’s title.')
+			],
+			actions: [{ action: 'study', label: msg('Open Study') }],
+			doc: 'study.md'
+		},
+		{
 			id: 'practice-exams',
 			title: msg('Practise with old exams'),
 			summary: msg('Exam PDFs become exercises, the most important kind first.'),

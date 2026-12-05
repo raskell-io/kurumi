@@ -55,6 +55,9 @@ Whisper, or OpenAI as a fallback; see [AI](ai.md)) and then, in parallel:
 - proposes [reminders](work.md#suggested-reminders) and
   [email or calendar drafts](work.md#drafts) for you to review.
 
+To get speech into a note you are already writing, type `/transcribe` in it:
+see [slash commands](editor.md#slash-commands).
+
 ## Meetings
 
 Meeting mode is a long recording with a structured summary: decisions,

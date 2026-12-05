@@ -426,6 +426,20 @@ export const builtInSlashCommands: SlashCommand[] = [
 		}
 	},
 	{
+		id: 'transcribe',
+		label: msg('Transcribe'),
+		description: msg('Record what you say and put it here as text'),
+		icon: 'minus',
+		category: msg('Insert'),
+		execute: (view, from, to) => {
+			view.dispatch(view.state.tr.delete(from, to));
+			view.focus();
+			// The editor this was typed in opens the recorder (Editor.svelte listens on its own container).
+			view.dom.dispatchEvent(new CustomEvent('kurumi-dictate', { bubbles: true }));
+			return true;
+		}
+	},
+	{
 		id: 'image',
 		label: msg('Image'),
 		description: msg('Upload and embed an image (auto-converts to AVIF)'),

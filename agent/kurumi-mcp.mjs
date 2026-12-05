@@ -30,6 +30,7 @@ import { createInterface } from 'node:readline';
 import { buildGraph, emptyInput, findNode, neighbourhood } from '../src/lib/graph/build.ts';
 import { ENTITY_TYPES, STORED_KINDS, isKnownKind, kindFits, kindOf } from '../src/lib/graph/model.ts';
 import { contextPack } from '../src/lib/graph/pack.ts';
+import { toggleMarkdown } from '../src/lib/editor/paste-toggles.ts';
 
 const NAME = 'kurumi';
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -320,9 +321,43 @@ const TOOLS = [
 		}
 	},
 	{
+		name: 'add_cards',
+		write: true,
+		description:
+			'Add study cards to the vault. Each card is a question and its answer; in Kurumi it becomes a toggle in a note (the question as its title, the answer inside) and shows up under Study by itself, scheduled by spaced repetition. Give the title of the note to put them in: an existing note gets them appended, a new title makes a new note. Write questions that ask for one thing, and answers the person could check themselves against. Answers are Markdown (formulas as $…$).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				note: { type: 'string', description: 'Title (or id) of the note the cards go into. A title that doesn\'t exist yet makes a new note.' },
+				cards: { type: 'array', description: 'The cards.', items: { type: 'object', properties: { question: { type: 'string', description: 'One line of plain text.' }, answer: { type: 'string', description: 'Markdown.' } }, required: ['question', 'answer'] } },
+				folder: { type: 'string', description: 'For a new note: the folder to put it in. Leave out for the top.' },
+				vault: vaultProp
+			},
+			required: ['note', 'cards']
+		},
+		run({ note, cards, folder = '', vault }) {
+			const { vault: v, input } = load(vault);
+			const usable = (Array.isArray(cards) ? cards : []).filter((c) => c && String(c.question ?? '').trim() && String(c.answer ?? '').trim());
+			if (usable.length === 0) return 'No cards: each needs a question and an answer.';
+			const toggles = usable.map((c) => toggleMarkdown(String(c.question), String(c.answer))).join('\n\n');
+			const wanted = String(note).trim();
+			const found = input.notes.find((n) => n.id === wanted) ?? input.notes.find((n) => n.title.toLowerCase() === wanted.toLowerCase());
+			if (!found) {
+				const made = TOOLS.find((t) => t.name === 'add_note').run({ title: wanted, body: toggles, folder, vault });
+				return made.startsWith('Added') ? `${made} It holds ${usable.length} ${usable.length === 1 ? 'card' : 'cards'}, which show up under Study.` : made;
+			}
+			const path = join(v.dir, found.path);
+			const text = readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+			// Git sync takes a file's change only with a newer "modified".
+			const stamped = text.replace(/^(---\n[\s\S]*?\n)modified: .*\n/, `$1modified: ${new Date().toISOString()}\n`);
+			writeFileSync(path, `${stamped.trimEnd()}\n\n${toggles}\n`);
+			return `Added ${usable.length} ${usable.length === 1 ? 'card' : 'cards'} to the note "${found.title}". They show up under Study once Kurumi has synced.`;
+		}
+	},
+	{
 		name: 'add_note',
 		write: true,
-		description: 'Add a note to the vault: findings, a summary, a write-up the person asked for or would clearly want kept. Markdown; link other notes with [[Title]], people with @Name. Search first, so you extend what is there instead of adding a second note on the same thing.',
+		description: 'Add a note to the vault: findings, a summary, a write-up the person asked for or would clearly want kept. Markdown; link other notes with [[Title]], people with @Name. For study cards use add_cards instead. Search first, so you extend what is there instead of adding a second note on the same thing.',
 		inputSchema: {
 			type: 'object',
 			properties: { title: { type: 'string' }, body: { type: 'string', description: 'The note in Markdown, without the title.' }, folder: { type: 'string', description: 'Folder to put it in, e.g. "projects/launch". Leave out for the top.' }, tags: { type: 'array', items: { type: 'string' } }, vault: vaultProp },

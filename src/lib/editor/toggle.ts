@@ -15,9 +15,9 @@
 
 import { $nodeSchema, $prose, $remark } from '@milkdown/kit/utils';
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@milkdown/kit/prose/state';
-import type { EditorView, NodeView } from '@milkdown/kit/prose/view';
+import { Decoration, DecorationSet, type EditorView, type NodeView } from '@milkdown/kit/prose/view';
 import type { Node as PMNode } from '@milkdown/kit/prose/model';
-import { groupToggles, startsOpen, toggleOpening, type MdNode } from './toggle-markdown';
+import { groupToggles, startsOpen, titleImages, toggleOpening, type MdNode } from './toggle-markdown';
 
 export const remarkKurumiToggles = $remark('kurumiToggles', () => () => (tree: unknown) => {
 	groupToggles(tree as MdNode);
@@ -203,6 +203,47 @@ function leave(view: EditorView, at: { pos: number; node: PMNode }) {
 	view.dispatch(tr.scrollIntoView());
 }
 
+/** A picture written in a title, drawn under it. */
+function preview(ref: string, alt: string): HTMLElement {
+	const holder = document.createElement('span');
+	holder.className = 'kurumi-toggle-title-image';
+	holder.contentEditable = 'false';
+	const img = document.createElement('img');
+	img.alt = alt;
+	img.draggable = false;
+	holder.appendChild(img);
+	// The stored file as something the browser can show (the same way the note's own pictures are).
+	void import('$lib/utils/image').then(({ resolveBlobUrl }) => resolveBlobUrl(ref)).then((url) => {
+		if (url) img.src = url;
+		else holder.classList.add('is-missing');
+	});
+	return holder;
+}
+
+/**
+ * Titles with pictures in them: the `![…](blob:…)` is hidden while the
+ * cursor is elsewhere (it says nothing a person needs to read), and the
+ * picture is shown after the title's text.
+ */
+function titlePictures(state: EditorState): DecorationSet | null {
+	const decorations: Decoration[] = [];
+	const { from: cursor } = state.selection;
+	state.doc.descendants((node, pos) => {
+		if (node.type.name !== 'toggle_summary') return node.type.name !== 'paragraph';
+		const found = titleImages(node.textContent);
+		if (found.length === 0) return false;
+		const start = pos + 1;
+		const end = pos + node.nodeSize - 1;
+		const editing = cursor >= start && cursor <= end;
+		for (const image of found) {
+			if (!editing) decorations.push(Decoration.inline(start + image.from, start + image.to, { class: 'kurumi-toggle-title-source' }));
+			decorations.push(Decoration.widget(end, () => preview(image.ref, image.alt), { side: 1, key: `title-image:${image.ref}`, ignoreSelection: true }));
+		}
+		return false;
+	});
+	return decorations.length ? DecorationSet.create(state.doc, decorations) : null;
+}
+
 export const togglePlugin = $prose(
 	() =>
 		new Plugin({
@@ -211,6 +252,7 @@ export const togglePlugin = $prose(
 				nodeViews: {
 					toggle: (node, view, getPos) => toggleView(node, view, getPos as () => number | undefined)
 				},
+				decorations: titlePictures,
 				handleKeyDown(view, event) {
 					if (event.altKey || event.isComposing) return false;
 					const { state } = view;

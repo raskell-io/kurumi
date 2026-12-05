@@ -49,6 +49,7 @@
 	import { startCheckboxRenderer } from '$lib/editor/checkboxRenderer';
 	import { processAndStoreImage } from '$lib/utils/image';
 	import CameraCapture from './CameraCapture.svelte';
+	import InlineDictation from './InlineDictation.svelte';
 	import WikilinkAutocomplete from './WikilinkAutocomplete.svelte';
 	import DatePicker from './DatePicker.svelte';
 	import PersonInput from './PersonInput.svelte';
@@ -77,6 +78,7 @@
 	import { pasteLinkPlugin } from '$lib/editor/pasteLink';
 	import { pasteMarkdownPlugin } from '$lib/editor/pasteMarkdown';
 	import { fileDropPlugin } from '$lib/editor/fileDrop';
+	import { titleImage } from '$lib/editor/toggle-markdown';
 	import { noteDropPlugin } from '$lib/editor/noteDrop';
 	import { TextSelection } from '@milkdown/kit/prose/state';
 	import { storeAttachment } from '$lib/attachments';
@@ -154,6 +156,7 @@
 
 	// Camera capture state
 	let showCamera = $state(false);
+	let showDictation = $state(false);
 
 	// Cleanup references for onDestroy
 	let stopCheckboxRenderer: (() => void) | undefined;
@@ -350,6 +353,14 @@
 				title: alt || ''
 			});
 			const from = at !== null && at <= state.doc.content.size ? at : state.selection.from;
+			// A toggle's title holds text only: a picture there is written as Markdown,
+			// and drawn under the title (editor/toggle.ts). So a question can show one.
+			if (state.doc.resolve(from).parent.type.name === 'toggle_summary' && !alt.startsWith('audio:')) {
+				const before = state.doc.textBetween(Math.max(0, from - 1), from);
+				view.dispatch(state.tr.insertText(`${before && before !== ' ' ? ' ' : ''}${titleImage(alt, blobRef)}`, from));
+				view.focus();
+				return;
+			}
 			const tr = state.tr.insert(from, imageNode);
 			view.dispatch(tr);
 			view.focus();
@@ -718,6 +729,8 @@
 			else showNotice($t(NO_FILES));
 		};
 		if (!secondary) window.addEventListener('kurumi-open-camera', handleCameraEvent);
+		// /transcribe: the recorder opens for the editor it was typed in.
+		editorContainer.addEventListener('kurumi-dictate', () => (showDictation = true));
 
 		// Listen for external text insertion (image/camera buttons in the
 		// memory page fire this to insert into the editor at cursor).
@@ -883,6 +896,10 @@
 			}}
 			onClose={() => (showCamera = false)}
 		/>
+	{/if}
+
+	{#if showDictation}
+		<InlineDictation onText={(text) => insertTextAtCursor(`${text} `)} onClose={() => (showDictation = false)} />
 	{/if}
 
 	{#if isTouch && editorFocused && readyEditor}
@@ -1755,6 +1772,30 @@
 	}
 
 	/* An empty title: the word Toggle, faint, until one is typed */
+	/* A picture in a title: its Markdown out of sight, the picture under the words. */
+	:global(.milkdown .kurumi-toggle-title-source) {
+		display: none;
+	}
+
+	:global(.milkdown .kurumi-toggle-title-image) {
+		display: block;
+		margin-top: 0.375rem;
+		font-weight: 400;
+		user-select: none;
+	}
+
+	:global(.milkdown .kurumi-toggle-title-image img) {
+		display: block;
+		max-width: min(100%, 32rem);
+		max-height: 24rem;
+		border-radius: var(--radius-md);
+	}
+
+	:global(.milkdown .kurumi-toggle-title-image.is-missing)::after {
+		content: '🖼';
+		opacity: 0.5;
+	}
+
 	:global(.milkdown .kurumi-toggle-summary:has(> br:only-child)::before) {
 		content: 'Toggle';
 		float: left;

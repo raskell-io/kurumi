@@ -230,9 +230,10 @@ In a client configured by a JSON file (Claude Desktop, Cursor):
 | `neighbours` | The part of the graph around a thing, one or two steps out |
 | `guide` | The folder's own guide for agents that edit its files |
 | `propose_relation` | Suggests a [connection](organize-and-recall.md#connections-how-things-relate). You confirm or dismiss it in Kurumi; until then it is not a fact |
+| `add_cards` | Adds [study cards](study.md#cards-without-writing-them-one-by-one) to a note, new or existing, as toggles |
 | `add_note` | Adds a note as a file, which Kurumi takes in at its next sync |
 
-Writing is narrow on purpose: a new note, and proposals. `--read-only` leaves
+Writing is narrow on purpose: a new note, study cards, and proposals. `--read-only` leaves
 both out. It reads the folder at each call, so it is as current as the last
 sync, and it never reads a note in the Trash.
 

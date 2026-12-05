@@ -3,6 +3,8 @@
 	import { handleAttachmentClick } from '$lib/attachments';
 	import { openImageFromContainer, isViewable } from '$lib/stores/imageViewer';
 	import { marked } from 'marked';
+	// A file without imports of its own: nothing of the editor comes along.
+	import { titleImagesToHtml } from '$lib/editor/toggle-markdown';
 	import { renderMermaid } from '$lib/mermaid';
 	import { renderMath } from '$lib/math';
 	import { parseWikilink, wikilinkLabel, markdownSection, markdownBlock } from '$lib/wikilinks';
@@ -159,8 +161,9 @@
 		});
 
 		// --- Toggles: <details> already supported by GFM ---
-		// No preprocessing needed; marked handles <details>/<summary>
-		// natively when using GFM. We just style them.
+		// marked handles <details>/<summary> natively when using GFM. A title
+		// is raw HTML to it, so a picture written there is turned into one here.
+		md = titleImagesToHtml(md);
 
 		// --- Memory embeds: ![[Title]] ---
 		// Inline-render another memory's content. For the rendered view,
@@ -1149,6 +1152,13 @@
 		color: var(--color-text);
 		cursor: pointer;
 		user-select: none;
+	}
+
+	.markdown-content :global(details summary img) {
+		display: block;
+		max-width: min(100%, 32rem);
+		margin-top: 0.375rem;
+		border-radius: var(--radius-md);
 	}
 
 	.markdown-content :global(details summary::-webkit-details-marker) {

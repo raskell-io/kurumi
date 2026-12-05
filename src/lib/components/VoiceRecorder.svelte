@@ -4,7 +4,7 @@
 
 <script lang="ts">
 	import { Mic, Square, Pause, Play, AlertCircle } from 'lucide-svelte';
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n';
 
 	export type AudioSources = 'mic' | 'mic+tab';
@@ -17,9 +17,11 @@
 		 *  modal can avoid dismissing mid-recording. */
 		onStateChange?: (state: RecorderState) => void;
 		audioSources?: AudioSources;
+		/** Start recording as soon as it is shown (dictation into a note), instead of waiting for the button. */
+		autoStart?: boolean;
 	}
 
-	let { onComplete, onCancel, onStart, onStateChange, audioSources = 'mic' }: Props = $props();
+	let { onComplete, onCancel, onStart, onStateChange, audioSources = 'mic', autoStart = false }: Props = $props();
 
 	let recorderState = $state<RecorderState>('idle');
 
@@ -31,6 +33,9 @@
 	let startButton: HTMLButtonElement | undefined = $state();
 	$effect(() => {
 		startButton?.focus();
+	});
+	onMount(() => {
+		if (autoStart) void startRecording();
 	});
 	let errorMessage = $state<string | null>(null);
 	let elapsedMs = $state(0);

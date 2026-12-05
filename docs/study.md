@@ -32,8 +32,44 @@ The squared norm of the weights, scaled by λ.
 - An empty toggle isn't a card. Study lists those at the bottom.
 - A formula (`$x^2$`), `code` or emphasis in the title is drawn when the
   card is asked.
+- **A picture in the question:** paste or drop an image while the cursor is
+  in the toggle's title. It shows under the title in the note and is part of
+  the question in Study ("What does this matrix show?" with the matrix), with
+  the answer still hidden. Pictures inside the toggle belong to the answer.
 - *Study* in the row of buttons under a note's title starts on that
   note's cards. The sidebar shows how many cards are due.
+
+## Cards without writing them one by one
+
+You don't have to make toggles by hand. Three ways to have them written:
+
+**Ask any chat assistant, then paste.** Give Claude, ChatGPT or another
+assistant your lecture notes or a chapter and ask for cards. Copy its answer
+and paste it into a note: every card arrives as a toggle. A prompt that works:
+
+> Make study cards from the text below. Write each card as two lines,
+> `Q: <question>` and `A: <answer>`, with an empty line between cards. One
+> thing per question. Answers short enough to check myself against. Formulas
+> in LaTeX between dollar signs.
+
+Kurumi reads two shapes when you paste:
+
+- `Q: … A: …` pairs (also *Question / Answer*, *Frage / Antwort*, numbered or
+  bold), when the pasted text is a list of at least two such pairs;
+- `<details><summary>question</summary>answer</details>`, in whatever layout
+  the assistant chose: on one line, indented, or wrapped in a code block.
+
+Anything else you paste is left as it is. Formulas in the answers arrive as
+formulas ([pasting](editor.md#pasting)).
+
+**Ask Kurumi's assistant** (with a model set up, see [AI](ai.md)): "make
+cards from this note" adds them to the note as toggles, shown as a change you
+can undo.
+
+**From Claude Code, Claude Desktop or Cursor**, through the
+[MCP server](ai.md#agents-outside-kurumi-the-mcp-server): its `add_cards`
+tool puts cards into a note of your synced folder, a new one or one that
+exists.
 
 ## Decks come from where the note is
 

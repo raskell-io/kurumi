@@ -94,7 +94,7 @@ describe('MCP server for a synced folder', () => {
 		expect(result).toMatchObject({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'kurumi' } });
 		expect(result.instructions).toContain('proposed');
 		const { result: listed } = await request('tools/list');
-		expect(listed.tools.map((t: { name: string }) => t.name)).toEqual(['search', 'about', 'read_note', 'list', 'neighbours', 'guide', 'propose_relation', 'add_note']);
+		expect(listed.tools.map((t: { name: string }) => t.name)).toEqual(['search', 'about', 'read_note', 'list', 'neighbours', 'guide', 'propose_relation', 'add_cards', 'add_note']);
 		expect(listed.tools.find((t: { name: string }) => t.name === 'about').annotations.readOnlyHint).toBe(true);
 		expect((await request('ping')).result).toEqual({});
 		expect((await request('nothing/like/this')).error?.message).toContain('Method not found');
@@ -167,12 +167,26 @@ describe('MCP server for a synced folder', () => {
 		expect((await call('search', { query: 'liked' })).text).toContain('### Pilot findings');
 	});
 
+	it('adds study cards as toggles, to a note that exists or a new one', async () => {
+		const done = await call('add_cards', { note: 'roadmap', cards: [{ question: 'When do we <b>launch</b>?', answer: 'In **December**.' }, { question: '', answer: 'dropped' }] });
+		expect(done.text).toBe('Added 1 card to the note "Roadmap". They show up under Study once Kurumi has synced.');
+		const roadmap = readFileSync(join(dir, 'roadmap.md'), 'utf8');
+		expect(roadmap).toMatch(/^---\nid: n2\nname: "Roadmap"\nmodified: 20\d\d-.+Z\ntags: \[\]\n---\nThe plan for next year\.\n\n<details>\n<summary>When do we launch\?<\/summary>\n\nIn \*\*December\*\*\.\n\n<\/details>\n$/);
+		expect(roadmap).not.toContain('2026-11-10T09:00:00.000Z');
+		const fresh = await call('add_cards', { note: 'Systems cards', folder: 'reading', cards: [{ question: 'What is a stock?', answer: 'An accumulation.' }, { question: 'What is a flow?', answer: 'A rate of change.' }] });
+		expect(fresh.text).toContain('file reading/systems-cards.md');
+		expect(fresh.text).toContain('It holds 2 cards, which show up under Study.');
+		expect(readFileSync(join(dir, 'reading', 'systems-cards.md'), 'utf8').match(/<details>\n<summary>/g)).toHaveLength(2);
+		expect((await call('add_cards', { note: 'x', cards: [] })).text).toContain('No cards');
+	});
+
 	it('writes nothing when started read-only', async () => {
 		const quiet = start(['--read-only']);
 		try {
 			await request('initialize', { clientInfo: { name: 'Reader' } }, quiet);
 			const { result } = await request('tools/list', {}, quiet);
 			expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['search', 'about', 'read_note', 'list', 'neighbours', 'guide']);
+			expect((await request('tools/call', { name: 'add_cards', arguments: { note: 'x', cards: [] } }, quiet)).error?.message).toContain('Unknown tool');
 			expect((await request('tools/call', { name: 'add_note', arguments: { title: 'x', body: 'y' } }, quiet)).error?.message).toContain('Unknown tool');
 		} finally {
 			quiet.kill();

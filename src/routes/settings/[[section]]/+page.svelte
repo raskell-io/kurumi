@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { megabytes } from '$lib/inference/load-progress';
 	import { noteBackupMade } from '$lib/storage-risk';
 	import { releaseNotesUrl } from '$lib/whats-new';
 	import { explainSyncError } from '$lib/sync/explain';
@@ -107,6 +108,7 @@
 		embedModelId,
 		embedModelLabel,
 		localModelStatus,
+		retryPipeline,
 		preloadPipeline,
 		clearLocalModelCache,
 		type WhisperModelSize,
@@ -1207,16 +1209,29 @@
 	{/if}
 {/snippet}
 
-{#snippet modelStatusLine(status: ModelStatus, onDownload: () => void)}
-	<div class="mt-2 flex flex-wrap items-center gap-2">
+{#snippet modelStatusLine(status: ModelStatus, onDownload: () => void, onRetry: () => void = onDownload)}
+	<div class="mt-2 flex flex-wrap items-center gap-2" data-model-status={status.state}>
 		{#if status.state === 'ready'}
 			<span class="k-badge k-badge-success">{$t('Ready')}</span>
 		{:else if status.state === 'loading'}
 			<span class="k-badge k-badge-accent">
 				{@render spinner()}
-				{$t('Downloading {n}%', { n: Math.round(status.progress) })}
+				{#if status.phase === 'preparing'}
+					{$t('Setting the model up…')}
+				{:else}
+					{$t('Downloading {n}%', { n: Math.round(status.progress) })}
+				{/if}
 			</span>
-			<span class="text-xs text-[var(--color-text-faint)]">{status.phase}</span>
+			<!-- One figure over all the model's files, with how much that is. -->
+			{#if status.phase === 'preparing'}
+				<span class="text-xs text-[var(--color-text-faint)]">{$t('Downloaded. This step can take a minute or two the first time.')}</span>
+			{:else if status.totalBytes}
+				<span class="text-xs tabular-nums text-[var(--color-text-faint)]">{$t('{done} of {total} MB', { done: megabytes(status.loadedBytes ?? 0), total: megabytes(status.totalBytes) })}</span>
+			{/if}
+			{#if status.stalled}
+				<span class="text-xs text-[var(--color-danger)]" role="status" data-model-stalled>{$t('Nothing has arrived for a while.')}</span>
+				<button type="button" onclick={onRetry} class="k-btn k-btn-sm" data-model-retry>{$t('Start again')}</button>
+			{/if}
 		{:else if status.state === 'error'}
 			<span class="k-badge k-badge-danger">{$t('Error')}</span>
 			<span class="min-w-0 text-xs text-[var(--color-danger)]">{status.error}</span>
@@ -1226,7 +1241,7 @@
 		{#if status.state !== 'loading' && status.state !== 'ready'}
 			<button type="button" onclick={onDownload} class="k-btn k-btn-sm">
 				<Download class="h-3.5 w-3.5" />
-				{$t('Download now')}
+				{status.state === 'error' ? $t('Try again') : $t('Download now')}
 			</button>
 		{/if}
 	</div>
@@ -2081,7 +2096,7 @@
 							<div class="set-row-text">
 								<label for="whisper-model" class="set-row-label">{$t('Speech to text')}</label>
 								<p class="set-row-help">{$t('Turns voice memos and meetings into text.')}</p>
-								{@render modelStatusLine(whisperStatus, () => preloadPipeline('transcribe', currentWhisperModelId, { dtype: 'fp32' }))}
+								{@render modelStatusLine(whisperStatus, () => preloadPipeline('transcribe', currentWhisperModelId, { dtype: 'fp32' }), () => void retryPipeline('transcribe', currentWhisperModelId, { dtype: 'fp32' }).catch(() => {}))}
 							</div>
 							<select
 								id="whisper-model"
@@ -2112,7 +2127,7 @@
 							<div class="set-row set-row-nested">
 								<div class="set-row-text">
 									<label for="text-model" class="set-row-label">{$t('Model')}</label>
-									{@render modelStatusLine(textStatus, () => preloadPipeline('text-generation', currentTextModelId))}
+									{@render modelStatusLine(textStatus, () => preloadPipeline('text-generation', currentTextModelId), () => void retryPipeline('text-generation', currentTextModelId).catch(() => {}))}
 								</div>
 								<select
 									id="text-model"
@@ -2151,7 +2166,7 @@
 							<div class="set-row set-row-nested">
 								<div class="set-row-text">
 									<label for="embed-model" class="set-row-label">{$t('Model')}</label>
-									{@render modelStatusLine(embedStatus, () => preloadPipeline('embed', currentEmbedModelId))}
+									{@render modelStatusLine(embedStatus, () => preloadPipeline('embed', currentEmbedModelId), () => void retryPipeline('embed', currentEmbedModelId).catch(() => {}))}
 								</div>
 								<select
 									id="embed-model"

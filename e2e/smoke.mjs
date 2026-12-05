@@ -2877,6 +2877,114 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'cards from elsewhere: pasted toggles and question-answer pairs, a picture in the question, and dictation into a note'(browser) {
+		const { page, errors } = await freshPage(browser);
+		// Speech to text by the remote provider here (the on-device model would be a download), and a microphone that hums
+		await page.evaluate(() => {
+			localStorage.setItem('kurumi-openai-key', 'sk-test');
+			localStorage.setItem('kurumi-local-inference', JSON.stringify({ enabled: false }));
+		});
+		await page.evaluateOnNewDocument(() => {
+			navigator.mediaDevices.getUserMedia = async () => {
+				const audio = new AudioContext();
+				const out = audio.createMediaStreamDestination();
+				const tone = audio.createOscillator();
+				tone.connect(out);
+				tone.start();
+				return out.stream;
+			};
+		});
+		await page.setRequestInterception(true);
+		page.on('request', (req) => {
+			const url = req.url();
+			if (!url.startsWith('https://api.openai.com/v1/')) return req.continue();
+			const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST' };
+			if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+			if (url.includes('/audio/transcriptions')) return req.respond({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ text: 'Cedric wants the report by Friday.' }) });
+			return req.respond({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ choices: [{ message: { content: '{}' } }] }) });
+		});
+		await page.reload({ waitUntil: 'load' });
+		await page.waitForSelector('aside');
+		await sleep(800);
+		const paste = (data) =>
+			page.evaluate((data) => {
+				const dt = new DataTransfer();
+				for (const [k, v] of Object.entries(data)) dt.setData(k, v);
+				document.querySelector('main .ProseMirror').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+			}, data);
+		const toggles = () => page.$$eval('main .ProseMirror .kurumi-toggle-summary', (ts) => ts.map((t) => t.textContent));
+
+		// What an assistant answers when asked for cards: <details> all on one line, inside a code block
+		await newNote(page, 'Cards');
+		await page.click('main .ProseMirror');
+		await paste({ 'text/plain': 'Here are your cards:\n\n```html\n<details><summary>What is a <b>stock</b>?</summary>An accumulation, like water in a tub.</details>\n<details><summary>What is a flow?</summary>A rate of change.</details>\n```' });
+		await settled(toggles, (ts) => ts.length === 2);
+		assert.deepEqual(await toggles(), ['What is a stock?', 'What is a flow?']);
+		await savedBody(page, 'Cards', /<details>\n<summary>What is a stock\?<\/summary>\n\nAn accumulation, like water in a tub\.\n\n<\/details>\n\n<details>\n<summary>What is a flow\?<\/summary>/);
+		// The same from a rendered answer (HTML on the clipboard), and from plain question-answer pairs
+		await page.keyboard.press('Enter');
+		await paste({ 'text/plain': 'What is feedback? A loop.', 'text/html': '<p>One more:</p><details><summary>What is <strong>feedback</strong>?</summary><p>A loop that acts back on its cause.</p></details>' });
+		await settled(toggles, (ts) => ts.length === 3);
+		await page.keyboard.press('Enter');
+		await paste({ 'text/plain': 'Q: What is a delay?\nA: The time between a cause and its effect.\n\nQ: What is a goal?\nA: What a balancing loop steers toward.' });
+		await settled(toggles, (ts) => ts.length === 5);
+		assert.deepEqual((await toggles()).slice(2), ['What is feedback?', 'What is a delay?', 'What is a goal?']);
+		// A text that only mentions a question stays text
+		await paste({ 'text/plain': 'Q: is this one card? Not on its own.' });
+		await sleep(300);
+		assert.equal((await toggles()).length, 5);
+
+		// A picture pasted into a question is part of the question: shown under the title, and asked in Study
+		await newNote(page, 'Pictures');
+		await page.click('main .ProseMirror');
+		await page.keyboard.type('/toggle');
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('main .ProseMirror .kurumi-toggle-summary');
+		await page.keyboard.type('What does this matrix show?');
+		await page.evaluate(async () => {
+			const c = document.createElement('canvas');
+			c.width = 400;
+			c.height = 300;
+			c.getContext('2d').fillRect(0, 0, 400, 300);
+			const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+			const dt = new DataTransfer();
+			dt.items.add(new File([blob], 'matrix.png', { type: 'image/png' }));
+			document.querySelector('main .ProseMirror').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+		});
+		await page.waitForSelector('main .ProseMirror .kurumi-toggle-title-image img[src^="blob:http"]', { timeout: 15000 });
+		// Not a picture block that fell out of the title
+		assert.equal((await page.$$('main .ProseMirror .kurumi-toggle-content img:not(.ProseMirror-separator)')).length, 1);
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Features 7 to 9 move together.');
+		await savedBody(page, 'Pictures', /<summary>What does this matrix show\? !\[matrix\]\(blob:[0-9A-Za-z]+\)<\/summary>\n\nFeatures 7 to 9 move together\./);
+		// With the cursor elsewhere the picture's Markdown is out of sight in the title
+		await page.waitForFunction(() => getComputedStyle(document.querySelector('main .ProseMirror .kurumi-toggle-title-source')).display === 'none');
+		await page.goto(`${BASE}/#/study`, { waitUntil: 'load' });
+		await page.waitForSelector('[data-testid="study-start"]:not([disabled])', { timeout: 15000 });
+		const decks = await page.$eval('.decks', (d) => d.textContent);
+		assert.doesNotMatch(decks, /blob:/);
+		await page.click('[data-deck="Pictures"] .go button.k-btn');
+		await page.waitForSelector('[data-testid="study-front"] img[src^="blob:http"]', { timeout: 15000 });
+		assert.match(await page.$eval('[data-testid="study-front"]', (f) => f.textContent), /What does this matrix show\?/);
+		assert.equal(await page.$('[data-testid="study-back"]'), null);
+		await page.keyboard.press('Escape');
+
+		// /transcribe: a recorder opens in the note and starts; what was said lands at the cursor
+		await newNote(page, 'Meeting with Cedric');
+		await page.click('main .ProseMirror');
+		await page.keyboard.type('Notes: ');
+		await page.keyboard.type('/transcribe');
+		await page.waitForFunction(() => [...document.querySelectorAll('.slash-menu [role="option"], .slash-command-menu button, [data-slash-item]')].length > 0 || !!document.querySelector('[class*="slash"]'));
+		await page.keyboard.press('Enter');
+		await page.waitForSelector('[data-testid="inline-dictation"][data-phase="recording"]');
+		await page.waitForSelector('[data-testid="inline-dictation"] button[aria-label="Stop recording"]', { timeout: 10000 });
+		await sleep(700);
+		await page.click('[data-testid="inline-dictation"] button[aria-label="Stop recording"]');
+		await page.waitForFunction(() => !document.querySelector('[data-testid="inline-dictation"]'), { timeout: 15000 });
+		await savedBody(page, 'Meeting with Cedric', /^Notes: Cedric wants the report by Friday\.\s*$/);
+		assert.deepEqual(errors, []);
+	},
+
 	async 'practice exams: PDFs become exercises, sorted by how often their type comes up, solved and repeated'(browser) {
 		const { page, errors } = await freshPage(browser);
 		await page.goto(`${BASE}/#/study`, { waitUntil: 'load' });

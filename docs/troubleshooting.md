@@ -64,7 +64,7 @@ More on the git agent: [agent/README.md](../agent/README.md).
 
 | Problem | What to do |
 |---------|------------|
-| Transcription stuck on "downloading" | Settings → Local AI → clear the model cache and download again |
+| The speech model seems stuck while loading | Settings → Local AI shows how far it is: one percentage over all its files, with the megabytes. *Setting the model up…* after the download can take a minute or two the first time. If it says *Nothing has arrived for a while*, press *Start again*: what had arrived is kept. If that doesn't help, clear the model cache there and download again |
 | Ask Kurumi asks for setup | Add an API key (Settings → AI assistant) or turn on a local text model (Settings → Local AI) |
 | Transcribing offline fails | The Whisper model hasn't been downloaded on this device yet: Settings → Local AI → *Download all* while online |
 

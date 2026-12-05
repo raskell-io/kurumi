@@ -109,8 +109,15 @@ own. Settings → Local AI → *Suggestions while writing* turns both off.
 
 Type `/` for blocks: headings, lists, checkbox, quote, divider, code
 block, table, two or three columns, callouts, highlight, toggle, image,
-*Take photo*, embed another note, math, a date, a person, a tag, a link, a
-**database** (a new one, shown in the note) and a **live query**.
+*Take photo*, *Transcribe*, embed another note, math, a date, a person, a
+tag, a link, a **database** (a new one, shown in the note) and a **live
+query**.
+
+**`/transcribe`** dictates into the note: a small recorder opens and starts
+at once; speak, press stop, and what you said is put as text where the cursor
+is. It uses the speech-to-text you have set up ([AI](ai.md)): on your device,
+or a remote one. The recording isn't kept; for a recording with its summary
+and follow-ups, use a [voice memo](capture.md#voice-memos).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/slash-menu-dark.webp">

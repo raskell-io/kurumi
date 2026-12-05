@@ -12,6 +12,8 @@
  *   Code still becomes a code block (Milkdown), unless it's a markdown file.
  * - HTML copied from Kurumi itself, and plain text only: left to the
  *   default handling, which already round-trips correctly.
+ * - Toggles: <details> in any shape, and "Q: … A: …" pairs, become toggles
+ *   (paste-toggles.ts): study cards an assistant wrote arrive as cards.
  * - Formulas: a rendered one becomes `$…$` or a `$$` block from the TeX
  *   it was drawn from; in plain text, TeX's own `\( … \)` and `\[ … \]`
  *   do (paste-math.ts).
@@ -27,8 +29,9 @@ import { toMarkdown } from 'mdast-util-to-markdown';
 import { gfmToMarkdown } from 'mdast-util-gfm';
 import { getMarkdownParser } from './blocks';
 import { hasTexDelimiters, mathToken, restoreMath, texDelimitersToDollars } from './paste-math';
+import { hasToggles, liftToggles, pastedToggles, restoreToggles } from './paste-toggles';
 
-const STRUCTURE = 'h1,h2,h3,h4,h5,h6,ul,ol,li,table,pre,code,blockquote,strong,b,em,i,a[href],img,hr';
+const STRUCTURE = 'h1,h2,h3,h4,h5,h6,ul,ol,li,table,pre,code,blockquote,strong,b,em,i,a[href],img,hr,details';
 const LANGUAGE = /(?:^|\s)(?:language|lang)-([\w+#.-]+)/;
 /** A rendered formula that carries its TeX source (KaTeX and MathML as ChatGPT and Claude show them). */
 const MATH = '.katex, math, [data-math]';
@@ -96,6 +99,7 @@ function cleanHtml(doc: Document): void {
 export function htmlToMarkdown(html: string): string {
 	const doc = new DOMParser().parseFromString(html, 'text/html');
 	const formulas = liftMath(doc);
+	const toggles = liftToggles(doc);
 	cleanHtml(doc);
 	const mdast = toMdast(fromDom(doc.body));
 	const markdown = toMarkdown(mdast, {
@@ -104,7 +108,12 @@ export function htmlToMarkdown(html: string): string {
 		fences: true,
 		rule: '-'
 	}).trim();
-	return restoreMath(markdown, formulas);
+	return restoreToggles(restoreMath(markdown, formulas), toggles);
+}
+
+/** Pasted text as the Markdown to insert: toggles in any shape (or "Q: A:" pairs) as toggles, TeX delimiters as formulas. */
+function fromText(text: string): string {
+	return texDelimitersToDollars(pastedToggles(text) ?? text);
 }
 
 function insertMarkdown(view: EditorView, markdown: string): boolean {
@@ -142,17 +151,20 @@ export const pasteMarkdownPlugin = $prose(
 						}
 					})();
 					if (vscodeMode && vscodeMode !== 'markdown') return false;
-					if (vscodeMode === 'markdown') return insertMarkdown(view, texDelimitersToDollars(text));
+					if (vscodeMode === 'markdown') return insertMarkdown(view, fromText(text));
 					if (html.includes('data-pm-slice')) return false; // our own copy
 					// Plain text is left to the default handling, unless it holds
 					// formulas in TeX's own delimiters (a chat's Copy button).
-					if (!html) return hasTexDelimiters(text) ? insertMarkdown(view, texDelimitersToDollars(text)) : false;
+					// ...or toggles: an assistant asked for study cards writes <details>, or "Q: … A: …".
+					if (!html) return hasTexDelimiters(text) || pastedToggles(text) !== null ? insertMarkdown(view, fromText(text)) : false;
 
 					const probe = new DOMParser().parseFromString(html, 'text/html');
+					// <details> shown as text (the assistant printed the tags): the plain text has them as written.
+					if (hasToggles(text) && !probe.body.querySelector('details')) return insertMarkdown(view, fromText(text));
 					if (probe.body.querySelector(STRUCTURE) || probe.body.querySelector(MATH)) {
 						return insertMarkdown(view, htmlToMarkdown(html));
 					}
-					return text ? insertMarkdown(view, texDelimitersToDollars(text)) : false;
+					return text ? insertMarkdown(view, fromText(text)) : false;
 				}
 			}
 		})

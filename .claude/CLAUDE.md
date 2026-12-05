@@ -264,6 +264,23 @@ OpenAI to MMS when the API key is missing.
   block, a click below it, and Enter on an empty last line of the last column
   do the same. The line is made only when asked for, never on load: opening a
   note must not change it (`trailing.ts` only acts after an edit)
+- Toggles from elsewhere (`editor/paste-toggles.ts`, pure): pasted `<details>`
+  in any layout (one line, indented, inside a ```html block) and lists of
+  "Q: … A: …" pairs (strict: at least two, nothing else in the text) become
+  toggles; `<details>` elements in copied HTML are lifted out before the
+  HTML → Markdown step and put back as tags, like formulas. The MCP server's
+  `add_cards` writes the same shape (`toggleMarkdown`)
+- A picture in a toggle's title: the title is text only (`[^<\n]*` between
+  the summary tags), so it is written there as `![alt](blob:<id>)`
+  (`titleImage` in `toggle-markdown.ts`); pasting or dropping an image with
+  the cursor in a title inserts that text (`insertImageNode` in Editor.svelte).
+  Drawn by decorations in `toggle.ts` (source hidden unless the cursor is in
+  the title, a preview widget after it), by Study's question, and by
+  `titleImagesToHtml` in MarkdownRenderer. `titleText` gives a title as words
+- `/transcribe` (`InlineDictation.svelte`): the slash command dispatches
+  `kurumi-dictate` on the editor's own DOM, the Editor opens a recorder that
+  starts at once (`VoiceRecorder` `autoStart`), and the text from
+  `provider.transcribe` goes in at the cursor. The recording isn't kept
 - Toggle headings: `editor/headingFold.ts`, folds per device in localStorage
   (`kurumi-folds:<noteId>`), never in the markdown
 - Vim mode: `editor/vim.ts` (opt-in, `kurumi-vim`). The layout's Escape handler
@@ -894,6 +911,16 @@ OpenAI to MMS when the API key is missing.
   space used, version (`__KURUMI_VERSION__`), and resets the offline copy
 
 ### Performance notes
+- Speech to text runs in a worker too (`inference/speech.worker.ts`; on the
+  main thread, setting Whisper up and running it froze the page, which looked
+  like a model that had stopped loading). A recording the worker fails at is
+  done on the page instead. `load-progress.ts` (pure) adds transformers.js's
+  per-file reports up into one figure with megabytes and names the set-up
+  phase after the last file; a watchdog in `local-models.ts` marks a load
+  `stalled` when nothing was heard for longer than its phase allows, and
+  `retryPipeline` starts it over (a superseded load must not report: `current()`).
+  **Not covered by a browser test:** puppeteer can't reliably intercept a
+  worker's first requests, and the real model is a 150 MB download
 - Embeddings run in a Web Worker (`inference/embed.worker.ts`, wired
   through `loadPipeline('embed')`); vectors are cached in memory and
   searches don't wait for a big re-index

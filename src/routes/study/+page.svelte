@@ -18,6 +18,7 @@
 	import { GRADES, grade, isNew, newMemory, preview, type Grade } from '$lib/study/scheduler';
 	import { afterAnswer, buildQueue } from '$lib/study/session';
 	import { backOf, signature } from '$lib/study/toggles';
+	import { titleText } from '$lib/editor/toggle-markdown';
 
 	// The clock the counts are taken at: moved on when something is answered and once a minute.
 	let now = $state(new Date());
@@ -397,7 +398,7 @@
 					<ul>
 						{#each changed as card (card.id)}
 							<li>
-								<span class="min-w-0 flex-1 truncate">{card.title || $t('Untitled')}</span>
+								<span class="min-w-0 flex-1 truncate">{titleText(card.title, $t('(picture)')) || $t('Untitled')}</span>
 								<button class="k-btn k-btn-sm" onclick={() => updateStudyCard({ id: card.id, noteId: card.noteId, vaultId: $currentVaultId }, { seen: signature(card) })}>{$t('Keep')}</button>
 								<button class="k-btn k-btn-sm" onclick={() => updateStudyCard({ id: card.id, noteId: card.noteId, vaultId: $currentVaultId }, { seen: signature(card), memory: null })}><RotateCcw class="h-3.5 w-3.5" />{$t('Start over')}</button>
 							</li>
@@ -418,7 +419,7 @@
 						{/each}
 						{#each $studyIndex.off as card (card.id)}
 							<li>
-								<span class="min-w-0 flex-1 truncate">{card.title || $t('Untitled')}</span>
+								<span class="min-w-0 flex-1 truncate">{titleText(card.title, $t('(picture)')) || $t('Untitled')}</span>
 								<button class="k-btn k-btn-sm" onclick={() => updateStudyCard({ id: card.id, noteId: card.noteId, vaultId: $currentVaultId }, { off: false })}>{$t('Study again')}</button>
 							</li>
 						{/each}
@@ -431,7 +432,7 @@
 					<summary>{$t.n($studyIndex.empty.length, '{n} empty toggle, left out', '{n} empty toggles, left out')}</summary>
 					<ul>
 						{#each $studyIndex.empty as item, at (at)}
-							<li><a href="/memory/{item.noteId}" class="min-w-0 flex-1 truncate">{item.noteTitle || $t('Untitled')} › {item.title || $t('Untitled')}</a></li>
+							<li><a href="/memory/{item.noteId}" class="min-w-0 flex-1 truncate">{item.noteTitle || $t('Untitled')} › {titleText(item.title, $t('(picture)')) || $t('Untitled')}</a></li>
 						{/each}
 					</ul>
 				</details>
@@ -770,6 +771,14 @@
 		font-weight: 600;
 		line-height: 1.3;
 		color: var(--color-text);
+	}
+
+	.front :global(.markdown-content img) {
+		display: block;
+		max-width: 100%;
+		max-height: 60vh;
+		margin-top: 0.75rem;
+		border-radius: var(--radius-md);
 	}
 
 	.front :global(.markdown-content),
