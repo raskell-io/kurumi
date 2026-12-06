@@ -18,7 +18,7 @@
 
 <ReadNav {breadcrumbs} />
 
-<div class="k-page">
+<div class="k-page k-page-reading">
 	<header class="k-page-header">
 		<div class="min-w-0">
 			<p class="eyebrow"><Tag class="h-3.5 w-3.5 text-[var(--color-ref-tag)]" /> {$t('Tag')}</p>

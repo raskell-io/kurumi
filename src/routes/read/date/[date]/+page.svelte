@@ -42,7 +42,7 @@
 
 <ReadNav {breadcrumbs} />
 
-<div class="k-page">
+<div class="k-page k-page-reading">
 	<header class="k-page-header">
 		<div class="min-w-0">
 			<p class="eyebrow">

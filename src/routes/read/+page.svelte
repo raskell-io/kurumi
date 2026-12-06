@@ -147,7 +147,7 @@
 
 <ReadNav showSearch={false} />
 
-<div class="k-page">
+<div class="k-page k-page-reading">
 	<header class="k-page-header">
 		<div class="min-w-0">
 			<h1 class="k-page-title">{$currentVault?.name || $t('Notes')}</h1>

@@ -23,7 +23,7 @@
 
 <ReadNav {breadcrumbs} />
 
-<div class="k-page">
+<div class="k-page k-page-reading">
 	{#if folder}
 		<header class="k-page-header">
 			<div class="min-w-0">

@@ -4609,7 +4609,7 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
-	async 'content width: narrow by default, wide and full in Appearance, on every page'(browser) {
+	async 'content width: notes at a reading width, lists somewhat wider, wide and full in Appearance'(browser) {
 		const { page, errors } = await freshPage(browser);
 		await page.setViewport({ width: 1800, height: 900 });
 		const id = await page.evaluate(async () => {
@@ -4629,6 +4629,14 @@ const scenarios = {
 			for (const b of buttons) if ((await b.evaluate((e) => e.textContent.trim())) === label) await b.click();
 		};
 		const narrow = await column();
+		// A list is scanned, not read: it gets more room than a note, less than the window
+		await page.goto(`${BASE}/#/projects`, { waitUntil: 'load' });
+		await page.waitForSelector('.k-page');
+		const list = await page.$eval('.k-page', (el) => Math.round(el.getBoundingClientRect().width));
+		await page.goto(`${BASE}/#/read`, { waitUntil: 'load' });
+		// Its own marker, not .k-page: the page before is still up for a moment
+		await page.waitForSelector('.k-page-reading');
+		const reading = await page.$eval('.k-page-reading', (el) => Math.round(el.getBoundingClientRect().width));
 		await pick('Wide');
 		const wide = await column();
 		await pick('Full');
@@ -4641,17 +4649,19 @@ const scenarios = {
 			await page.goto(`${BASE}/#${path}`, { waitUntil: 'load' });
 			await page.reload({ waitUntil: 'load' });
 			await page.waitForSelector(selector);
-			await page.waitForFunction((s) => document.querySelector(s).getBoundingClientRect().width === 64 * 16, { timeout: 15000 }, selector).catch(() => {});
+			await page.waitForFunction((s) => document.querySelector(s).getBoundingClientRect().width === 76 * 16, { timeout: 15000 }, selector).catch(() => {});
 			return page.$eval(selector, (el) => Math.round(el.getBoundingClientRect().width));
 		};
 		const projects = await pageWidth('/projects', '.k-page');
 		const home = await pageWidth('/', '[data-testid="home-page"]');
 		assert.equal(narrow, 46 * 16);
+		assert.equal(list, 60 * 16);
+		assert.equal(reading, 46 * 16);
 		assert.equal(wide, 64 * 16);
 		assert.ok(full > wide + 200, `full ${full}`);
 		assert.ok(kept);
-		assert.equal(projects, 64 * 16);
-		assert.equal(home, 64 * 16);
+		assert.equal(projects, 76 * 16);
+		assert.equal(home, 76 * 16);
 		assert.deepEqual(errors, []);
 	},
 

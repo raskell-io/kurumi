@@ -13,7 +13,9 @@ Settings → Appearance sets the color theme (Catppuccin, Nord, Gruvbox,
 Solarized, Rosé Pine or Plain, each light and dark), the accent color (by
 default the color theme's own, or one of seven that stay the same in every
 theme), the editor font, its size, and the content width: Narrow (the default), Wide or
-Full. Each device keeps its own. There are four **editor fonts**, each for
+Full. Notes, Read mode and the daily note are narrowest, at a width that reads
+well; lists and other pages (References, People, To-dos, Study, projects) are
+somewhat wider, between that and the whole window. Each device keeps its own. There are four **editor fonts**, each for
 something: iA Writer Quattro (the default, a writer's duospace), Geist (the
 interface's plain sans), Newsreader (a book serif with true italics) and
 Atkinson Hyperlegible (drawn so no two characters look alike). They set the

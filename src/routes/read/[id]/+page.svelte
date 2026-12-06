@@ -292,7 +292,7 @@
 		</button>
 	{/if}
 {:else}
-	<div class="k-page">
+	<div class="k-page k-page-reading">
 		<div class="k-empty">
 			<FileQuestion />
 			<p class="k-empty-title">{$t('Note not found')}</p>

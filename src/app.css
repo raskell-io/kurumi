@@ -602,19 +602,28 @@
 	--accent-dark: #cba6f7;
 }
 
-/* Content width (Settings → Appearance): notes, Read mode and every page
-   built on .k-page, plus the home page. Narrow is the default: about 80
-   characters a line, which reads best. */
+/* Content width (Settings → Appearance), in two measures.
+   --note-width is for reading and writing: a note, Read mode, the daily
+   note. Narrow is the default there: about 80 characters a line, which
+   reads best.
+   --page-width is for everything else on .k-page and the home page:
+   lists, records, tables. Those are scanned, not read line by line, and at
+   the reading width they stood as a thin column in a wide window; at the
+   window's full width a row's name and its count drift too far apart. So
+   they sit between the two, and follow the same setting. */
 :root {
 	--note-width: 46rem;
+	--page-width: 60rem;
 }
 
 :root.note-width-wide {
 	--note-width: 64rem;
+	--page-width: 76rem;
 }
 
 :root.note-width-full {
 	--note-width: 100%;
+	--page-width: 100%;
 }
 
 /* Base styles */
@@ -1159,14 +1168,19 @@ textarea {
 	   then content sections. */
 	.k-page {
 		width: 100%;
-		max-width: var(--note-width);
+		max-width: var(--page-width);
 		margin: 0 auto;
 		padding: 2rem 1.25rem 6rem;
 	}
 
 	/* Calendars and grids need more room than reading does */
 	.k-page-wide {
-		max-width: max(var(--note-width), 76rem);
+		max-width: max(var(--page-width), 76rem);
+	}
+
+	/* A page that is read like a note keeps the note's measure */
+	.k-page-reading {
+		max-width: var(--note-width);
 	}
 
 	/* On a wide page, the heading (and anything else that should not move
@@ -1174,7 +1188,7 @@ textarea {
 	   List → Board, or opening Calendar, leaves the title where it was. */
 	.k-page-narrow {
 		width: 100%;
-		max-width: calc(var(--note-width) - 2.5rem);
+		max-width: calc(var(--page-width) - 2.5rem);
 		margin-inline: auto;
 	}
 
@@ -1184,7 +1198,7 @@ textarea {
 		}
 
 		.k-page-narrow {
-			max-width: calc(var(--note-width) - 5rem);
+			max-width: calc(var(--page-width) - 5rem);
 		}
 	}
 

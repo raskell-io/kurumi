@@ -302,8 +302,11 @@ OpenAI to MMS when the API key is missing.
   CSS snippet's plain `:root` wins), CSS snippet (`kurumi-custom-css`, a <style>
   after the app's, moved last again by the layout), accent
   colour (`accent-*` classes set `--accent-light/dark`), content width
-  (`note-width-*`, `--note-width`: notes, Read mode, `.k-page`, home; grids
-  use at least 76rem)
+  (`note-width-*` sets two measures: `--note-width` for what is read and
+  written, i.e. notes, Read mode and the daily note (`.k-page-reading`),
+  46rem by default; `--page-width` for every other `.k-page` and the home
+  page, 60rem by default, since lists are scanned and stood as a thin
+  column at the reading width; grids use at least 76rem)
 - Editor plugins register their UI callbacks per editor container
   (`editor/registry.ts`), so two editors can be open at once
 - Images in the editor (`editor/imageTools.ts`): pointing at one shows a

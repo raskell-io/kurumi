@@ -3322,7 +3322,7 @@
 	/* Sticky section nav only when there's room beside the content column */
 	@media (min-width: 1024px) {
 		.settings-page {
-			max-width: max(62rem, calc(var(--note-width) + 12rem));
+			max-width: max(62rem, calc(var(--page-width) + 2rem));
 		}
 
 		.settings-nav,

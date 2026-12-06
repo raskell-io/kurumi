@@ -17,6 +17,6 @@
 	});
 </script>
 
-<div class="k-page">
+<div class="k-page k-page-reading">
 	<p class="text-sm text-[var(--color-text-faint)]">{$t('Opening daily note…')}</p>
 </div>
