@@ -45,8 +45,8 @@ macOS; set `CHROME_PATH` to choose one.
 image and starts it once; a `v*` tag publishes it to
 `ghcr.io/raskell-io/kurumi-server`.
 
-`.github/workflows/deploy.yml` builds and publishes `main` to GitHub
-Pages (kurumi.raskell.io). Deploys don't wait for CI.
+Cloudflare Pages builds `main` and publishes it at kurumi.raskell.io
+(`npm run build && npm run site`, output `build`). Deploys do not wait for CI.
 
 `.github/workflows/desktop.yml` builds the desktop apps (`desktop/`,
 Tauri) for macOS, Windows and Linux and self-tests them, on changes to the
