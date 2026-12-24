@@ -57,7 +57,9 @@ import {
 	localFSVaultFolders,
 	localFSRemoveImported,
 	localFSExactFileExists,
-	localFSSignature,
+	localFSHasUnread,
+	localFSListing,
+	listingSignature,
 	type DiskMarkdownFile,
 	type DiskTree,
 	type MetadataFile,
@@ -914,6 +916,7 @@ async function runLocalFSSync(): Promise<{ success: boolean; error?: string }> {
 			rescued: []
 		};
 		const lastSyncedAt = get(syncState).lastSyncedAt;
+		const before = await localFSListing();
 		const tree = await localFSReadTree();
 		for (const file of tree.files) session.expected.set(file.path.toLowerCase(), hashText(file.content));
 		const metadataFiles = await localFSReadMetadata();
@@ -1022,7 +1025,11 @@ async function runLocalFSSync(): Promise<{ success: boolean; error?: string }> {
 		}
 
 		// Something left for the next run: no signature makes the watch start it.
-		session.state.signature = session.skipped ? null : await localFSSignature();
+		// That includes files added or edited since we read the folder, which a
+		// signature would otherwise pass off as synced.
+		const after = await localFSListing();
+		if (before && after && !session.skipped) session.skipped = await localFSHasUnread(before, after, session);
+		session.state.signature = session.skipped || !after ? null : listingSignature(after);
 		await saveFolderState(session.state);
 
 		if (session.failed.length > 0) {
@@ -1492,8 +1499,9 @@ function scheduleFolderWatch(delay: number): void {
 
 async function checkFolderForChanges(): Promise<void> {
 	if (getSyncMethod() !== 'local-fs' || localFSRun) return;
-	const signature = await localFSSignature(); // null without permission: that needs a click
-	if (signature === null) return;
+	const listing = await localFSListing(); // null without permission: that needs a click
+	if (listing === null) return;
+	const signature = listingSignature(listing);
 	if (signature === (await loadFolderState()).signature) {
 		settlingSignature = null;
 		return;

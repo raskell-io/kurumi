@@ -335,6 +335,7 @@ async function writeGuarded(
 		if (diskHash === hash) {
 			if (session.state.files[lowered] !== hash) await saveBaseText(lowered, content);
 			session.state.files[lowered] = hash;
+			session.expected.set(lowered, hash);
 			return true;
 		}
 		await rescueIfUnread(key, disk, session);
@@ -895,15 +896,18 @@ export async function localFSReadMetadata(): Promise<MetadataFile[]> {
 	return out;
 }
 
+/** Path → size and date of the files the watch looks at. */
+export type FolderListing = Map<string, string>;
+
 /**
- * A fingerprint of the folder from names, sizes and dates only, cheap enough
- * to compare every few seconds. Covers notes, Kurumi's metadata and blobs and
- * the database; skips other hidden entries (`.git`, …) and `node_modules`.
+ * The folder by names, sizes and dates only, cheap enough to compare every
+ * few seconds. Covers notes, Kurumi's metadata and blobs and the database;
+ * skips other hidden entries (`.git`, …) and `node_modules`.
  */
-export async function localFSSignature(): Promise<string | null> {
+export async function localFSListing(): Promise<FolderListing | null> {
 	const root = await getGrantedHandle();
 	if (!root) return null;
-	const parts: string[] = [];
+	const listing: FolderListing = new Map();
 	const walk = async (dir: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
 		const entries = (dir as FileSystemDirectoryHandle & {
 			values: () => AsyncIterableIterator<FileSystemHandle>;
@@ -917,12 +921,47 @@ export async function localFSSignature(): Promise<string | null> {
 			if (handle.kind === 'directory') await walk(handle as FileSystemDirectoryHandle, `${path}/`);
 			else if (handle.name !== AGENT_GUIDE_FILE) {
 				const file = await (handle as FileSystemFileHandle).getFile();
-				parts.push(`${path}:${file.size}:${file.lastModified}`);
+				listing.set(path, `${file.size}:${file.lastModified}`);
 			}
 		}
 	};
 	await walk(root, '');
-	return hashText(parts.sort().join('\n'));
+	return listing;
+}
+
+/** One string for a listing, to remember and compare. */
+export function listingSignature(listing: FolderListing): string {
+	return hashText([...listing].map(([path, stamp]) => `${path}:${stamp}`).sort().join('\n'));
+}
+
+/**
+ * Whether a note or metadata file in `after` holds something the sync neither
+ * read nor wrote: it was added or edited while the sync was running. Only
+ * files that changed since `before`, listed ahead of reading, are opened.
+ */
+export async function localFSHasUnread(
+	before: FolderListing,
+	after: FolderListing,
+	session: WriteSession
+): Promise<boolean> {
+	const root = await getHandle();
+	if (!root) return false;
+	for (const [path, stamp] of after) {
+		if (before.get(path) === stamp) continue;
+		const parts = path.split('/');
+		const name = parts.pop()!;
+		const inMetadataDir = parts.includes(METADATA_DIR);
+		const isMetadata = name === METADATA_FILE && parts[parts.length - 1] === METADATA_DIR;
+		if (!isMetadata && (inMetadataDir || !MARKDOWN_FILE.test(name))) continue;
+		let text: string | null = null;
+		try {
+			text = await readIfExists(await getExistingDir(root, parts), name);
+		} catch {
+			// Directory gone again.
+		}
+		if (text === null || session.expected.get(path.toLowerCase()) !== hashText(text)) return true;
+	}
+	return false;
 }
 
 // The handle, without ever asking for permission (no click to ask from).
