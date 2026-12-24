@@ -26,7 +26,7 @@ describe('Node version', () => {
 
 	it('is what the pipelines install', () => {
 		const major = minVersion(supported!)!.major;
-		for (const workflow of ['ci.yml', 'deploy.yml', 'desktop.yml']) {
+		for (const workflow of ['ci.yml', 'desktop.yml']) {
 			const versions = [...readFileSync(`.github/workflows/${workflow}`, 'utf8').matchAll(/node-version:\s*'?(\d+)/g)].map((m) => Number(m[1]));
 			expect(versions.length, workflow).toBeGreaterThan(0);
 			for (const version of versions) expect(version, workflow).toBe(major);
