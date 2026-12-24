@@ -1,10 +1,10 @@
 <div align="center">
 
-<h1 align="center">
-  <img src="static/icon-512.avif" alt="kurumi icon" width="96" />
-  <br>
-  Kurumi
-</h1>
+<p align="center">
+  <a href="https://kurumi.raskell.io">
+    <img src=".github/assets/banner.png" alt="Kurumi, a second brain: notes that stay yours, online or offline." width="100%">
+  </a>
+</p>
 
 <p align="center">
   <em>A local-first, AI-native second brain.</em><br>
