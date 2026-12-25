@@ -3181,6 +3181,16 @@ const scenarios = {
 			return { page, errors, id, saved };
 		};
 		const COLUMNS = '::::columns\n:::column\nLeft text\n:::\n:::column\nRight text\n:::\n::::';
+		// How far into the code block the caret is, or -1 when it is somewhere else
+		const caretInCode = (page) => page.evaluate(() => {
+			const code = document.querySelector('main .ProseMirror pre code');
+			const { anchorNode, anchorOffset } = getSelection();
+			if (!code?.contains(anchorNode)) return -1;
+			const before = document.createRange();
+			before.selectNodeContents(code);
+			before.setEnd(anchorNode, anchorOffset);
+			return before.toString().length;
+		});
 		const outside = (md) => /\n\nOUT\n*$/.test(md) && !/OUT\n+(:::|```|<\/details>)/.test(md);
 
 		// Opening such a note changes nothing in it
@@ -3227,20 +3237,26 @@ const scenarios = {
 		for (const way of ['down', 'mod']) {
 			note = await open('```js\nconst a = 1;\nconst b = 2;\n```');
 			await note.page.click('main .ProseMirror pre');
-			// To the very end of the code, whatever the click hit
-			await note.page.evaluate(() => {
-				const code = document.querySelector('main .ProseMirror pre code') ?? document.querySelector('main .ProseMirror pre');
-				const range = document.createRange();
-				range.selectNodeContents(code);
-				range.collapse(false);
-				getSelection().removeAllRanges();
-				getSelection().addRange(range);
-			});
-			// The editor takes a selection made in the page over a moment later
-			await sleep(250);
+			// To the very end of the code, whatever the click hit. The editor can put
+			// its own caret back just after, so this counts once the caret has stayed
+			const end = await note.page.evaluate(() => document.querySelector('main .ProseMirror pre code').textContent.length);
+			const placed = await settled(async () => {
+				await note.page.evaluate(() => {
+					const range = document.createRange();
+					range.selectNodeContents(document.querySelector('main .ProseMirror pre code'));
+					range.collapse(false);
+					getSelection().removeAllRanges();
+					getSelection().addRange(range);
+				});
+				await sleep(250);
+				return caretInCode(note.page);
+			}, (at) => at === end);
+			assert.equal(placed, end, `${way}: the caret is at the end of the code`);
 			if (way === 'down') await note.page.keyboard.press('ArrowDown');
 			else {
 				await note.page.keyboard.press('ArrowUp');
+				const up = await settled(() => caretInCode(note.page), (at) => at !== end);
+				assert.ok(up >= 0 && up <= 'const a = 1;'.length, `arrow up goes to the first line of the code, not to ${up}`);
 				await press(note.page, MOD, 'Enter');
 			}
 			await note.page.keyboard.type('OUT');
