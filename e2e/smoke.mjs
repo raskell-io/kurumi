@@ -4396,6 +4396,79 @@ const scenarios = {
 		assert.deepEqual(errors, []);
 	},
 
+	async 'a file written while the folder is syncing is picked up by the next look'(browser) {
+		const { page, errors } = await freshPage(browser);
+		const out = await page.evaluate(async () => {
+			const find = (frag) => performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes(frag));
+			const db = await import(find('/src/lib/db/store.ts'));
+			const svc = await import(find('/src/lib/sync/service.ts'));
+			const kv = await import('/node_modules/idb-keyval/dist/index.js');
+			const root = await navigator.storage.getDirectory();
+			const dir = await root.getDirectoryHandle('e2e-midsync-' + Date.now(), { create: true });
+			await kv.set('kurumi-local-fs-handle', dir);
+			localStorage.setItem('kurumi-local-fs-configured', '1');
+			localStorage.setItem('kurumi-sync-method', 'local-fs');
+			const write = async (d, name, data) => { const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close(); };
+			const read = async (d, name) => (await (await d.getFileHandle(name)).getFile()).text();
+			// The watch leaves the folder alone as long as this matches it.
+			const settled = async () => (await kv.get('kurumi-local-fs-state')).signature !== null;
+
+			const note = db.addMemoryObject('Edit me', 'before');
+			db.addActionItem({ text: 'Seed to-do' });
+			await svc.sync();
+			const res = { quiet: await settled() };
+
+			// Runs `during` once, when the sync has read and written every note
+			// and record but hasn't yet noted what the folder looks like.
+			const proto = FileSystemDirectoryHandle.prototype;
+			const original = proto.getDirectoryHandle;
+			const syncWhile = async (during) => {
+				let ran = false;
+				proto.getDirectoryHandle = async function (name, options) {
+					if (name === '.claude' && !ran) {
+						ran = true;
+						await during();
+					}
+					return original.call(this, name, options);
+				};
+				try {
+					await svc.sync();
+				} finally {
+					proto.getDirectoryHandle = original;
+				}
+				const noticed = !(await settled());
+				await svc.sync();
+				return [ran, noticed, await settled()];
+			};
+
+			res.added = await syncWhile(() => write(dir, 'from-agent.md', '---\nid: midsync1\nname: "From agent"\n---\nhello\n'));
+			res.addedNote = !!db.getMemoryObject('midsync1');
+
+			res.edited = await syncWhile(async () => write(dir, 'edit-me.md', (await read(dir, 'edit-me.md')).replace('before', 'after')));
+			res.editedNote = db.getMemoryObject(note.id).bodyMarkdown.trim();
+
+			res.record = await syncWhile(async () => {
+				const kurumi = await original.call(dir, '.kurumi');
+				const metadata = JSON.parse(await read(kurumi, 'metadata.json'));
+				const seed = Object.values(metadata.actionItems).find((a) => a.text === 'Seed to-do');
+				metadata.actionItems.midsync2 = { ...seed, id: 'midsync2', text: 'From agent' };
+				await write(kurumi, 'metadata.json', JSON.stringify(metadata, null, 2));
+			});
+			res.recordText = JSON.parse(db.exportFullJSON()).actionItems.some((a) => a.text === 'From agent');
+			return res;
+		});
+		assert.deepEqual(out, {
+			quiet: true,
+			added: [true, true, true],
+			addedNote: true,
+			edited: [true, true, true],
+			editedNote: 'after',
+			record: [true, true, true],
+			recordText: true
+		});
+		assert.deepEqual(errors, []);
+	},
+
 	async 'local folder sync never loses what an agent wrote'(browser) {
 		const { page, errors } = await freshPage(browser);
 		const out = await page.evaluate(async () => {
