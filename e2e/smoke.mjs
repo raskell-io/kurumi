@@ -3128,8 +3128,12 @@ const scenarios = {
 			const old = db.addFlashcard({ question: 'Old question', answer: 'Old answer' });
 			for (let i = 0; i < 3; i++) db.gradeFlashcard(old.id, 4);
 		`);
-		// Sixteen days later, the old card is due
-		const SHIFT = 16 * 86400000;
+		// Sixteen days later, the old card is due. At noon, as the new card is due
+		// again ten minutes after its review, which late in the evening is tomorrow
+		const then = new Date();
+		then.setDate(then.getDate() + 16);
+		then.setHours(12, 0, 0, 0);
+		const SHIFT = then.getTime() - Date.now();
 		await page.evaluateOnNewDocument((shift) => {
 			const Real = Date;
 			class Later extends Real {
@@ -3143,7 +3147,6 @@ const scenarios = {
 			}
 			window.Date = Later;
 		}, SHIFT);
-		const then = new Date(Date.now() + SHIFT);
 		const ids = { today: [then.getFullYear(), String(then.getMonth() + 1).padStart(2, '0'), String(then.getDate()).padStart(2, '0')].join('-') };
 		await page.goto(`${BASE}/#/flashcards`, { waitUntil: 'load' });
 		await page.reload({ waitUntil: 'load' }); // a new document, so the later clock applies
